@@ -47,6 +47,7 @@ th.r button.th{justify-content:flex-end}
 details.speed{margin-top:22px;border-top:1px solid var(--line);padding-top:8px}
 details.speed summary{cursor:pointer;font-weight:800;font-size:18px;min-height:44px;display:flex;align-items:center}
 .chks{display:flex;flex-wrap:wrap;gap:0 24px}
+.flag{font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;font-weight:400;margin-right:1px}
 .mt{display:block;position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:5px;min-width:64px}
 .mt i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
 .mt b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);left:66.67%}
@@ -167,9 +168,10 @@ code{overflow-wrap:anywhere;font-size:.92em}
     <input id="q" type="search" autocomplete="off" placeholder="Hledat model, např. qwen4, gpt-oss, gemma" role="combobox" aria-expanded="false" aria-controls="list">
     <ul id="list" role="listbox" hidden></ul>
   </div>
-  <details class="cust">
+  <p class="small" id="liveNote" hidden>Vyhledávání prochází katalog i celý Hugging Face (živě).</p>
+  <details class="cust" id="custWrap">
     <summary>Model, který v seznamu není: načíst config.json z Hugging Face</summary>
-    <p class="small">Stránka běží v izolovaném rámci a nemůže sama volat API Hugging Face. Zadejte ID modelu, otevřete oba odkazy a obsah vložte níže. Stačí i jen config.json, počet parametrů se pak odhadne.</p>
+    <p class="small" id="pasteHelp">Stránka běží v izolovaném rámci a nemůže sama volat API Hugging Face. Zadejte ID modelu, otevřete oba odkazy a obsah vložte níže. Stačí i jen config.json, počet parametrů se pak odhadne.</p>
     <div class="grid cg">
       <div><label for="hfid">ID modelu (org/název)</label><input id="hfid" placeholder="např. Qwen/Qwen3.5-27B"></div>
       <div class="small" id="hflinks" style="align-self:end">Odkazy se objeví po zadání ID.</div>
@@ -181,7 +183,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
     <div class="grid ctl" style="margin-top:12px">
       <div><label for="ptot">Celkem parametrů (mld., volitelné)</label><input id="ptot" type="number" min="0" step="0.1"></div>
       <div><label for="pact">Aktivních parametrů (mld., volitelné)</label><input id="pact" type="number" min="0" step="0.1"></div>
-      <div style="align-self:end"><button id="pload" type="button">Načíst model</button></div>
+      <div style="align-self:end;display:flex;gap:10px;flex-wrap:wrap"><button id="pfetch" type="button" hidden>Načíst z Hugging Face</button><button id="pload" type="button" class="ghost">Načíst vložený config</button></div>
     </div>
     <p class="small" id="perr" role="status"></p>
   </details>
@@ -238,6 +240,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
   <p class="small" id="refStatus" role="status"></p>
   <div id="refPanel" hidden></div>
   <div class="tabs" role="group" aria-label="Filtr skupin" id="tabs"></div>
+  <div class="grid ctl" style="margin-bottom:6px"><div><label for="geo">Region provozu</label><select id="geo"><option value="">všechny regiony</option><option value="EU">🇪🇺 EU (a vlastní HW)</option><option value="US">🇺🇸 USA</option><option value="other">ostatní (🇨🇦 🇬🇧 🌐)</option></select></div></div>
   <div class="chks"><label class="chk"><input type="checkbox" id="onlyfit" checked> Jen hardware, na kterém model poběží (i jako cluster)</label><label class="chk"><input type="checkbox" id="onlyfast"> Jen s požadovanou rychlostí</label></div>
   <div class="scroll"><table class="stack" id="hwt"><thead><tr></tr></thead><tbody></tbody></table></div>
   <p class="small" id="hwFoot"></p>

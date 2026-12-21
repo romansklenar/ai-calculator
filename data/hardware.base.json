@@ -19,7 +19,10 @@
    "watt": 40,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/mac-mini",
-   "chip": "Apple M6"
+   "chip": "Apple M6",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macmini-applem6-12-12-24",
@@ -39,7 +42,10 @@
    "watt": 40,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/mac-mini",
-   "chip": "Apple M6"
+   "chip": "Apple M6",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macmini-applem6-12-12-32",
@@ -59,7 +65,10 @@
    "watt": 40,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/mac-mini",
-   "chip": "Apple M6"
+   "chip": "Apple M6",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macmini-applem5pro-15-16-24",
@@ -79,7 +88,10 @@
    "watt": 90,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/mac-mini",
-   "chip": "Apple M5 Pro"
+   "chip": "Apple M5 Pro",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macmini-applem5pro-15-16-48",
@@ -99,7 +111,10 @@
    "watt": 90,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/mac-mini",
-   "chip": "Apple M5 Pro"
+   "chip": "Apple M5 Pro",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macmini-applem5pro-15-16-64",
@@ -119,7 +134,10 @@
    "watt": 90,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/mac-mini",
-   "chip": "Apple M5 Pro"
+   "chip": "Apple M5 Pro",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macmini-applem5pro-18-20-24",
@@ -139,7 +157,10 @@
    "watt": 90,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/mac-mini",
-   "chip": "Apple M5 Pro"
+   "chip": "Apple M5 Pro",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macmini-applem5pro-18-20-48",
@@ -159,7 +180,10 @@
    "watt": 90,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/mac-mini",
-   "chip": "Apple M5 Pro"
+   "chip": "Apple M5 Pro",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macmini-applem5pro-18-20-64",
@@ -179,7 +203,10 @@
    "watt": 90,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/mac-mini",
-   "chip": "Apple M5 Pro"
+   "chip": "Apple M5 Pro",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macstudio-applem5max-18-32-36",
@@ -199,7 +226,10 @@
    "watt": 160,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/mac-studio",
-   "chip": "Apple M5 Max"
+   "chip": "Apple M5 Max",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macstudio-applem5max-18-40-48",
@@ -219,7 +249,10 @@
    "watt": 160,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/mac-studio",
-   "chip": "Apple M5 Max"
+   "chip": "Apple M5 Max",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macstudio-applem5max-18-40-64",
@@ -239,7 +272,10 @@
    "watt": 160,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/mac-studio",
-   "chip": "Apple M5 Max"
+   "chip": "Apple M5 Max",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macstudio-applem5max-18-40-128",
@@ -259,7 +295,10 @@
    "watt": 160,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/mac-studio",
-   "chip": "Apple M5 Max"
+   "chip": "Apple M5 Max",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macstudio-applem5ultra-30-64-96",
@@ -279,7 +318,10 @@
    "watt": 280,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/mac-studio",
-   "chip": "Apple M5 Ultra"
+   "chip": "Apple M5 Ultra",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macstudio-applem5ultra-30-64-256",
@@ -299,7 +341,10 @@
    "watt": 280,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/mac-studio",
-   "chip": "Apple M5 Ultra"
+   "chip": "Apple M5 Ultra",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macstudio-applem5ultra-36-80-96",
@@ -319,7 +364,10 @@
    "watt": 280,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/mac-studio",
-   "chip": "Apple M5 Ultra"
+   "chip": "Apple M5 Ultra",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macstudio-applem5ultra-36-80-256",
@@ -339,7 +387,10 @@
    "watt": 280,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/mac-studio",
-   "chip": "Apple M5 Ultra"
+   "chip": "Apple M5 Ultra",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macstudio-applem5ultra-36-80-512",
@@ -359,7 +410,10 @@
    "watt": 280,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/mac-studio",
-   "chip": "Apple M5 Ultra"
+   "chip": "Apple M5 Ultra",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macbookpro14in-applem6-12-12-32",
@@ -379,7 +433,10 @@
    "watt": 40,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/macbook-pro",
-   "chip": "Apple M6"
+   "chip": "Apple M6",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macbookpro14in-applem5pro-18-20-64",
@@ -399,7 +456,10 @@
    "watt": 80,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/macbook-pro",
-   "chip": "Apple M5 Pro"
+   "chip": "Apple M5 Pro",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macbookpro14in-applem5max-18-40-128",
@@ -419,7 +479,10 @@
    "watt": 140,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/macbook-pro",
-   "chip": "Apple M5 Max"
+   "chip": "Apple M5 Max",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "apple-macbookpro16in-applem5max-18-40-128",
@@ -439,7 +502,10 @@
    "watt": 140,
    "maxUnits": 4,
    "src": "https://www.apple.com/cz/shop/buy-mac/macbook-pro",
-   "chip": "Apple M5 Max"
+   "chip": "Apple M5 Max",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "hetzner-gex45",
@@ -463,7 +529,10 @@
    },
    "maxUnits": 4,
    "blackwell": true,
-   "src": "https://www.hetzner.com/dedicated-rootserver/matrix-gpu/"
+   "src": "https://www.hetzner.com/dedicated-rootserver/matrix-gpu/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "hetzner-gex63",
@@ -487,7 +556,10 @@
    },
    "maxUnits": 4,
    "blackwell": true,
-   "src": "https://www.hetzner.com/dedicated-rootserver/matrix-gpu/"
+   "src": "https://www.hetzner.com/dedicated-rootserver/matrix-gpu/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "hetzner-gex131",
@@ -511,7 +583,10 @@
    },
    "maxUnits": 4,
    "blackwell": true,
-   "src": "https://www.hetzner.com/dedicated-rootserver/matrix-gpu/"
+   "src": "https://www.hetzner.com/dedicated-rootserver/matrix-gpu/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "hetzner-gex430",
@@ -535,13 +610,16 @@
    },
    "maxUnits": 4,
    "blackwell": true,
-   "src": "https://www.hetzner.com/dedicated-rootserver/matrix-gpu/"
+   "src": "https://www.hetzner.com/dedicated-rootserver/matrix-gpu/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-g2-standard-8",
    "group": "gcp",
    "kind": "gpu",
-   "name": "g2-standard-8",
+   "name": "Google Cloud g2-standard-8",
    "sub": "1× NVIDIA L4 24 GB · europe-west4",
    "mem": 24,
    "bw": 300,
@@ -558,13 +636,16 @@
    "maxUnits": 1,
    "blackwell": false,
    "acc": "L4",
-   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-g2-standard-24",
    "group": "gcp",
    "kind": "gpu",
-   "name": "g2-standard-24",
+   "name": "Google Cloud g2-standard-24",
    "sub": "2× NVIDIA L4 24 GB · europe-west4",
    "mem": 48,
    "bw": 600,
@@ -581,13 +662,16 @@
    "maxUnits": 1,
    "blackwell": false,
    "acc": "L4",
-   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-g2-standard-48",
    "group": "gcp",
    "kind": "gpu",
-   "name": "g2-standard-48",
+   "name": "Google Cloud g2-standard-48",
    "sub": "4× NVIDIA L4 24 GB · europe-west4",
    "mem": 96,
    "bw": 1200,
@@ -604,13 +688,16 @@
    "maxUnits": 1,
    "blackwell": false,
    "acc": "L4",
-   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-g2-standard-96",
    "group": "gcp",
    "kind": "gpu",
-   "name": "g2-standard-96",
+   "name": "Google Cloud g2-standard-96",
    "sub": "8× NVIDIA L4 24 GB · europe-west4",
    "mem": 192,
    "bw": 2400,
@@ -627,13 +714,16 @@
    "maxUnits": 4,
    "blackwell": false,
    "acc": "L4",
-   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-g4-standard-48",
    "group": "gcp",
    "kind": "gpu",
-   "name": "g4-standard-48",
+   "name": "Google Cloud g4-standard-48",
    "sub": "1× RTX PRO 6000 Blackwell Server 96 GB · europe-west4",
    "mem": 96,
    "bw": 1597,
@@ -650,13 +740,16 @@
    "maxUnits": 1,
    "blackwell": true,
    "acc": "RTX6000",
-   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-g4-standard-96",
    "group": "gcp",
    "kind": "gpu",
-   "name": "g4-standard-96",
+   "name": "Google Cloud g4-standard-96",
    "sub": "2× RTX PRO 6000 Blackwell Server 96 GB · europe-west4",
    "mem": 192,
    "bw": 3194,
@@ -673,13 +766,16 @@
    "maxUnits": 1,
    "blackwell": true,
    "acc": "RTX6000",
-   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-g4-standard-192",
    "group": "gcp",
    "kind": "gpu",
-   "name": "g4-standard-192",
+   "name": "Google Cloud g4-standard-192",
    "sub": "4× RTX PRO 6000 Blackwell Server 96 GB · europe-west4",
    "mem": 384,
    "bw": 6388,
@@ -696,13 +792,16 @@
    "maxUnits": 1,
    "blackwell": true,
    "acc": "RTX6000",
-   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-g4-standard-384",
    "group": "gcp",
    "kind": "gpu",
-   "name": "g4-standard-384",
+   "name": "Google Cloud g4-standard-384",
    "sub": "8× RTX PRO 6000 Blackwell Server 96 GB · europe-west4",
    "mem": 768,
    "bw": 12776,
@@ -719,13 +818,16 @@
    "maxUnits": 4,
    "blackwell": true,
    "acc": "RTX6000",
-   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-a2-highgpu-1g",
    "group": "gcp",
    "kind": "gpu",
-   "name": "a2-highgpu-1g",
+   "name": "Google Cloud a2-highgpu-1g",
    "sub": "1× A100 40 GB · europe-west4",
    "mem": 40,
    "bw": 1555,
@@ -742,13 +844,16 @@
    "maxUnits": 1,
    "blackwell": false,
    "acc": "A100-40",
-   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-a2-ultragpu-1g",
    "group": "gcp",
    "kind": "gpu",
-   "name": "a2-ultragpu-1g",
+   "name": "Google Cloud a2-ultragpu-1g",
    "sub": "1× A100 80 GB · europe-west4",
    "mem": 80,
    "bw": 2039,
@@ -765,13 +870,16 @@
    "maxUnits": 1,
    "blackwell": false,
    "acc": "A100-80",
-   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-a2-ultragpu-2g",
    "group": "gcp",
    "kind": "gpu",
-   "name": "a2-ultragpu-2g",
+   "name": "Google Cloud a2-ultragpu-2g",
    "sub": "2× A100 80 GB · europe-west4",
    "mem": 160,
    "bw": 4078,
@@ -788,13 +896,16 @@
    "maxUnits": 1,
    "blackwell": false,
    "acc": "A100-80",
-   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-a2-ultragpu-4g",
    "group": "gcp",
    "kind": "gpu",
-   "name": "a2-ultragpu-4g",
+   "name": "Google Cloud a2-ultragpu-4g",
    "sub": "4× A100 80 GB · europe-west4",
    "mem": 320,
    "bw": 8156,
@@ -811,13 +922,16 @@
    "maxUnits": 1,
    "blackwell": false,
    "acc": "A100-80",
-   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-a2-ultragpu-8g",
    "group": "gcp",
    "kind": "gpu",
-   "name": "a2-ultragpu-8g",
+   "name": "Google Cloud a2-ultragpu-8g",
    "sub": "8× A100 80 GB · europe-west4",
    "mem": 640,
    "bw": 16312,
@@ -834,13 +948,16 @@
    "maxUnits": 4,
    "blackwell": false,
    "acc": "A100-80",
-   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-a3-highgpu-1g",
    "group": "gcp",
    "kind": "gpu",
-   "name": "a3-highgpu-1g",
+   "name": "Google Cloud a3-highgpu-1g",
    "sub": "1× H100 80 GB · europe-west4",
    "mem": 80,
    "bw": 3350,
@@ -857,13 +974,16 @@
    "maxUnits": 1,
    "blackwell": false,
    "acc": "H100",
-   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-a3-highgpu-2g",
    "group": "gcp",
    "kind": "gpu",
-   "name": "a3-highgpu-2g",
+   "name": "Google Cloud a3-highgpu-2g",
    "sub": "2× H100 80 GB · europe-west4",
    "mem": 160,
    "bw": 6700,
@@ -880,13 +1000,16 @@
    "maxUnits": 1,
    "blackwell": false,
    "acc": "H100",
-   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-a3-highgpu-4g",
    "group": "gcp",
    "kind": "gpu",
-   "name": "a3-highgpu-4g",
+   "name": "Google Cloud a3-highgpu-4g",
    "sub": "4× H100 80 GB · europe-west4",
    "mem": 320,
    "bw": 13400,
@@ -903,13 +1026,16 @@
    "maxUnits": 1,
    "blackwell": false,
    "acc": "H100",
-   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-a3-highgpu-8g",
    "group": "gcp",
    "kind": "gpu",
-   "name": "a3-highgpu-8g",
+   "name": "Google Cloud a3-highgpu-8g",
    "sub": "8× H100 80 GB · europe-west4",
    "mem": 640,
    "bw": 26800,
@@ -926,13 +1052,16 @@
    "maxUnits": 4,
    "blackwell": false,
    "acc": "H100",
-   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-a3-ultragpu-8g",
    "group": "gcp",
    "kind": "gpu",
-   "name": "a3-ultragpu-8g",
+   "name": "Google Cloud a3-ultragpu-8g",
    "sub": "8× H200 141 GB · us-central1",
    "mem": 1128,
    "bw": 38400,
@@ -949,13 +1078,16 @@
    "maxUnits": 4,
    "blackwell": false,
    "acc": "H200",
-   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+   "geo": [
+    "US"
+   ]
   },
   {
    "id": "gcp-a4-highgpu-8g",
    "group": "gcp",
    "kind": "gpu",
-   "name": "a4-highgpu-8g",
+   "name": "Google Cloud a4-highgpu-8g",
    "sub": "8× B200 180 GB · us-central1 · DWS Flex-start",
    "mem": 1440,
    "bw": 64000,
@@ -972,13 +1104,16 @@
    "maxUnits": 4,
    "blackwell": true,
    "acc": "B200",
-   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+   "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+   "geo": [
+    "US"
+   ]
   },
   {
    "id": "gcp-ct5lp-hightpu-8t",
    "group": "gcp",
    "kind": "tpu",
-   "name": "ct5lp-hightpu-8t",
+   "name": "Google Cloud ct5lp-hightpu-8t",
    "sub": "8× TPU v5e 16 GB · europe-west4",
    "mem": 128,
    "bw": 6552,
@@ -995,13 +1130,16 @@
    "maxUnits": 4,
    "blackwell": false,
    "acc": "v5e",
-   "src": "https://cloud.google.com/tpu/pricing"
+   "src": "https://cloud.google.com/tpu/pricing",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-ct6e-standard-4t",
    "group": "gcp",
    "kind": "tpu",
-   "name": "ct6e-standard-4t",
+   "name": "Google Cloud ct6e-standard-4t",
    "sub": "4× TPU v6e 32 GB · europe-west4",
    "mem": 128,
    "bw": 6552,
@@ -1018,13 +1156,16 @@
    "maxUnits": 1,
    "blackwell": false,
    "acc": "v6e",
-   "src": "https://cloud.google.com/tpu/pricing"
+   "src": "https://cloud.google.com/tpu/pricing",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-ct6e-standard-8t",
    "group": "gcp",
    "kind": "tpu",
-   "name": "ct6e-standard-8t",
+   "name": "Google Cloud ct6e-standard-8t",
    "sub": "8× TPU v6e 32 GB · europe-west4",
    "mem": 256,
    "bw": 13104,
@@ -1041,13 +1182,16 @@
    "maxUnits": 4,
    "blackwell": false,
    "acc": "v6e",
-   "src": "https://cloud.google.com/tpu/pricing"
+   "src": "https://cloud.google.com/tpu/pricing",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "gcp-tpu7x-standard-4t",
    "group": "gcp",
    "kind": "tpu",
-   "name": "tpu7x-standard-4t",
+   "name": "Google Cloud tpu7x-standard-4t",
    "sub": "4× TPU7x Ironwood 192 GB · europe-west2",
    "mem": 768,
    "bw": 29520,
@@ -1064,7 +1208,10 @@
    "maxUnits": 1,
    "blackwell": false,
    "acc": "tpu7x",
-   "src": "https://cloud.google.com/tpu/pricing"
+   "src": "https://cloud.google.com/tpu/pricing",
+   "geo": [
+    "UK"
+   ]
   },
   {
    "id": "own-rtx5070ti",
@@ -1086,7 +1233,10 @@
    "watt": 380,
    "maxUnits": 1,
    "blackwell": true,
-   "src": "https://www.zbozi.cz/"
+   "src": "https://www.zbozi.cz/",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "own-rtx5080",
@@ -1108,7 +1258,10 @@
    "watt": 450,
    "maxUnits": 1,
    "blackwell": true,
-   "src": "https://www.zbozi.cz/"
+   "src": "https://www.zbozi.cz/",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "own-rtx5090",
@@ -1130,7 +1283,10 @@
    "watt": 650,
    "maxUnits": 1,
    "blackwell": true,
-   "src": "https://www.zbozi.cz/"
+   "src": "https://www.zbozi.cz/",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "own-rtx5090x2",
@@ -1152,7 +1308,10 @@
    "watt": 1300,
    "maxUnits": 1,
    "blackwell": true,
-   "src": "https://www.zbozi.cz/"
+   "src": "https://www.zbozi.cz/",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "own-pro4000",
@@ -1174,7 +1333,10 @@
    "watt": 250,
    "maxUnits": 1,
    "blackwell": true,
-   "src": "https://www.zbozi.cz/"
+   "src": "https://www.zbozi.cz/",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "own-pro5000",
@@ -1196,7 +1358,10 @@
    "watt": 400,
    "maxUnits": 1,
    "blackwell": true,
-   "src": "https://www.zbozi.cz/"
+   "src": "https://www.zbozi.cz/",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "own-pro6000",
@@ -1218,7 +1383,10 @@
    "watt": 420,
    "maxUnits": 1,
    "blackwell": true,
-   "src": "https://www.zbozi.cz/"
+   "src": "https://www.zbozi.cz/",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "own-pro6000x4",
@@ -1240,7 +1408,10 @@
    "watt": 1500,
    "maxUnits": 1,
    "blackwell": true,
-   "src": "https://www.zbozi.cz/"
+   "src": "https://www.zbozi.cz/",
+   "geo": [
+    "local"
+   ]
   },
   {
    "id": "own-dgxspark",
@@ -1267,6 +1438,9 @@
    "unified": true,
    "swNotes": [
     "DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s)."
+   ],
+   "geo": [
+    "local"
    ]
   },
   {
@@ -1294,6 +1468,9 @@
    "unified": true,
    "swNotes": [
     "Linux (Ubuntu 24.04+, jádro ≥ 6.14) nebo Windows. GPU Radeon 8060S sdílí paměť s CPU: v Linuxu lze GPU přidělit až ~110 GB (parametry jádra amdgpu.gttsize / ttm.pages_limit), ve Windows max. 96 GB v BIOSu."
+   ],
+   "geo": [
+    "local"
    ]
   },
   {
@@ -1301,7 +1478,7 @@
    "group": "aws",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "g6.xlarge",
+   "name": "AWS g6.xlarge",
    "sub": "1× L4 24 GB · eu-central-1",
    "mem": 24,
    "bw": 300,
@@ -1317,14 +1494,17 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": false,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "aws-g6.12xlarge",
    "group": "aws",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "g6.12xlarge",
+   "name": "AWS g6.12xlarge",
    "sub": "4× L4 24 GB · eu-central-1",
    "mem": 96,
    "bw": 1200,
@@ -1340,14 +1520,17 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": false,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "aws-g6.48xlarge",
    "group": "aws",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "g6.48xlarge",
+   "name": "AWS g6.48xlarge",
    "sub": "8× L4 24 GB · eu-central-1",
    "mem": 192,
    "bw": 2400,
@@ -1363,14 +1546,17 @@
    "offload": false,
    "maxUnits": 4,
    "blackwell": false,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "aws-g6e.xlarge",
    "group": "aws",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "g6e.xlarge",
+   "name": "AWS g6e.xlarge",
    "sub": "1× L40S 48 GB · eu-central-1",
    "mem": 48,
    "bw": 864,
@@ -1386,14 +1572,17 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": false,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "aws-g6e.12xlarge",
    "group": "aws",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "g6e.12xlarge",
+   "name": "AWS g6e.12xlarge",
    "sub": "4× L40S 48 GB · eu-central-1",
    "mem": 192,
    "bw": 3456,
@@ -1409,14 +1598,17 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": false,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "aws-g6e.48xlarge",
    "group": "aws",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "g6e.48xlarge",
+   "name": "AWS g6e.48xlarge",
    "sub": "8× L40S 48 GB · eu-central-1",
    "mem": 384,
    "bw": 6912,
@@ -1432,14 +1624,17 @@
    "offload": false,
    "maxUnits": 4,
    "blackwell": false,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "aws-g7.2xlarge",
    "group": "aws",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "g7.2xlarge",
+   "name": "AWS g7.2xlarge",
    "sub": "1× RTX PRO 4500 32 GB · eu-central-1",
    "mem": 32,
    "bw": 896,
@@ -1455,14 +1650,17 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": true,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "aws-g7.48xlarge",
    "group": "aws",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "g7.48xlarge",
+   "name": "AWS g7.48xlarge",
    "sub": "8× RTX PRO 4500 32 GB · eu-central-1",
    "mem": 256,
    "bw": 7168,
@@ -1478,14 +1676,17 @@
    "offload": false,
    "maxUnits": 4,
    "blackwell": true,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "aws-g7e.2xlarge",
    "group": "aws",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "g7e.2xlarge",
+   "name": "AWS g7e.2xlarge",
    "sub": "1× RTX PRO 6000 Server 96 GB · eu-central-1",
    "mem": 96,
    "bw": 1597,
@@ -1501,14 +1702,17 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": true,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "aws-g7e.12xlarge",
    "group": "aws",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "g7e.12xlarge",
+   "name": "AWS g7e.12xlarge",
    "sub": "2× RTX PRO 6000 Server 96 GB · eu-central-1",
    "mem": 192,
    "bw": 3194,
@@ -1524,14 +1728,17 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": true,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "aws-g7e.24xlarge",
    "group": "aws",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "g7e.24xlarge",
+   "name": "AWS g7e.24xlarge",
    "sub": "4× RTX PRO 6000 Server 96 GB · eu-central-1",
    "mem": 384,
    "bw": 6388,
@@ -1547,14 +1754,17 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": true,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "aws-g7e.48xlarge",
    "group": "aws",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "g7e.48xlarge",
+   "name": "AWS g7e.48xlarge",
    "sub": "8× RTX PRO 6000 Server 96 GB · eu-central-1",
    "mem": 768,
    "bw": 12776,
@@ -1570,14 +1780,17 @@
    "offload": false,
    "maxUnits": 4,
    "blackwell": true,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "aws-p4d.24xlarge",
    "group": "aws",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "p4d.24xlarge",
+   "name": "AWS p4d.24xlarge",
    "sub": "8× A100 40GB 40 GB · eu-central-1",
    "mem": 320,
    "bw": 12440,
@@ -1593,14 +1806,17 @@
    "offload": false,
    "maxUnits": 4,
    "blackwell": false,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "aws-p4de.24xlarge",
    "group": "aws",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "p4de.24xlarge",
+   "name": "AWS p4de.24xlarge",
    "sub": "8× A100 80GB 80 GB · eu-central-1",
    "mem": 640,
    "bw": 16312,
@@ -1616,14 +1832,17 @@
    "offload": false,
    "maxUnits": 4,
    "blackwell": false,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "aws-p5.4xlarge",
    "group": "aws",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "p5.4xlarge",
+   "name": "AWS p5.4xlarge",
    "sub": "1× H100 80 GB · eu-central-1",
    "mem": 80,
    "bw": 3350,
@@ -1639,14 +1858,17 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": false,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "aws-p5.48xlarge",
    "group": "aws",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "p5.48xlarge",
+   "name": "AWS p5.48xlarge",
    "sub": "8× H100 80 GB · eu-central-1",
    "mem": 640,
    "bw": 26800,
@@ -1662,14 +1884,17 @@
    "offload": false,
    "maxUnits": 4,
    "blackwell": false,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "aws-inf2.xlarge",
    "group": "aws",
    "kind": "npu",
    "vendor": "aws",
-   "name": "inf2.xlarge",
+   "name": "AWS inf2.xlarge",
    "sub": "1× Inferentia2 32 GB · eu-central-1",
    "mem": 32,
    "bw": 820,
@@ -1685,14 +1910,17 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": false,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "aws-inf2.48xlarge",
    "group": "aws",
    "kind": "npu",
    "vendor": "aws",
-   "name": "inf2.48xlarge",
+   "name": "AWS inf2.48xlarge",
    "sub": "12× Inferentia2 32 GB · eu-central-1",
    "mem": 384,
    "bw": 9840,
@@ -1708,14 +1936,17 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": false,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "aws-p5en.48xlarge",
    "group": "aws",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "p5en.48xlarge",
+   "name": "AWS p5en.48xlarge",
    "sub": "8× H200 141 GB · us-east-1 (ve Frankfurtu není)",
    "mem": 1128,
    "bw": 38400,
@@ -1731,14 +1962,17 @@
    "offload": false,
    "maxUnits": 4,
    "blackwell": false,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "US"
+   ]
   },
   {
    "id": "aws-p6-b200.48xlarge",
    "group": "aws",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "p6-b200.48xlarge",
+   "name": "AWS p6-b200.48xlarge",
    "sub": "8× B200 179 GB · us-east-1 (ve Frankfurtu není)",
    "mem": 1432,
    "bw": 64000,
@@ -1754,14 +1988,17 @@
    "offload": false,
    "maxUnits": 4,
    "blackwell": true,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "US"
+   ]
   },
   {
    "id": "aws-p6-b300.48xlarge",
    "group": "aws",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "p6-b300.48xlarge",
+   "name": "AWS p6-b300.48xlarge",
    "sub": "8× B300 268 GB · us-east-1 (ve Frankfurtu není)",
    "mem": 2144,
    "bw": 64000,
@@ -1777,14 +2014,17 @@
    "offload": false,
    "maxUnits": 4,
    "blackwell": true,
-   "src": "https://aws.amazon.com/ec2/pricing/on-demand/"
+   "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
+   "geo": [
+    "US"
+   ]
   },
   {
    "id": "do-gpu-h100x1-80gb",
    "group": "do",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "DO gpu-h100x1-80gb",
+   "name": "DigitalOcean gpu-h100x1-80gb",
    "sub": "1× H100 80 GB · AMS3/NYC2/TOR1",
    "mem": 80,
    "bw": 3350,
@@ -1800,14 +2040,19 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": false,
-   "src": "https://www.digitalocean.com/pricing/gpu-droplets"
+   "src": "https://www.digitalocean.com/pricing/gpu-droplets",
+   "geo": [
+    "EU",
+    "US",
+    "CA"
+   ]
   },
   {
    "id": "do-gpu-h100x8-640gb",
    "group": "do",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "DO gpu-h100x8-640gb",
+   "name": "DigitalOcean gpu-h100x8-640gb",
    "sub": "8× H100 80 GB · AMS3/NYC2/TOR1",
    "mem": 640,
    "bw": 26800,
@@ -1823,14 +2068,19 @@
    "offload": false,
    "maxUnits": 4,
    "blackwell": false,
-   "src": "https://www.digitalocean.com/pricing/gpu-droplets"
+   "src": "https://www.digitalocean.com/pricing/gpu-droplets",
+   "geo": [
+    "EU",
+    "US",
+    "CA"
+   ]
   },
   {
    "id": "do-gpu-h200x1-141gb",
    "group": "do",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "DO gpu-h200x1-141gb",
+   "name": "DigitalOcean gpu-h200x1-141gb",
    "sub": "1× H200 141 GB · NYC2/ATL1",
    "mem": 141,
    "bw": 4800,
@@ -1846,14 +2096,17 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": false,
-   "src": "https://www.digitalocean.com/pricing/gpu-droplets"
+   "src": "https://www.digitalocean.com/pricing/gpu-droplets",
+   "geo": [
+    "US"
+   ]
   },
   {
    "id": "do-gpu-h200x8-1128gb",
    "group": "do",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "DO gpu-h200x8-1128gb",
+   "name": "DigitalOcean gpu-h200x8-1128gb",
    "sub": "8× H200 141 GB · NYC2/ATL1",
    "mem": 1128,
    "bw": 38400,
@@ -1869,14 +2122,17 @@
    "offload": false,
    "maxUnits": 4,
    "blackwell": false,
-   "src": "https://www.digitalocean.com/pricing/gpu-droplets"
+   "src": "https://www.digitalocean.com/pricing/gpu-droplets",
+   "geo": [
+    "US"
+   ]
   },
   {
    "id": "do-gpu-mi300x1-192gb",
    "group": "do",
    "kind": "gpu",
    "vendor": "amd",
-   "name": "DO gpu-mi300x1-192gb",
+   "name": "DigitalOcean gpu-mi300x1-192gb",
    "sub": "1× MI300X 192 GB · ATL1",
    "mem": 192,
    "bw": 5300,
@@ -1893,14 +2149,17 @@
    "maxUnits": 1,
    "blackwell": false,
    "src": "https://www.digitalocean.com/pricing/gpu-droplets",
-   "rocm": true
+   "rocm": true,
+   "geo": [
+    "US"
+   ]
   },
   {
    "id": "do-gpu-mi300x8-1536gb",
    "group": "do",
    "kind": "gpu",
    "vendor": "amd",
-   "name": "DO gpu-mi300x8-1536gb",
+   "name": "DigitalOcean gpu-mi300x8-1536gb",
    "sub": "8× MI300X 192 GB · ATL1",
    "mem": 1536,
    "bw": 42400,
@@ -1917,14 +2176,17 @@
    "maxUnits": 4,
    "blackwell": false,
    "src": "https://www.digitalocean.com/pricing/gpu-droplets",
-   "rocm": true
+   "rocm": true,
+   "geo": [
+    "US"
+   ]
   },
   {
    "id": "do-gpu-mi325x1-256gb",
    "group": "do",
    "kind": "gpu",
    "vendor": "amd",
-   "name": "DO gpu-mi325x1-256gb",
+   "name": "DigitalOcean gpu-mi325x1-256gb",
    "sub": "1× MI325X 256 GB · NYC2/SFO3/TOR1/ATL1",
    "mem": 256,
    "bw": 6000,
@@ -1941,14 +2203,18 @@
    "maxUnits": 1,
    "blackwell": false,
    "src": "https://www.digitalocean.com/pricing/gpu-droplets",
-   "rocm": true
+   "rocm": true,
+   "geo": [
+    "US",
+    "CA"
+   ]
   },
   {
    "id": "do-gpu-mi325x8-2048gb",
    "group": "do",
    "kind": "gpu",
    "vendor": "amd",
-   "name": "DO gpu-mi325x8-2048gb",
+   "name": "DigitalOcean gpu-mi325x8-2048gb",
    "sub": "8× MI325X 256 GB · NYC2/SFO3/TOR1/ATL1",
    "mem": 2048,
    "bw": 48000,
@@ -1965,14 +2231,18 @@
    "maxUnits": 4,
    "blackwell": false,
    "src": "https://www.digitalocean.com/pricing/gpu-droplets",
-   "rocm": true
+   "rocm": true,
+   "geo": [
+    "US",
+    "CA"
+   ]
   },
   {
    "id": "do-gpu-l40sx1-48gb",
    "group": "do",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "DO gpu-l40sx1-48gb",
+   "name": "DigitalOcean gpu-l40sx1-48gb",
    "sub": "1× L40S 48 GB · TOR1",
    "mem": 48,
    "bw": 864,
@@ -1988,14 +2258,17 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": false,
-   "src": "https://www.digitalocean.com/pricing/gpu-droplets"
+   "src": "https://www.digitalocean.com/pricing/gpu-droplets",
+   "geo": [
+    "CA"
+   ]
   },
   {
    "id": "do-gpu-6000adax1-48gb",
    "group": "do",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "DO gpu-6000adax1-48gb",
+   "name": "DigitalOcean gpu-6000adax1-48gb",
    "sub": "1× RTX 6000 Ada 48 GB · TOR1",
    "mem": 48,
    "bw": 960,
@@ -2011,14 +2284,17 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": false,
-   "src": "https://www.digitalocean.com/pricing/gpu-droplets"
+   "src": "https://www.digitalocean.com/pricing/gpu-droplets",
+   "geo": [
+    "CA"
+   ]
   },
   {
    "id": "do-gpu-4000adax1-20gb",
    "group": "do",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "DO gpu-4000adax1-20gb",
+   "name": "DigitalOcean gpu-4000adax1-20gb",
    "sub": "1× RTX 4000 Ada 20 GB · TOR1",
    "mem": 20,
    "bw": 360,
@@ -2034,14 +2310,17 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": false,
-   "src": "https://www.digitalocean.com/pricing/gpu-droplets"
+   "src": "https://www.digitalocean.com/pricing/gpu-droplets",
+   "geo": [
+    "CA"
+   ]
   },
   {
    "id": "do-gpu-mi350x8-2304gb-spot",
    "group": "do",
    "kind": "gpu",
    "vendor": "amd",
-   "name": "DO gpu-mi350x8-2304gb-spot",
+   "name": "DigitalOcean gpu-mi350x8-2304gb-spot",
    "sub": "8× MI350X 288 GB · ATL1/RIC1 · spot, přerušitelné",
    "mem": 2304,
    "bw": 64000,
@@ -2058,14 +2337,17 @@
    "maxUnits": 4,
    "blackwell": false,
    "src": "https://www.digitalocean.com/pricing/gpu-droplets",
-   "rocm": true
+   "rocm": true,
+   "geo": [
+    "US"
+   ]
   },
   {
    "id": "do-gpu-b300x8-2304gb-spot",
    "group": "do",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "DO gpu-b300x8-2304gb-spot",
+   "name": "DigitalOcean gpu-b300x8-2304gb-spot",
    "sub": "8× B300 288 GB · RIC1 · spot, přerušitelné",
    "mem": 2304,
    "bw": 64000,
@@ -2081,7 +2363,10 @@
    "offload": false,
    "maxUnits": 4,
    "blackwell": true,
-   "src": "https://www.digitalocean.com/pricing/gpu-droplets"
+   "src": "https://www.digitalocean.com/pricing/gpu-droplets",
+   "geo": [
+    "US"
+   ]
   },
   {
    "id": "azure-nc24ads_a100_v4",
@@ -2104,7 +2389,10 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": false,
-   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/"
+   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "azure-nc48ads_a100_v4",
@@ -2127,7 +2415,10 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": false,
-   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/"
+   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "azure-nc96ads_a100_v4",
@@ -2150,7 +2441,10 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": false,
-   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/"
+   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "azure-nc40ads_h100_v5",
@@ -2173,7 +2467,10 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": false,
-   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/"
+   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "azure-nc80adis_h100_v5",
@@ -2196,7 +2493,10 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": false,
-   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/"
+   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "azure-nd96isr_h100_v5",
@@ -2219,7 +2519,10 @@
    "offload": false,
    "maxUnits": 4,
    "blackwell": false,
-   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/"
+   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "azure-nd96isr_h200_v5",
@@ -2242,7 +2545,10 @@
    "offload": false,
    "maxUnits": 4,
    "blackwell": false,
-   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/"
+   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "azure-nd128isr_ndr_gb200_v6",
@@ -2265,7 +2571,10 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": true,
-   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/"
+   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "azure-nd96isr_mi300x_v5",
@@ -2289,7 +2598,10 @@
    "maxUnits": 4,
    "blackwell": false,
    "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
-   "rocm": true
+   "rocm": true,
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "azure-nc144lds_xl_rtxpro6000bse_v6",
@@ -2312,7 +2624,10 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": true,
-   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/"
+   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "azure-nc288lds_xl_rtxpro6000bse_v6",
@@ -2335,7 +2650,10 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": true,
-   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/"
+   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
+   "geo": [
+    "EU"
+   ]
   },
   {
    "id": "azure-nv36ads_a10_v5",
@@ -2358,7 +2676,10 @@
    "offload": false,
    "maxUnits": 1,
    "blackwell": false,
-   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/"
+   "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
+   "geo": [
+    "EU"
+   ]
   }
  ],
  "api": [
@@ -2375,6 +2696,9 @@
    "notes": [
     "Klíč API v konzoli Hetzneru, limit 100 požadavků/min na model a token, výchozí strop útraty 10 € (lze změnit).",
     "Data zůstávají v EU, bez ukládání a trénování na promptech (podle stránky Hetzneru)."
+   ],
+   "geo": [
+    "EU"
    ]
   },
   {
@@ -2390,6 +2714,9 @@
    "notes": [
     "Klíč API v konzoli Hetzneru, limit 100 požadavků/min na model a token, výchozí strop útraty 10 € (lze změnit).",
     "Data zůstávají v EU, bez ukládání a trénování na promptech (podle stránky Hetzneru)."
+   ],
+   "geo": [
+    "EU"
    ]
   },
   {
@@ -2405,6 +2732,9 @@
    "notes": [
     "Klíč API v konzoli Hetzneru, limit 100 požadavků/min na model a token, výchozí strop útraty 10 € (lze změnit).",
     "Data zůstávají v EU, bez ukládání a trénování na promptech (podle stránky Hetzneru)."
+   ],
+   "geo": [
+    "EU"
    ]
   },
   {
@@ -2420,6 +2750,9 @@
    "notes": [
     "Klíč API v konzoli Hetzneru, limit 100 požadavků/min na model a token, výchozí strop útraty 10 € (lze změnit).",
     "Data zůstávají v EU, bez ukládání a trénování na promptech (podle stránky Hetzneru)."
+   ],
+   "geo": [
+    "EU"
    ]
   },
   {
@@ -2434,6 +2767,9 @@
    "notes": [
     "Přístup přes AWS účet a IAM; Bedrock Converse API, pro část modelů i OpenAI-kompatibilní endpoint. Ověřte dostupnost modelu ve vybraném regionu.",
     "Ceny Standard on-demand; Batch/Flex o 50 % levnější, Priority o 75 % dražší."
+   ],
+   "geo": [
+    "EU"
    ]
   },
   {
@@ -2448,6 +2784,9 @@
    "notes": [
     "Přístup přes AWS účet a IAM; Bedrock Converse API, pro část modelů i OpenAI-kompatibilní endpoint. Ověřte dostupnost modelu ve vybraném regionu.",
     "Ceny Standard on-demand; Batch/Flex o 50 % levnější, Priority o 75 % dražší."
+   ],
+   "geo": [
+    "EU"
    ]
   },
   {
@@ -2462,6 +2801,9 @@
    "notes": [
     "Přístup přes AWS účet a IAM; Bedrock Converse API, pro část modelů i OpenAI-kompatibilní endpoint. Ověřte dostupnost modelu ve vybraném regionu.",
     "Ceny Standard on-demand; Batch/Flex o 50 % levnější, Priority o 75 % dražší."
+   ],
+   "geo": [
+    "EU"
    ]
   },
   {
@@ -2476,6 +2818,9 @@
    "notes": [
     "Přístup přes AWS účet a IAM; Bedrock Converse API, pro část modelů i OpenAI-kompatibilní endpoint. Ověřte dostupnost modelu ve vybraném regionu.",
     "Ceny Standard on-demand; Batch/Flex o 50 % levnější, Priority o 75 % dražší."
+   ],
+   "geo": [
+    "US"
    ]
   },
   {
@@ -2490,6 +2835,9 @@
    "notes": [
     "Přístup přes AWS účet a IAM; Bedrock Converse API, pro část modelů i OpenAI-kompatibilní endpoint. Ověřte dostupnost modelu ve vybraném regionu.",
     "Ceny Standard on-demand; Batch/Flex o 50 % levnější, Priority o 75 % dražší."
+   ],
+   "geo": [
+    "US"
    ]
   },
   {
@@ -2504,6 +2852,9 @@
    "notes": [
     "Přístup přes AWS účet a IAM; Bedrock Converse API, pro část modelů i OpenAI-kompatibilní endpoint. Ověřte dostupnost modelu ve vybraném regionu.",
     "Ceny Standard on-demand; Batch/Flex o 50 % levnější, Priority o 75 % dražší."
+   ],
+   "geo": [
+    "EU"
    ]
   },
   {
@@ -2518,6 +2869,9 @@
    "notes": [
     "Přístup přes AWS účet a IAM; Bedrock Converse API, pro část modelů i OpenAI-kompatibilní endpoint. Ověřte dostupnost modelu ve vybraném regionu.",
     "Ceny Standard on-demand; Batch/Flex o 50 % levnější, Priority o 75 % dražší."
+   ],
+   "geo": [
+    "EU"
    ]
   },
   {
@@ -2532,6 +2886,9 @@
    "notes": [
     "Přístup přes AWS účet a IAM; Bedrock Converse API, pro část modelů i OpenAI-kompatibilní endpoint. Ověřte dostupnost modelu ve vybraném regionu.",
     "Ceny Standard on-demand; Batch/Flex o 50 % levnější, Priority o 75 % dražší."
+   ],
+   "geo": [
+    "US"
    ]
   },
   {
@@ -2546,6 +2903,9 @@
    "notes": [
     "Přístup přes AWS účet a IAM; Bedrock Converse API, pro část modelů i OpenAI-kompatibilní endpoint. Ověřte dostupnost modelu ve vybraném regionu.",
     "Ceny Standard on-demand; Batch/Flex o 50 % levnější, Priority o 75 % dražší."
+   ],
+   "geo": [
+    "US"
    ]
   },
   {
@@ -2560,6 +2920,9 @@
    "notes": [
     "Přístup přes AWS účet a IAM; Bedrock Converse API, pro část modelů i OpenAI-kompatibilní endpoint. Ověřte dostupnost modelu ve vybraném regionu.",
     "Ceny Standard on-demand; Batch/Flex o 50 % levnější, Priority o 75 % dražší."
+   ],
+   "geo": [
+    "US"
    ]
   },
   {
@@ -2574,6 +2937,9 @@
    "notes": [
     "Přístup přes AWS účet a IAM; Bedrock Converse API, pro část modelů i OpenAI-kompatibilní endpoint. Ověřte dostupnost modelu ve vybraném regionu.",
     "Ceny Standard on-demand; Batch/Flex o 50 % levnější, Priority o 75 % dražší."
+   ],
+   "geo": [
+    "US"
    ]
   },
   {
@@ -2588,6 +2954,9 @@
    "notes": [
     "Přístup přes AWS účet a IAM; Bedrock Converse API, pro část modelů i OpenAI-kompatibilní endpoint. Ověřte dostupnost modelu ve vybraném regionu.",
     "Ceny Standard on-demand; Batch/Flex o 50 % levnější, Priority o 75 % dražší."
+   ],
+   "geo": [
+    "global"
    ]
   },
   {
@@ -2602,6 +2971,9 @@
    "notes": [
     "Přístup přes AWS účet a IAM; Bedrock Converse API, pro část modelů i OpenAI-kompatibilní endpoint. Ověřte dostupnost modelu ve vybraném regionu.",
     "Ceny Standard on-demand; Batch/Flex o 50 % levnější, Priority o 75 % dražší."
+   ],
+   "geo": [
+    "global"
    ]
   },
   {
@@ -2615,6 +2987,9 @@
    "endpoint": "https://inference.do-ai.run/v1",
    "notes": [
     "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
+   ],
+   "geo": [
+    "?"
    ]
   },
   {
@@ -2628,6 +3003,9 @@
    "endpoint": "https://inference.do-ai.run/v1",
    "notes": [
     "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
+   ],
+   "geo": [
+    "?"
    ]
   },
   {
@@ -2641,6 +3019,9 @@
    "endpoint": "https://inference.do-ai.run/v1",
    "notes": [
     "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
+   ],
+   "geo": [
+    "?"
    ]
   },
   {
@@ -2654,6 +3035,9 @@
    "endpoint": "https://inference.do-ai.run/v1",
    "notes": [
     "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
+   ],
+   "geo": [
+    "?"
    ]
   },
   {
@@ -2667,6 +3051,9 @@
    "endpoint": "https://inference.do-ai.run/v1",
    "notes": [
     "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
+   ],
+   "geo": [
+    "?"
    ]
   },
   {
@@ -2680,6 +3067,9 @@
    "endpoint": "https://inference.do-ai.run/v1",
    "notes": [
     "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
+   ],
+   "geo": [
+    "?"
    ]
   },
   {
@@ -2693,6 +3083,9 @@
    "endpoint": "https://inference.do-ai.run/v1",
    "notes": [
     "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
+   ],
+   "geo": [
+    "?"
    ]
   },
   {
@@ -2706,6 +3099,9 @@
    "endpoint": "https://inference.do-ai.run/v1",
    "notes": [
     "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
+   ],
+   "geo": [
+    "?"
    ]
   },
   {
@@ -2719,6 +3115,9 @@
    "endpoint": "https://inference.do-ai.run/v1",
    "notes": [
     "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
+   ],
+   "geo": [
+    "?"
    ]
   },
   {
@@ -2732,6 +3131,9 @@
    "endpoint": "https://inference.do-ai.run/v1",
    "notes": [
     "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
+   ],
+   "geo": [
+    "?"
    ]
   },
   {
@@ -2745,6 +3147,9 @@
    "endpoint": "https://<resource>.services.ai.azure.com/openai/v1",
    "notes": [
     "Nasazení modelu ve Foundry (serverless, Global Standard; Data Zone EU zhruba o 10 % dražší). Endpoint a klíč najdete u nasazení v projektu Foundry."
+   ],
+   "geo": [
+    "global"
    ]
   },
   {
@@ -2758,6 +3163,9 @@
    "endpoint": "https://<resource>.services.ai.azure.com/openai/v1",
    "notes": [
     "Nasazení modelu ve Foundry (serverless, Global Standard; Data Zone EU zhruba o 10 % dražší). Endpoint a klíč najdete u nasazení v projektu Foundry."
+   ],
+   "geo": [
+    "global"
    ]
   },
   {
@@ -2771,6 +3179,9 @@
    "endpoint": "https://<resource>.services.ai.azure.com/openai/v1",
    "notes": [
     "Nasazení modelu ve Foundry (serverless, Global Standard; Data Zone EU zhruba o 10 % dražší). Endpoint a klíč najdete u nasazení v projektu Foundry."
+   ],
+   "geo": [
+    "global"
    ]
   },
   {
@@ -2784,6 +3195,9 @@
    "endpoint": "https://<resource>.services.ai.azure.com/openai/v1",
    "notes": [
     "Nasazení modelu ve Foundry (serverless, Global Standard; Data Zone EU zhruba o 10 % dražší). Endpoint a klíč najdete u nasazení v projektu Foundry."
+   ],
+   "geo": [
+    "global"
    ]
   },
   {
@@ -2797,6 +3211,9 @@
    "endpoint": "https://<resource>.services.ai.azure.com/openai/v1",
    "notes": [
     "Nasazení modelu ve Foundry (serverless, Global Standard; Data Zone EU zhruba o 10 % dražší). Endpoint a klíč najdete u nasazení v projektu Foundry."
+   ],
+   "geo": [
+    "global"
    ]
   },
   {
@@ -2810,6 +3227,9 @@
    "endpoint": "https://<resource>.services.ai.azure.com/openai/v1",
    "notes": [
     "Nasazení modelu ve Foundry (serverless, Global Standard; Data Zone EU zhruba o 10 % dražší). Endpoint a klíč najdete u nasazení v projektu Foundry."
+   ],
+   "geo": [
+    "global"
    ]
   },
   {
@@ -2823,6 +3243,9 @@
    "endpoint": "https://<resource>.services.ai.azure.com/openai/v1",
    "notes": [
     "Nasazení modelu ve Foundry (serverless, Global Standard; Data Zone EU zhruba o 10 % dražší). Endpoint a klíč najdete u nasazení v projektu Foundry."
+   ],
+   "geo": [
+    "global"
    ]
   },
   {
@@ -2836,6 +3259,9 @@
    "endpoint": "https://<resource>.services.ai.azure.com/openai/v1",
    "notes": [
     "Nasazení modelu ve Foundry (serverless, Global Standard; Data Zone EU zhruba o 10 % dražší). Endpoint a klíč najdete u nasazení v projektu Foundry."
+   ],
+   "geo": [
+    "global"
    ]
   },
   {
@@ -2849,6 +3275,9 @@
    "endpoint": "https://<resource>.services.ai.azure.com/openai/v1",
    "notes": [
     "Nasazení modelu ve Foundry (serverless, Global Standard; Data Zone EU zhruba o 10 % dražší). Endpoint a klíč najdete u nasazení v projektu Foundry."
+   ],
+   "geo": [
+    "global"
    ]
   },
   {
@@ -2862,6 +3291,9 @@
    "endpoint": "https://<resource>.services.ai.azure.com/openai/v1",
    "notes": [
     "Nasazení modelu ve Foundry (serverless, Global Standard; Data Zone EU zhruba o 10 % dražší). Endpoint a klíč najdete u nasazení v projektu Foundry."
+   ],
+   "geo": [
+    "global"
    ]
   },
   {
@@ -2875,6 +3307,9 @@
    "endpoint": "https://<resource>.services.ai.azure.com/openai/v1",
    "notes": [
     "Nasazení modelu ve Foundry (serverless, Global Standard; Data Zone EU zhruba o 10 % dražší). Endpoint a klíč najdete u nasazení v projektu Foundry."
+   ],
+   "geo": [
+    "global"
    ]
   },
   {
@@ -2888,6 +3323,9 @@
    "endpoint": "https://<resource>.services.ai.azure.com/openai/v1",
    "notes": [
     "Nasazení modelu ve Foundry (serverless, Global Standard; Data Zone EU zhruba o 10 % dražší). Endpoint a klíč najdete u nasazení v projektu Foundry."
+   ],
+   "geo": [
+    "global"
    ]
   },
   {
@@ -2901,6 +3339,9 @@
    "endpoint": "https://<resource>.services.ai.azure.com/openai/v1",
    "notes": [
     "Nasazení modelu ve Foundry (serverless, Global Standard; Data Zone EU zhruba o 10 % dražší). Endpoint a klíč najdete u nasazení v projektu Foundry."
+   ],
+   "geo": [
+    "EU"
    ]
   }
  ]

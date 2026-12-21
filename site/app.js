@@ -13,7 +13,7 @@ const VAT = 1.21, CURS = ['EUR', 'USD', 'GBP'];
 const CTX = [4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576];
 const GROUPS = [['all', 'Vše'], ['apple', 'Apple Mac'], ['own', 'Vlastní PC / GPU'], ['hetzner', 'Hetzner'], ['gcp', 'Google Cloud'], ['aws', 'AWS'], ['azure', 'Azure'], ['do', 'DigitalOcean'], ['api', 'Hostované API']];
 const OWNED = ['apple', 'own'], RENTED = ['hetzner', 'gcp', 'aws', 'azure', 'do'];
-const FIELDS = ['quant', 'ctx', 'users', 'kv', 'prompt', 'tpsMin', 'onlyfast', 'maxBuy', 'hours', 'util', 'amort', 'kwh', 'vat', 'eur', 'usd', 'gbp', 'tin', 'tout', 'wired', 'onlyfit'];
+const FIELDS = ['quant', 'ctx', 'users', 'kv', 'prompt', 'tpsMin', 'onlyfast', 'maxBuy', 'geo', 'hours', 'util', 'amort', 'kwh', 'vat', 'eur', 'usd', 'gbp', 'tin', 'tout', 'wired', 'onlyfit'];
 const SCEN_FIELDS = new Set(['quant', 'ctx', 'users', 'kv', 'prompt', 'wired']);
 const DRAW_ONLY = new Set(['onlyfit', 'onlyfast']);
 
@@ -25,7 +25,13 @@ const midEl = Object.assign(document.createElement('input'), { type: 'hidden', i
 document.body.append(midEl);
 
 let CAT = [], HW = { hw: [], api: [], rates: {} }, model = null, group = 'all', selHw = null, rows = [], calc = null;
-const store = { get(k) { try { return JSON.parse(localStorage.getItem('aihw:' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('aihw:' + k, JSON.stringify(v)); } catch { } } };
+// Úložiště nastavení: localStorage, a když v izolovaném rámci nefunguje, soukromý záznam uživatele v db artifactu (viz prefs níže)
+const LS_OK = (() => { try { localStorage.setItem('aihw:t', '1'); return localStorage.getItem('aihw:t') === '1'; } catch { return false; } })();
+const MEM = {};
+const store = {
+  get(k) { try { return LS_OK ? JSON.parse(localStorage.getItem('aihw:' + k)) : MEM[k] ?? null; } catch { return null; } },
+  set(k, v) { if (LS_OK) { try { localStorage.setItem('aihw:' + k, JSON.stringify(v)); } catch { } } else { MEM[k] = v; prefsDirty(); } }
+};
 const selectedRow = () => rows.find(r => r.h.id === selHw);
 
 const CALCS = [
@@ -73,19 +79,65 @@ function pickModel(entry) {
 
 // Vyhledávání: popisky položek se počítají jednou
 const label = x => x._label ??= (() => { const m = normalize(x.c, x.st, x.id, x.ov); return `${bn(m.total)}${m.E ? ' · MoE ' + bn(m.active) : ''} · ♥ ${nf(x.meta?.likes || 0)}`; })();
-let hi = -1, matches = [];
+let hi = -1, matches = [], liveTimer = 0, liveSeq = 0;
 function search() {
   const s = $('q').value.trim().toLowerCase();
   matches = CAT.filter(x => !s || x.id.toLowerCase().includes(s)).slice(0, 60);
-  $('list').innerHTML = matches.map((x, i) => `<li role="option" id="o${i}" data-i="${i}" aria-selected="false"><span>${esc(x.id)}</span><span class="m">${label(x)}</span></li>`).join('') || '<li>Nic nenalezeno, použijte načtení config.json níže.</li>';
+  drawList();
+  // mimo claude.ai: doplnit výsledky z celého Hugging Face
+  clearTimeout(liveTimer);
+  if (LIVE && s.length >= 3) liveTimer = setTimeout(() => liveSearch(s), 300);
+}
+function drawList() {
+  $('list').innerHTML = matches.map((x, i) => `<li role="option" id="o${i}" data-i="${i}" aria-selected="false"><span>${esc(x.id)}</span><span class="m">${x.live ? `HF · ♥ ${nf(x.meta?.likes || 0)}` : label(x)}</span></li>`).join('') || `<li>Nic nenalezeno${LIVE ? '' : ', použijte načtení config.json níže'}.</li>`;
   $('list').hidden = false; $('q').setAttribute('aria-expanded', 'true');
+}
+
+// ---- Živé napojení na Hugging Face (jen mimo sandbox artifactu, kde stránka na HF dosáhne) ----
+const HF = 'https://huggingface.co';
+const HF_ID = /^[\w.-]+\/[\w.-]+$/;
+let LIVE = false;
+async function liveSearch(s) {
+  const seq = ++liveSeq;
+  try {
+    const q = new URLSearchParams({ search: s, sort: 'downloads', limit: '20', filter: 'safetensors' });
+    const res = await fetch(`${HF}/api/models?${q}`).then(r => r.ok ? r.json() : []);
+    if (seq !== liveSeq || !Array.isArray(res)) return;
+    const known = new Set(matches.map(x => x.id));
+    const extra = res.filter(m => typeof m?.id === 'string' && HF_ID.test(m.id) && !known.has(m.id) && /text-generation|image-text-to-text|any-to-any/.test(m.pipeline_tag || ''))
+      .map(m => ({ id: m.id, live: true, meta: { likes: +m.likes || 0 } }));
+    if (extra.length) { matches = [...matches, ...extra].slice(0, 80); drawList(); }
+  } catch { }
+}
+// Stáhne config.json a metadata modelu z HF a vytvoří položku katalogu
+async function fetchHfEntry(id) {
+  if (!HF_ID.test(id)) throw new Error('neplatné ID modelu');
+  const [cfg, api] = await Promise.all([
+    fetch(`${HF}/${id}/resolve/main/config.json`).then(r => { if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'model vyžaduje přihlášení (gated)' : 'config.json nenalezen'); return r.json(); }),
+    fetch(`${HF}/api/models/${id}?expand[]=safetensors&expand[]=likes&expand[]=createdAt&expand[]=cardData`).then(r => r.ok ? r.json() : {})
+  ]);
+  const st = +api?.safetensors?.total > 0 ? { total: +api.safetensors.total, totalFileSize: +api.safetensors.totalFileSize || 0 } : null;
+  const entry = { id, c: trimConfig(cfg), st, ov: {}, meta: { likes: +api?.likes || 0, created: String(api?.createdAt || '').slice(0, 10), license: typeof api?.cardData?.license === 'string' ? api.cardData.license : null }, custom: true };
+  if (!isUsableModel(normalize(entry.c, st, id))) throw new Error('nepodporovaný config (chybí počet vrstev nebo hidden_size)');
+  return entry;
+}
+async function chooseLive(id) {
+  $('q').value = 'Načítám ' + id + '…';
+  try { const e = await fetchHfEntry(id); CAT = [e, ...CAT.filter(x => x.id !== id)]; pickModel(e); }
+  catch (err) { $('q').value = model?.entry.id || ''; $('perr').textContent = 'Model se nepodařilo načíst: ' + err.message; $('custWrap')?.setAttribute('open', ''); }
+}
+// Zjistí, zda stránka na HF dosáhne (v artifactu to blokuje sandbox); podle toho upraví nabídku
+async function detectLive() {
+  try { LIVE = (await withTimeout(fetch(`${HF}/api/models?limit=1`).then(r => r.ok), 5000)) === true; } catch { LIVE = false; }
+  if (!LIVE) return;
+  $('liveNote').hidden = false; $('pasteHelp').hidden = true; $('pfetch').hidden = false;
 }
 function highlight(i) {
   $('o' + hi)?.setAttribute('aria-selected', 'false');
   hi = i; $('o' + hi)?.setAttribute('aria-selected', 'true'); $('o' + hi)?.scrollIntoView({ block: 'nearest' });
 }
 const close = () => { $('list').hidden = true; $('q').setAttribute('aria-expanded', 'false'); };
-const choose = x => { pickModel(x); close(); $('q').blur(); };
+const choose = x => { close(); $('q').blur(); if (x.live) chooseLive(x.id); else pickModel(x); };
 $('q').addEventListener('focus', () => { $('q').select(); hi = -1; search(); });
 $('q').addEventListener('input', () => { hi = -1; search(); });
 $('q').addEventListener('keydown', e => {
@@ -103,6 +155,12 @@ $('hfid').addEventListener('input', () => {
   $('hflinks').innerHTML = /^[\w.-]+\/[\w.-]+$/.test(id)
     ? `<a href="https://huggingface.co/${esc(id)}/raw/main/config.json">1. config.json</a> · <a href="https://huggingface.co/api/models/${esc(id)}?expand[]=safetensors">2. API (parametry)</a> · <a href="https://huggingface.co/${esc(id)}">stránka modelu</a>`
     : 'Odkazy se objeví po zadání ID.';
+});
+$('pfetch').addEventListener('click', async () => {
+  $('perr').textContent = '';
+  const id = $('hfid').value.trim();
+  try { $('perr').textContent = 'Načítám…'; const e = await fetchHfEntry(id); CAT = [e, ...CAT.filter(x => x.id !== id)]; pickModel(e); $('perr').textContent = 'Načteno: ' + id + (e.st ? '' : ' (počet parametrů odhadnut z configu)'); }
+  catch (err) { $('perr').textContent = 'Nepodařilo se načíst: ' + err.message; }
 });
 $('pload').addEventListener('click', () => {
   $('perr').textContent = '';
@@ -167,6 +225,18 @@ function evalHw(m, q, s, mem, cs) {
   return out;
 }
 
+// Region provozu: vlajky a filtr (vlastní HW stojí u vás, ve filtru se počítá k EU)
+const GEO = { EU: ['🇪🇺', 'EU'], US: ['🇺🇸', 'USA'], CA: ['🇨🇦', 'Kanada'], UK: ['🇬🇧', 'Velká Británie (mimo EU)'], global: ['🌐', 'globální směrování, region nezaručen'], local: ['🏠', 'vlastní hardware u vás'], '?': ['❔', 'region neuveden'] };
+const geoOf = r => Array.isArray((r.api || r.h).geo) ? (r.api || r.h).geo : ['?'];
+const geoFlags = r => geoOf(r).map(g => GEO[g] || GEO['?']).map(([f, t]) => `<span class="flag" title="${esc(t)}" aria-label="${esc(t)}">${f}</span>`).join('');
+function geoMatch(r) {
+  const want = $('geo').value, g = geoOf(r);
+  if (!want) return true;
+  if (want === 'EU') return g.includes('EU') || g.includes('local');
+  if (want === 'US') return g.includes('US');
+  return g.some(x => !['EU', 'US', 'local'].includes(x));
+}
+
 // Stav řádku
 const runs = r => r.p.fit !== 'no' && r.fmtOk;            // poběží (i s offloadem)
 const fitsVram = r => r.p.fit === 'ok' && r.fmtOk;        // vejde se celý do (V)RAM, i jako cluster
@@ -210,14 +280,14 @@ $('hwt').tHead.addEventListener('click', e => {
 function compute() {
   const m = model.m, q = QUANTS.find(x => x.id === $('quant').value) || QUANTS[6], s = scen(), mem = memory(m, q, s), cs = costs();
   rows = evalHw(m, q, s, mem, cs).sort((a, b) => fitRank(a) - fitRank(b) || a.month - b.month);
-  const cheapest = (g, test) => rows.filter(r => g.includes(r.h.group) && test(r)).sort((a, b) => a.month - b.month)[0];
+  const cheapest = (g, test) => rows.filter(r => g.includes(r.h.group) && geoMatch(r) && test(r)).sort((a, b) => a.month - b.month)[0];
   // přednost má hardware s požadovanou rychlostí, pak jeden stroj před clusterem
   const bestOf = g => cheapest(g, r => fast(r) && fitsVram(r) && r.u === 1) || cheapest(g, r => fast(r) && fitsVram(r)) || cheapest(g, r => fitsVram(r) && r.u === 1) || cheapest(g, fitsVram) || cheapest(g, runs);
   const recs = [
     ['Nejlevnější vlastní', bestOf(OWNED)],
     ['Nejlevnější pronájem', bestOf(RENTED)],
     ['Nejrychlejší vlastní HW', rows.filter(r => fitsVram(r) && OWNED.includes(r.h.group)).sort((a, b) => b.p.tps1 - a.p.tps1 || a.month - b.month)[0]],
-    ['Hostované API', rows.find(r => r.api)]
+    ['Hostované API', rows.filter(r => r.api && geoMatch(r)).sort((a, b) => a.month - b.month)[0]]
   ].filter(r => r[1]);
   calc = { m, q, s, mem, cs, recs };
 }
@@ -256,17 +326,17 @@ function draw() {
   if (!calc) return;
   const { recs, cs, s } = calc;
   if (!selHw || !selectedRow()) selHw = recs[0]?.[1].h.id || rows[0]?.h.id;
-  $('recs').innerHTML = recs.map(([k, r]) => `<div class="rec${r.h.id === selHw ? ' sel' : ''}" data-id="${esc(r.h.id)}" tabindex="0" role="button"><div class="k">${k}</div><div class="n">${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}</div><div class="sub">${esc(r.h.sub || '')}</div><div class="p">${kc(r.month)} / měs.</div><div class="sub">${r.api ? 'při zadaném objemu tokenů' : `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, 0)} tok/s</span> pro 1 uživatele${fast(r) ? '' : ` (požadavek ${nf(tpsMin(), 0)})`} · ${fitTxt(r)}`}</div>${r.api ? '' : meter(r.p.tps1)}</div>`).join('') || '<p>Model se nevejde na žádný hardware v číselníku.</p>';
+  $('recs').innerHTML = recs.map(([k, r]) => `<div class="rec${r.h.id === selHw ? ' sel' : ''}" data-id="${esc(r.h.id)}" tabindex="0" role="button"><div class="k">${k}</div><div class="n">${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}</div><div class="sub">${esc(r.h.sub || '')}</div><div class="p">${kc(r.month)} / měs.</div><div class="sub">${r.api ? 'při zadaném objemu tokenů' : `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, 0)} tok/s</span> pro 1 uživatele${fast(r) ? '' : ` (požadavek ${nf(tpsMin(), 0)})`} · ${fitTxt(r)}`}</div>${r.api ? '' : meter(r.p.tps1)}</div>`).join('') || '<p>Model se nevejde na žádný hardware v číselníku.</p>';
 
   const col = COLS.find(c => c[0] === sortK) || COLS.find(c => c[0] === 'month');
-  const shown = rows.filter(r => (group === 'all' || r.h.group === group) && (!$('onlyfit').checked || runs(r)) && (!$('onlyfast').checked || r.api || fast(r)))
+  const shown = rows.filter(r => (group === 'all' || r.h.group === group) && geoMatch(r) && (!$('onlyfit').checked || runs(r)) && (!$('onlyfast').checked || r.api || fast(r)))
     .map(r => [col[3](r), r]).sort(([x, a], [y, b]) => (x < y ? -1 : x > y ? 1 : 0) * sortDir || a.month - b.month).map(([, r]) => r);
   $('hwt').tHead.rows[0].innerHTML = COLS.map(([k, n, cl]) => `<th class="${cl}" aria-sort="${k === sortK ? (sortDir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="th" data-k="${k}">${n}</button></th>`).join('');
   const L = COLS.map(c => esc(c[1]));
   $('hwt').tBodies[0].innerHTML = shown.map(r => {
     const h = r.h, rr = h.rent && rentRate(cs, h, r.u);
     const cells = [
-      `<b>${r.u > 1 ? r.u + '× ' : ''}${esc(h.name)}</b><div class="sub">${esc(h.sub || '')}</div>`,
+      `<b>${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(h.name)}</b><div class="sub">${esc(h.sub || '')}</div>`,
       r.api ? '–' : gb(h.mem * r.u * 1e9),
       fitBadge(r),
       usable(r) ? `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)}</span>${meter(r.p.tps1)}` : '–',
@@ -378,15 +448,15 @@ function renderSw() {
   };
 }
 
-const selectHw = id => { selHw = id; draw(); };
+const selectHw = id => { selHw = id; store.set('selHw', id); draw(); };
 $('hwt').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) selectHw(tr.dataset.id); });
 $('recs').addEventListener('click', e => { const d = e.target.closest('[data-id]'); if (d) { selectHw(d.dataset.id); $('software').scrollIntoView(); } });
 $('recs').addEventListener('keydown', e => { if (e.key === 'Enter') { const d = e.target.closest('[data-id]'); if (d) selectHw(d.dataset.id); } });
 const setGroup = g => { group = g; [...$('tabs').children].forEach(x => x.setAttribute('aria-pressed', x.dataset.g === group)); };
 $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { setGroup(b.dataset.g); store.set('group', group); draw(); } });
 for (const f of FIELDS) $(f).addEventListener('input', () => {
-  store.set('f', Object.fromEntries(FIELDS.map(k => [k, $(k).type === 'checkbox' ? $(k).checked : $(k).value])));
   if (!model) return;
+  if (f === 'geo') { compute(); return draw(); } // doporučení respektují region
   if (DRAW_ONLY.has(f)) return draw();
   compute(); if (SCEN_FIELDS.has(f)) drawModel(); draw();
 });
@@ -419,8 +489,47 @@ function sources() {
     '<li>Aktivní parametry MoE: z názvu modelu (…-A3B), jinak z configu (vše kromě neaktivních expertů, MTP vrstev a vstupních embeddingů). U modelů s n-gramovými embeddingy (Qwen3.8-Flash-Next, DeepSeek V4.x) a u GLM-4.5-Air a MiniMax-M3 z model cards. DeepSeek-V4.1-Flash je odhad.</li>';
 }
 
+// ---- Pamatování vstupů po obnovení stránky ----
+// Uloží se všechna pole s id kromě vyhledávání a vložených configů; odolné vůči změnám (neznámá id se ignorují).
+const NO_PERSIST = new Set(['q', 'mid', 'pcfg', 'papi']);
+const persistable = () => [...document.querySelectorAll('input[id], select[id]')].filter(e => !NO_PERSIST.has(e.id) && !/hidden|file|password/.test(e.type));
+let restoring = false;
+function saveInputs() { if (!restoring) store.set('inputs', Object.fromEntries(persistable().map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value]))); }
+function restoreInputs(saved) {
+  if (!saved || typeof saved !== 'object') return;
+  restoring = true;
+  for (const e of persistable()) {
+    if (!(e.id in saved)) continue;
+    const v = saved[e.id];
+    if (e.type === 'checkbox') e.checked = !!v;
+    else if (typeof v === 'string' && (e.tagName !== 'SELECT' || [...e.options].some(o => o.value === v && !o.disabled))) e.value = v;
+  }
+  restoring = false;
+}
+addEventListener('input', e => { if (e.target?.id && !NO_PERSIST.has(e.target.id)) saveInputs(); }, true);
+
+// Záloha v db artifactu: soukromý dokument data/users/<id>/prefs (jen když localStorage nefunguje, typicky v claude.ai)
+let prefsTimer = 0, prefsLoaded = false;
+function prefsDirty() { clearTimeout(prefsTimer); prefsTimer = setTimeout(savePrefs, 1500); }
+async function prefsDoc() {
+  const [db, user] = await Promise.all([useCap('db'), useCap('user')]);
+  const id = await user?.id?.().catch?.(() => null);
+  return db && id ? db.doc(`data/users/${id}/prefs`) : null;
+}
+async function savePrefs() { if (!prefsLoaded) return; try { await (await prefsDoc())?.set({ v: JSON.stringify(MEM), at: new Date().toISOString() }); } catch { } }
+async function loadPrefs() {
+  if (LS_OK) return false;
+  setTimeout(() => { prefsLoaded = true; }, 12000); // i když db neodpoví, později už ukládat
+  try {
+    const s = await withTimeout((await prefsDoc())?.get(), 10000);
+    if (!s?.exists) return false;
+    Object.assign(MEM, JSON.parse(s.data().v || '{}'));
+    return true;
+  } catch { return false; } finally { prefsLoaded = true; }
+}
+
 // Export stránky do Markdownu: všechny řádky, ne jen zobrazené
-addEventListener('claude:export', e => e.detail?.setRows?.('#hwt', rows.map(r => ({ Hardware: (r.u > 1 ? r.u + '× ' : '') + r.h.name, Popis: r.h.sub || '', 'Vejde se': r.api ? 'API' : fitTxt(r), 'tok/s 1 uživ.': r.api ? '' : nf(r.p.tps1, 1), 'Kč/měsíc': nf(r.month, 0), 'Kč/1M tok.': r.per1M == null ? '' : nf(r.per1M, 2), Zdroj: r.h.src || '' }))));
+addEventListener('claude:export', e => e.detail?.setRows?.('#hwt', rows.map(r => ({ Hardware: (r.u > 1 ? r.u + '× ' : '') + r.h.name, Popis: r.h.sub || '', Region: geoOf(r).map(g => (GEO[g] || GEO['?'])[1]).join(', '), 'Vejde se': r.api ? 'API' : fitTxt(r), 'tok/s 1 uživ.': r.api ? '' : nf(r.p.tps1, 1), 'Kč/měsíc': nf(r.month, 0), 'Kč/1M tok.': r.per1M == null ? '' : nf(r.per1M, 2), Zdroj: r.h.src || '' }))));
 
 // ---- Aktualizace cen z webu (Claude s vyhledáváním) a sdílené přepsání cen v db ----
 let BASE = null, OVR = null, pending = null;
@@ -619,20 +728,32 @@ $('mt').tBodies[0].addEventListener('click', e => {
 });
 for (const id of ['fq', 'fctx', 'fmem', 'fsize', 'fvis', 'ftools', 'fthink', 'fmoe', 'flic']) $(id).addEventListener('input', renderModels);
 
+// Obnoví uložená pole (nový klíč 'inputs', starší 'f' kvůli zpětné kompatibilitě), skupinu a řazení
+function applyStored() {
+  const old = store.get('f');
+  if (old && typeof old === 'object') restoreInputs(Object.fromEntries(Object.entries(old).filter(([, v]) => v !== '' && v != null).map(([k, v]) => [k, typeof v === 'boolean' ? v : String(v)])));
+  restoreInputs(store.get('inputs'));
+  const g = store.get('group'); if (GROUPS.some(([k]) => k === g)) setGroup(g);
+  sortK = store.get('sortK') || sortK; sortDir = store.get('sortDir') || sortDir;
+  msortK = store.get('msortK') || msortK; msortDir = store.get('msortDir') || msortDir;
+}
+
 async function boot() {
   const [c, h, b] = await Promise.all(['catalog.json', 'hardware.json', 'benchmarks.json'].map(f => fetch(f).then(r => r.json()).catch(() => null)));
   if (!c || !h) throw new Error('chybí datové soubory');
   CAT = c; HW = h; setCal(h.cal);
   applyOverrides(store.get('ovr'));
-  const f = store.get('f'); if (f) for (const k of FIELDS) if (f[k] != null && f[k] !== '' && $(k)) { if ($(k).type === 'checkbox') $(k).checked = f[k]; else $(k).value = f[k]; }
-  const g = store.get('group'); if (GROUPS.some(([k]) => k === g)) setGroup(g);
+  await withTimeout(loadPrefs(), 10000); // bez localStorage: nastavení ze soukromého záznamu v db
+  applyStored();
   sources();
   const saved = store.get('model');
   let entry;
   if (saved && typeof saved === 'object' && saved.c) { saved.c = trimConfig(saved.c); CAT.unshift(saved); entry = saved; }
   else entry = CAT.find(x => x.id === (midEl.value || saved)) || CAT.find(x => x.id === 'Qwen/Qwen4-35B-A3B') || CAT[0];
   pickModel(entry);
+  const sh = store.get('selHw'); if (sh && rows.some(r => r.h.id === sh)) selectHw(sh);
   renderBench(b);
+  detectLive();
   // sdílené aktualizované ceny z db se načtou na pozadí (může trvat)
   loadOverrides().then(o => { applyOverrides(o); render(); });
 }

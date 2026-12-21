@@ -1,17 +1,16 @@
 # Kalkulačka AI hardwaru: obnova dat a sestavení stránky (site/).
-# Použití: make refresh   (kompletní týdenní obnova)   ·   make help
+# Použití: make refresh   (kompletní obnova dat, týdně ji spouští GitHub Actions)   ·   make help
 PY   ?= python3
 NODE ?= node
 
-.PHONY: help weekly refresh data models repos meta bench rates build calibrate check publish schedule unschedule
+.PHONY: help weekly refresh data models repos meta bench rates build calibrate check publish
 
 # artifact na claude.ai, do kterého se publikuje stránka
 ARTIFACT ?= 1d8f8528-a307-4d42-8242-3834d33e812f
 SITE_FILES = index.html app.js engine.js catalog.json hardware.json benchmarks.json
-PLIST = $(HOME)/Library/LaunchAgents/local.ai-hw-kalkulacka.weekly.plist
 
 help:
-	@echo "make weekly     týdenní úloha: refresh + check + publish (log do log/)"
+	@echo "make weekly     refresh + check + publish do artifactu na claude.ai (týdenní běh obstarává GitHub Actions)"
 	@echo "make refresh    stáhne modely, kvantizace a kurzy, sestaví data a překalibruje (týdenní úloha)"
 	@echo "make data       jen stažení: models + repos + rates"
 	@echo "make models     50 nejpopulárnějších modelů z HF + scripts/curated.txt -> data/cfg/"
@@ -23,7 +22,6 @@ help:
 	@echo "make calibrate  kalibrace rychlosti na benchmarcích -> data/calibration.json, site/benchmarks.json"
 	@echo "make check      kontrola syntaxe skriptů a stránky"
 	@echo "make publish    nahraje site/ do artifactu na claude.ai (přes Claude Code CLI)"
-	@echo "make schedule   nainstaluje týdenní úlohu (launchd, pondělí 6:17) · make unschedule ji odebere"
 
 weekly: refresh check publish
 
@@ -73,12 +71,3 @@ publish: check
 	  --restricted --tools "" --permission-prompts none \
 	  --allowedTools "mcp__claude-artifacts__get_artifact mcp__claude-artifacts__publish_files"
 
-schedule:
-	sed 's|__DIR__|$(CURDIR)|' scripts/launchd/ai-hw-kalkulacka.weekly.plist > $(PLIST)
-	launchctl bootout gui/$$(id -u) $(PLIST) 2>/dev/null || true
-	launchctl bootstrap gui/$$(id -u) $(PLIST)
-	@echo "Naplánováno: každé pondělí 6:17, log v log/weekly.log"
-
-unschedule:
-	launchctl bootout gui/$$(id -u) $(PLIST) 2>/dev/null || true
-	rm -f $(PLIST)
