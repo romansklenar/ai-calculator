@@ -33,12 +33,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
+      - uses: jdx/mise-action@v2   # installs Python and Node from mise.toml / mise.lock
 
       - name: Refresh data
         timeout-minutes: 30   # HF downloads; may be slow without HF_TOKEN due to rate limits

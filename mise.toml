@@ -1,0 +1,8 @@
+# Tool versions for this project, pinned exactly and locked in mise.lock (versions + checksums).
+# The scripts use only the Python and Node standard libraries, so there are no package dependencies to lock.
+[tools]
+python = "3.13.18"
+node = "24.24.0"
+
+[settings]
+lockfile = true

@@ -1,7 +1,10 @@
 # AI Hardware Calculator: data refresh and site build (site/).
 # Usage: make refresh   (full data refresh, run weekly by GitHub Actions)   ·   make help
-PY   ?= python3
-NODE ?= node
+# Python and Node come from mise.toml (exact versions, locked in mise.lock); without mise, fall back to the system ones.
+MISE := $(shell command -v mise 2>/dev/null)
+RUN  := $(if $(MISE),mise exec --,)
+PY   ?= $(RUN) python3
+NODE ?= $(RUN) node
 
 .PHONY: help weekly refresh data models repos meta bench rates build calibrate check publish
 

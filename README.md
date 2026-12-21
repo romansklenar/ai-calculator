@@ -49,7 +49,7 @@ All sources and their dates are listed on the page. Estimates are indicative; ve
 
 ## Usage
 
-Requires Python 3.10+ and Node.js 20+, no other dependencies.
+Tool versions are pinned in `mise.toml` (Python 3.13.18, Node.js 24.24.0) and locked in `mise.lock`; run `mise install` once and `make` uses them through `mise exec`. The scripts use only the standard libraries, so there are no package dependencies.
 
 ```sh
 make help       # list targets
