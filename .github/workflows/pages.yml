@@ -25,6 +25,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 40   # strop spotřeby minut GitHub Actions; při překročení se nic nenasadí
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -38,6 +39,7 @@ jobs:
           node-version: '20'
 
       - name: Refresh data
+        timeout-minutes: 30   # stahování z HF; bez HF_TOKEN může být pomalé kvůli limitům
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh)
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}   # volitelné: vyšší limity Hugging Face API
