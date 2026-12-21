@@ -30,7 +30,7 @@ jobs:
     env:
       REFRESH: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01   # v5.6.2; installs Python and Node from mise.toml / mise.lock
         with:
           version: 2026.12.14
@@ -58,7 +58,7 @@ jobs:
           git rebase origin/main || { git rebase --abort; echo "::warning::Conflict with newer changes, data is deployed without being committed."; exit 0; }
           git push origin HEAD:main
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
@@ -75,4 +75,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
