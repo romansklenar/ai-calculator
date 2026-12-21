@@ -113,7 +113,9 @@ async function liveSearch(s) {
 async function fetchHfEntry(id) {
   if (!HF_ID.test(id)) throw new Error('neplatné ID modelu');
   const [cfg, api] = await Promise.all([
-    fetch(`${HF}/${id}/resolve/main/config.json`).then(r => { if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'model vyžaduje přihlášení (gated)' : 'config.json nenalezen'); return r.json(); }),
+    // Mistral repos without config.json ship params.json (trimConfig converts it)
+    fetch(`${HF}/${id}/resolve/main/config.json`).then(r => r.status === 404 ? fetch(`${HF}/${id}/resolve/main/params.json`) : r)
+      .then(r => { if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'model vyžaduje přihlášení (gated)' : 'config.json nenalezen'); return r.json(); }),
     fetch(`${HF}/api/models/${id}?expand[]=safetensors&expand[]=likes&expand[]=createdAt&expand[]=cardData`).then(r => r.ok ? r.json() : {})
   ]);
   const st = +api?.safetensors?.total > 0 ? { total: +api.safetensors.total, totalFileSize: +api.safetensors.totalFileSize || 0 } : null;
