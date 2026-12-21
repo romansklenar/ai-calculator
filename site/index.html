@@ -131,30 +131,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
 <header class="band top">
 <div class="wrap">
   <h1>Kalkulačka AI hardwaru</h1>
-  <p class="lead">Vyberte model z Hugging Face a zátěž. Kalkulačka spočítá paměť, rychlost a měsíční cenu provozu na Macu, vlastním GPU, v cloudu (Hetzner, Google Cloud, AWS, Azure, DigitalOcean) nebo přes hostované API a doporučí potřebný software.</p>
-  <div class="pick">
-    <label for="q">Model z Hugging Face</label>
-    <input id="q" type="search" autocomplete="off" placeholder="Hledat model, např. qwen4, gpt-oss, gemma" role="combobox" aria-expanded="false" aria-controls="list">
-    <ul id="list" role="listbox" hidden></ul>
-  </div>
-  <details class="cust">
-    <summary>Model, který v seznamu není: načíst config.json z Hugging Face</summary>
-    <p class="small">Stránka běží v izolovaném rámci a nemůže sama volat API Hugging Face. Zadejte ID modelu, otevřete oba odkazy a obsah vložte níže. Stačí i jen config.json, počet parametrů se pak odhadne.</p>
-    <div class="grid cg">
-      <div><label for="hfid">ID modelu (org/název)</label><input id="hfid" placeholder="např. Qwen/Qwen3.5-27B"></div>
-      <div class="small" id="hflinks" style="align-self:end">Odkazy se objeví po zadání ID.</div>
-    </div>
-    <div class="grid cg" style="margin-top:12px">
-      <div><label for="pcfg">Obsah config.json</label><textarea id="pcfg" placeholder='{"model_type": "...", "num_hidden_layers": ...}'></textarea></div>
-      <div><label for="papi">Volitelně: odpověď API (safetensors, přesný počet parametrů)</label><textarea id="papi" placeholder='{"safetensors": {"total": ...}}'></textarea></div>
-    </div>
-    <div class="grid ctl" style="margin-top:12px">
-      <div><label for="ptot">Celkem parametrů (mld., volitelné)</label><input id="ptot" type="number" min="0" step="0.1"></div>
-      <div><label for="pact">Aktivních parametrů (mld., volitelné)</label><input id="pact" type="number" min="0" step="0.1"></div>
-      <div style="align-self:end"><button id="pload" type="button">Načíst model</button></div>
-    </div>
-    <p class="small" id="perr" role="status"></p>
-  </details>
+  <p class="lead">Nejdřív v tabulce vyberte model podle potřeb, pak nastavte zátěž. Kalkulačka spočítá paměť, rychlost a měsíční cenu provozu na Macu, vlastním GPU, v cloudu (Hetzner, Google Cloud, AWS, Azure, DigitalOcean) nebo přes hostované API a doporučí potřebný software.</p>
   <nav class="nav scroll" aria-label="Sekce"><a href="#vyber">Výběr modelu</a><a href="#vysledek">Výsledek</a><a href="#hardware">Hardware a ceny</a><a href="#software">Software</a><a href="#kalkulacky">Existující kalkulačky</a><a href="#metodika">Metodika a zdroje</a></nav>
 </div>
 </header>
@@ -183,6 +160,32 @@ code{overflow-wrap:anywhere;font-size:.92em}
 
 <section class="band" id="vysledek">
 <div class="wrap">
+  <h2>Výpočet pro vybraný model</h2>
+  <p class="lead">Model vyberete kliknutím v tabulce výše, nebo ho tady vyhledejte podle názvu.</p>
+  <div class="pick">
+    <label for="q">Vybraný model</label>
+    <input id="q" type="search" autocomplete="off" placeholder="Hledat model, např. qwen4, gpt-oss, gemma" role="combobox" aria-expanded="false" aria-controls="list">
+    <ul id="list" role="listbox" hidden></ul>
+  </div>
+  <details class="cust">
+    <summary>Model, který v seznamu není: načíst config.json z Hugging Face</summary>
+    <p class="small">Stránka běží v izolovaném rámci a nemůže sama volat API Hugging Face. Zadejte ID modelu, otevřete oba odkazy a obsah vložte níže. Stačí i jen config.json, počet parametrů se pak odhadne.</p>
+    <div class="grid cg">
+      <div><label for="hfid">ID modelu (org/název)</label><input id="hfid" placeholder="např. Qwen/Qwen3.5-27B"></div>
+      <div class="small" id="hflinks" style="align-self:end">Odkazy se objeví po zadání ID.</div>
+    </div>
+    <div class="grid cg" style="margin-top:12px">
+      <div><label for="pcfg">Obsah config.json</label><textarea id="pcfg" placeholder='{"model_type": "...", "num_hidden_layers": ...}'></textarea></div>
+      <div><label for="papi">Volitelně: odpověď API (safetensors, přesný počet parametrů)</label><textarea id="papi" placeholder='{"safetensors": {"total": ...}}'></textarea></div>
+    </div>
+    <div class="grid ctl" style="margin-top:12px">
+      <div><label for="ptot">Celkem parametrů (mld., volitelné)</label><input id="ptot" type="number" min="0" step="0.1"></div>
+      <div><label for="pact">Aktivních parametrů (mld., volitelné)</label><input id="pact" type="number" min="0" step="0.1"></div>
+      <div style="align-self:end"><button id="pload" type="button">Načíst model</button></div>
+    </div>
+    <p class="small" id="perr" role="status"></p>
+  </details>
+  <div style="height:22px"></div>
   <div class="grid ctl" style="margin-bottom:22px">
     <div><label for="quant">Kvantizace vah</label><select id="quant"></select></div>
     <div><label for="ctx">Kontext na uživatele</label><select id="ctx"></select></div>
