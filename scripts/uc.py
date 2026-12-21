@@ -1,3 +1,4 @@
+"""Pomocná funkce pro sweep.py: dotaz na endpoint konfigurátoru apple.com/cz (/shop/api/cto/update-config)."""
 import json,subprocess,sys,urllib.parse
 BASE="https://www.apple.com/cz/shop/api/cto/update-config"
 def call(coll, sv, uv):

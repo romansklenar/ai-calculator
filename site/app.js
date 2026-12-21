@@ -2,23 +2,30 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf = (x, d = 0) => (x == null || !isFinite(x)) ? '–' : x.toLocaleString('cs-CZ', { maximumFractionDigits: d, minimumFractionDigits: d });
-const gb = b => { const g = b / 1e9; return g >= 100 ? nf(g, 0) + ' GB' : g >= 10 ? nf(g, 1) + ' GB' : nf(g, 2) + ' GB'; };
+const gb = b => { const g = b / 1e9; return nf(g, g >= 100 ? 0 : g >= 10 ? 1 : 2) + ' GB'; };
 const bn = p => p >= 1e12 ? nf(p / 1e12, 2) + ' bil.' : nf(p / 1e9, p < 1e10 ? 2 : 1) + ' mld.';
 const kc = x => (x == null || !isFinite(x)) ? '–' : nf(x, x < 10 ? 2 : 0) + ' Kč';
-const TODAY = new Date();
+const csDate = iso => /^\d{4}-\d{2}-\d{2}/.test(iso || '') ? iso.slice(0, 10).split('-').reverse().map(Number).join('. ') : String(iso || '');
+const httpsUrl = u => { try { return typeof u === 'string' && new URL(u).protocol === 'https:' ? u : null; } catch { return null; } };
+const srcLink = u => httpsUrl(u) ? `<a href="${esc(u)}">${esc(new URL(u).hostname)}</a>` : '–';
+const VAT = 1.21, CURS = ['EUR', 'USD', 'GBP'];
 
 const CTX = [4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576];
 const GROUPS = [['all', 'Vše'], ['apple', 'Apple Mac'], ['own', 'Vlastní PC / GPU'], ['hetzner', 'Hetzner'], ['gcp', 'Google Cloud'], ['api', 'Hostované API']];
+const OWNED = ['apple', 'own'], RENTED = ['hetzner', 'gcp'];
+const FIELDS = ['quant', 'ctx', 'users', 'kv', 'prompt', 'hours', 'util', 'amort', 'kwh', 'vat', 'eur', 'usd', 'gbp', 'tin', 'tout', 'wired', 'onlyfit'];
+const SCEN_FIELDS = new Set(['quant', 'ctx', 'users', 'kv', 'prompt', 'wired']);
 
 // Statické volby hned při načtení, aby šly obnovit uložené hodnoty
 $('quant').innerHTML = QUANTS.map(q => `<option value="${q.id}">${esc(q.name)}</option>`).join('');
 $('ctx').innerHTML = CTX.map(c => `<option value="${c}">${c >= 1048576 ? '1M' : (c / 1024) + 'k'} tokenů</option>`).join('');
 $('quant').value = 'q4'; $('ctx').value = '32768';
-const midEl = Object.assign(document.createElement('input'), { type: 'hidden', id: 'mid' });
+const midEl = Object.assign(document.createElement('input'), { type: 'hidden', id: 'mid' }); // pro obnovu výběru po nové verzi stránky
 document.body.append(midEl);
 
-let CAT = [], HW = { hw: [], api: [], rates: {} }, model = null, group = 'all', selHw = null, rows = [];
+let CAT = [], HW = { hw: [], api: [], rates: {} }, model = null, group = 'all', selHw = null, rows = [], calc = null;
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('aihw:' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('aihw:' + k, JSON.stringify(v)); } catch { } } };
+const selectedRow = () => rows.find(r => r.h.id === selHw);
 
 const CALCS = [
   ['ApX VRAM Calculator', 'https://apxml.com/tools/vram-calculator', 'Web', 'VRAM podle modelu, kvantizace, kontextu a batche, výběr GPU', 'Pevný seznam modelů, bez cen'],
@@ -30,69 +37,63 @@ const CALCS = [
   ['llm-mem', 'https://pypi.org/project/llm-mem/', 'CLI (Python)', 'Načte config z Hubu, váhy + KV cache', 'Bez HW doporučení a cen'],
   ['hf-vram-calc', 'https://pypi.org/project/hf-vram-calc/', 'CLI (Python)', 'Navrhne tensor/pipeline paralelismus, export do JSON', 'Bez cen, bez Apple'],
   ['Flavio Copes LLM VRAM', 'https://flaviocopes.com/tools/llm-vram/', 'Web', 'Váhy, KV cache a režie, jednoduché', 'Autor sám uvádí, že nepočítá s GQA ani MLA'],
-  ['Tato kalkulačka', '#vysledek', 'Web', 'Typy vrstev z configu (full / sliding / lineární / MLA / komprese DeepSeek V4), MoE rychlost, ceny Apple CZ, Hetzner, GCP, API, software', 'Pevný katalog, jiné modely přes vložený config.json']
+  ['Tato kalkulačka', '#vysledek', 'Web', 'Typy vrstev z configu (full / sliding / lineární / MLA / komprese DeepSeek V4), skutečné velikosti kvantizací, rychlost kalibrovaná na benchmarcích, ceny Apple CZ, Hetzner, GCP, API, software', 'Pevný katalog, jiné modely přes vložený config.json']
 ];
 $('calcs').tBodies[0].innerHTML = CALCS.map(c => `<tr><td><a href="${esc(c[1])}">${esc(c[0])}</a></td><td>${esc(c[2])}</td><td>${esc(c[3])}</td><td>${esc(c[4])}</td></tr>`).join('');
-
 $('tabs').innerHTML = GROUPS.map(([k, n]) => `<button type="button" class="ghost" data-g="${k}" aria-pressed="${k === group}">${n}</button>`).join('');
 
-function scen() {
+const scen = () => ({
+  ctx: +$('ctx').value, users: Math.max(1, +$('users').value || 1), kvBytes: +$('kv').value,
+  prompt: Math.max(1, +$('prompt').value || 1), wired: $('wired').checked, fill: 0.5
+});
+// Nákladové vstupy se čtou jednou za výpočet. Pole kurzů jsou volitelná: prázdné = aktuální kurz (ČNB nebo webová aktualizace).
+function costs() {
+  const rate = Object.fromEntries(CURS.map(c => [c, +$(c.toLowerCase()).value > 0 ? +$(c.toLowerCase()).value : HW.rates[c]]));
   return {
-    ctx: +$('ctx').value, users: Math.max(1, +$('users').value || 1), kvBytes: +$('kv').value,
-    prompt: Math.max(1, +$('prompt').value || 1), wired: $('wired').checked, fill: 0.5
+    rate, vat: $('vat').value === '1', hours: +$('hours').value, util: Math.max(1, +$('util').value || 30) / 100,
+    amort: Math.max(1, +$('amort').value || 36), kwh: +$('kwh').value || 0, tin: +$('tin').value || 0, tout: +$('tout').value || 0
   };
 }
-// pole kurzů jsou volitelné ruční hodnoty; prázdné = aktuální kurz ČNB (nebo z webové aktualizace)
-const rate = cur => cur === 'CZK' ? 1 : (+$(cur.toLowerCase())?.value > 0 ? +$(cur.toLowerCase()).value : HW.rates[cur]);
-const vatOn = () => $('vat').value === '1';
-// Ceny: Apple vč. DPH, Hetzner/GCP bez DPH
-const netKc = (amount, cur, incl) => { let x = amount * rate(cur); if (incl && !vatOn()) x /= 1.21; if (!incl && vatOn()) x *= 1.21; return x; };
+// Převod na Kč s DPH nebo bez podle volby. incl = cena v datech je s DPH (Apple, obchody), jinak bez (Hetzner, GCP, API).
+const netKc = (cs, amount, cur, incl) => amount * (cur === 'CZK' ? 1 : cs.rate[cur]) * (incl === cs.vat ? 1 : incl ? 1 / VAT : VAT);
+// Sazba pronájmu za měsíc nebo hodinu (Kč) pro sloupec i řazení
+const rentRate = (cs, h, u) => h.rent.month ? { v: netKc(cs, h.rent.month * u, h.rent.cur, false), unit: '/měs.' } : { v: netKc(cs, h.rent.hour * u, h.rent.cur, false), unit: '/h' };
 
 function pickModel(entry) {
-  const m = normalize(entry.c, entry.st, entry.id, entry.ov);
-  m.qs = quantSizes(entry.r);
-  model = { entry, m };
+  model = { entry, m: modelFromEntry(entry) };
   $('q').value = entry.id; midEl.value = entry.id; store.set('model', entry.custom ? entry : entry.id);
   midEl.dispatchEvent(new Event('input', { bubbles: true }));
-  const maxIdx = CTX.filter(c => c <= model.m.maxCtx).length;
-  [...$('ctx').options].forEach((o, i) => o.disabled = i >= Math.max(1, maxIdx));
-  if (+$('ctx').value > model.m.maxCtx) $('ctx').value = String(CTX[Math.max(0, maxIdx - 1)]);
+  const maxIdx = Math.max(1, CTX.filter(c => c <= model.m.maxCtx).length);
+  [...$('ctx').options].forEach((o, i) => o.disabled = i >= maxIdx);
+  if (+$('ctx').value > model.m.maxCtx) $('ctx').value = String(CTX[maxIdx - 1]);
   selHw = null; render();
 }
 
-// Skutečné velikosti souborů kvantizací z HF (bajty) podle id kvantizace
-function quantSizes(r = {}) {
-  const g = r.gguf?.sizes || {}, s = {};
-  const map = { q8: 'Q8_0', q6: 'Q6_K', q5: 'Q5_K_M', q4: 'Q4_K_M', q3: 'Q3_K_M', q2: 'Q2_K' };
-  for (const [k, v] of Object.entries(map)) if (g[v]) s[k] = { b: g[v], repo: r.gguf.repo + ' · ' + v };
-  if (!s.q4 && r.mlx4?.size) s.q4 = { b: r.mlx4.size, repo: r.mlx4.repo };
-  if (!s.q8 && r.mlx8?.size) s.q8 = { b: r.mlx8.size, repo: r.mlx8.repo };
-  for (const k of ['fp8', 'awq', 'nvfp4']) if (r[k]?.size) s[k] = { b: r[k].size, repo: r[k].repo };
-  return s;
-}
-
-// Vyhledávání
+// Vyhledávání: popisky položek se počítají jednou
+const label = x => x._label ??= (() => { const m = normalize(x.c, x.st, x.id, x.ov); return `${bn(m.total)}${m.E ? ' · MoE ' + bn(m.active) : ''} · ♥ ${nf(x.meta?.likes || 0)}`; })();
 let hi = -1, matches = [];
 function search() {
   const s = $('q').value.trim().toLowerCase();
   matches = CAT.filter(x => !s || x.id.toLowerCase().includes(s)).slice(0, 60);
-  $('list').innerHTML = matches.map((x, i) => {
-    const m = normalize(x.c, x.st, x.id, x.ov);
-    return `<li role="option" id="o${i}" data-i="${i}" aria-selected="${i === hi}"><span>${esc(x.id)}</span><span class="m">${bn(m.total)}${m.E ? ' · MoE ' + bn(m.active) : ''} · ♥ ${nf(x.meta?.likes || 0)}</span></li>`;
-  }).join('') || '<li>Nic nenalezeno, použijte načtení config.json níže.</li>';
+  $('list').innerHTML = matches.map((x, i) => `<li role="option" id="o${i}" data-i="${i}" aria-selected="false"><span>${esc(x.id)}</span><span class="m">${label(x)}</span></li>`).join('') || '<li>Nic nenalezeno, použijte načtení config.json níže.</li>';
   $('list').hidden = false; $('q').setAttribute('aria-expanded', 'true');
 }
+function highlight(i) {
+  $('o' + hi)?.setAttribute('aria-selected', 'false');
+  hi = i; $('o' + hi)?.setAttribute('aria-selected', 'true'); $('o' + hi)?.scrollIntoView({ block: 'nearest' });
+}
+const close = () => { $('list').hidden = true; $('q').setAttribute('aria-expanded', 'false'); };
+const choose = x => { pickModel(x); close(); $('q').blur(); };
 $('q').addEventListener('focus', () => { $('q').select(); hi = -1; search(); });
 $('q').addEventListener('input', () => { hi = -1; search(); });
 $('q').addEventListener('keydown', e => {
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); hi = Math.max(0, Math.min(matches.length - 1, hi + (e.key === 'ArrowDown' ? 1 : -1))); search(); $('o' + hi)?.scrollIntoView({ block: 'nearest' }); }
-  else if (e.key === 'Enter' && matches.length) { e.preventDefault(); pickModel(matches[Math.max(0, hi)]); close(); $('q').blur(); }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); highlight(Math.max(0, Math.min(matches.length - 1, hi + (e.key === 'ArrowDown' ? 1 : -1)))); }
+  else if (e.key === 'Enter' && matches.length) { e.preventDefault(); choose(matches[Math.max(0, hi)]); }
   else if (e.key === 'Escape') { close(); if (model) $('q').value = model.entry.id; }
 });
 $('list').addEventListener('mousedown', e => e.preventDefault()); // ponechá fokus v hledání
-$('list').addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) { pickModel(matches[+li.dataset.i]); close(); $('q').blur(); } });
+$('list').addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) choose(matches[+li.dataset.i]); });
 $('q').addEventListener('blur', () => setTimeout(() => { close(); if (model && !$('q').value) $('q').value = model.entry.id; }, 150));
-function close() { $('list').hidden = true; $('q').setAttribute('aria-expanded', 'false'); }
 
 // Vlastní model
 $('hfid').addEventListener('input', () => {
@@ -106,12 +107,11 @@ $('pload').addEventListener('click', () => {
   try {
     const cfg = JSON.parse($('pcfg').value);
     let st = null;
-    if ($('papi').value.trim()) { const a = JSON.parse($('papi').value); const s = a.safetensors || a; if (s.total) st = { total: s.total, totalFileSize: s.totalFileSize, parameters: s.parameters }; }
+    if ($('papi').value.trim()) { const a = JSON.parse($('papi').value); const s = a.safetensors || a; if (+s.total > 0) st = { total: +s.total, totalFileSize: +s.totalFileSize || 0 }; }
     const ov = {}; if (+$('ptot').value) ov.total = +$('ptot').value; if (+$('pact').value) { ov.active = +$('pact').value; ov.src = 'zadáno'; }
     const id = $('hfid').value.trim() || 'vlastní model';
     const entry = { id, c: trimConfig(cfg), st, ov, meta: {}, custom: true };
-    const m = normalize(entry.c, entry.st, id, ov);
-    if (!m.L || !m.h) throw new Error('V configu chybí num_hidden_layers nebo hidden_size.');
+    if (!isUsableModel(normalize(entry.c, st, id, ov))) throw new Error('V configu chybí num_hidden_layers nebo hidden_size.');
     CAT = [entry, ...CAT.filter(x => x.id !== id)];
     pickModel(entry);
     $('perr').textContent = 'Načteno: ' + id + (st ? '' : ' (počet parametrů odhadnut z configu)');
@@ -120,69 +120,106 @@ $('pload').addEventListener('click', () => {
 });
 
 // Ceny a náklady
-function monthly(h, units) {
-  const hours = +$('hours').value, am = Math.max(1, +$('amort').value || 36);
+function monthly(cs, h, units) {
   if (h.buy) {
-    const buy = netKc(h.buy, 'CZK', h.buyVat) * units;
-    const power = h.watt * units * hours / 1000 * (+$('kwh').value || 0) * (vatOn() ? 1 : 1 / 1.21);
-    return { buy, month: buy / am + power };
+    const buy = netKc(cs, h.buy, 'CZK', h.buyVat) * units;
+    const power = netKc(cs, h.watt * units * cs.hours / 1000 * cs.kwh, 'CZK', true);
+    return { buy, month: buy / cs.amort + power };
   }
-  if (h.rent?.month) {
-    const m = Math.min(h.rent.month, h.rent.hour ? h.rent.hour * hours : Infinity);
-    return { month: netKc(m + (h.rent.setup || 0) / am, h.rent.cur, false) * units };
+  if (h.rent.month) {
+    const m = Math.min(h.rent.month, h.rent.hour ? h.rent.hour * cs.hours : Infinity);
+    return { month: netKc(cs, (m + (h.rent.setup || 0) / cs.amort) * units, h.rent.cur, false) };
   }
-  return { month: netKc(h.rent.hour * hours, h.rent.cur, false) * units };
+  return { month: netKc(cs, h.rent.hour * cs.hours * units, h.rent.cur, false) };
 }
-
 // Lze danou kvantizaci na daném HW reálně provozovat?
 function fmtSupported(q, h) {
   if (h.kind === 'tpu') return q.id === 'native' || q.id === 'bf16' || (q.id === 'fp8' && h.fp8);
-  if (h.kind === 'apple' || h.vendor === 'amd') return !['fp8', 'nvfp4', 'awq'].includes(q.id);
-  if (q.id === 'nvfp4') return !!h.fp4;
-  return true;
+  if (h.kind === 'apple' || h.vendor === 'amd') return !q.vllm || q.id === 'native' || q.id === 'bf16';
+  return q.need !== 'fp4' || !!h.fp4;
 }
-function evalHw(m, q, s, mem) {
+function evalHw(m, q, s, mem, cs) {
   const out = [];
   for (const h of HW.hw) {
     let best = null;
     for (let u = 1; u <= (h.maxUnits || 1); u++) {
-      // cluster = pipeline parallel: paměť se sčítá, výpočet promptu a propustnost zůstávají na úrovni jednoho stroje
-      const hh = u === 1 ? h : { ...h, mem: h.mem * u, ram: (h.ram || 0) * u };
-      const p = perf(m, q, s, mem, hh);
-      if (u > 1) { p.tps1 *= 0.8; p.tpsUser *= 0.8; p.tpsAgg *= 0.8; }
-      if (p.fit === 'ok' || (u === 1 && p.fit === 'off')) { best = { h, u, p }; if (p.fit === 'ok') break; }
-      if (p.fit === 'off' && u === 1) continue;
+      const p = perf(m, q, s, mem, h, u);
+      if (p.fit === 'ok') { best = { h, u, p }; break; }
+      if (u === 1) best = { h, u, p }; // offload nebo nevejde se: ponechat jeden stroj, pokud cluster nepomůže
     }
-    if (!best) best = { h, u: 1, p: perf(m, q, s, mem, h) };
-    const fmtOk = fmtSupported(q, h);
-    const c = monthly(h, best.u);
-    const hours = +$('hours').value, util = Math.max(1, +$('util').value || 30) / 100;
-    const per1M = best.p.fit === 'no' ? null : c.month / (best.p.tpsAgg * 3600 * hours * util / 1e6);
-    out.push({ ...best, ...c, per1M, fmtOk });
+    const c = monthly(cs, h, best.u);
+    out.push({ ...best, ...c, fmtOk: fmtSupported(q, h), per1M: best.p.fit === 'no' ? null : c.month / (best.p.tpsAgg * 3600 * cs.hours * cs.util / 1e6) });
   }
-  // API
   for (const a of HW.api) {
     if (a.model !== model.entry.id) continue;
-    const month = netKc((+$('tin').value || 0) * a.pin + (+$('tout').value || 0) * a.pout, a.cur, false);
-    out.push({ api: a, h: { id: 'api-' + a.name, group: 'api', name: a.provider, sub: a.name + ' · ' + nf(a.pin, 3) + ' € vstup / ' + nf(a.pout, 2) + ' € výstup za 1M', src: a.src }, u: 1, p: { fit: 'ok' }, month, per1M: netKc(a.pout, a.cur, false), fmtOk: true });
+    out.push({
+      api: a, h: { id: 'api-' + a.name, group: 'api', name: a.provider, sub: `${a.name} · ${nf(a.pin, 3)} € vstup / ${nf(a.pout, 2)} € výstup za 1M`, src: a.src },
+      u: 1, p: { fit: 'ok' }, fmtOk: true, month: netKc(cs, cs.tin * a.pin + cs.tout * a.pout, a.cur, false), per1M: netKc(cs, a.pout, a.cur, false)
+    });
   }
   return out;
 }
 
-function render() {
-  if (!model) return;
-  const m = model.m, q = QUANTS.find(x => x.id === $('quant').value) || QUANTS[6], s = scen(), mem = memory(m, q, s);
-  // Figura
+// Stav řádku
+const runs = r => r.p.fit !== 'no' && r.fmtOk;            // poběží (i s offloadem)
+const fitsVram = r => r.p.fit === 'ok' && r.fmtOk;        // vejde se celý do (V)RAM, i jako cluster
+const usable = r => !r.api && runs(r);                     // má smysl ukazovat rychlost
+const fitRank = r => r.api ? 0 : !r.fmtOk ? 3 : r.p.fit === 'ok' ? (r.u > 1 ? 1 : 0) : r.p.fit === 'off' ? 2 : 4;
+const speedCls = t => t >= 60 ? 's4' : t >= 25 ? 's3' : t >= 10 ? 's2' : 's1';
+const fitTxt = r => r.p.fit === 'ok' ? (r.u > 1 ? `cluster ${r.u} strojů` : 'vejde se') : r.p.fit === 'off' ? `offload ${nf(r.p.off * 100, 0)} % do RAM` : 'nevejde se';
+function fitBadge(r) {
+  if (r.api) return '<span class="b ok">API</span>';
+  if (!r.fmtOk) return '<span class="b no">formát nelze</span><div class="sub">zvolte jinou kvantizaci</div>';
+  return r.p.fit === 'ok' ? (r.u > 1 ? `<span class="b cl">cluster ${r.u}×</span>` : '<span class="b ok">ano</span>') : r.p.fit === 'off' ? `<span class="b off">offload ${nf(r.p.off * 100, 0)} %</span>` : '<span class="b no">ne</span>';
+}
+
+// Řazení tabulky
+const COLS = [
+  ['name', 'Hardware', '', r => (r.h.name || '').toLowerCase()],
+  ['mem', 'Paměť', 'r', r => r.api ? -1 : r.h.mem * r.u],
+  ['fit', 'Vejde se?', '', fitRank],
+  ['tps1', 'tok/s · 1 uživ.', 'r', r => usable(r) ? r.p.tps1 : -1],
+  ['tpsAgg', 'tok/s · celkem', 'r', r => usable(r) ? r.p.tpsAgg : -1],
+  ['buy', 'Pořízení / sazba', 'r', r => r.buy ?? (r.h.rent ? rentRate(calc.cs, r.h, r.u).v * (r.h.rent.month ? 1 : calc.cs.hours) : -1)],
+  ['month', 'Kč / měsíc', 'r', r => r.month],
+  ['per1M', 'Kč / 1M tok.', 'r', r => r.per1M ?? Infinity]
+];
+let sortK = store.get('sortK') || 'month', sortDir = store.get('sortDir') || 1;
+$('hwt').tHead.addEventListener('click', e => {
+  const b = e.target.closest('[data-k]'); if (!b) return;
+  const k = b.dataset.k;
+  // první klik: výkon a paměť sestupně, ostatní vzestupně
+  sortDir = k === sortK ? -sortDir : (['tps1', 'tpsAgg', 'mem'].includes(k) ? -1 : 1); sortK = k;
+  store.set('sortK', sortK); store.set('sortDir', sortDir); draw();
+});
+
+// Výpočet (jen při změně modelu nebo vstupů) a vykreslení (i při výběru řádku, skupiny, řazení)
+function compute() {
+  const m = model.m, q = QUANTS.find(x => x.id === $('quant').value) || QUANTS[6], s = scen(), mem = memory(m, q, s), cs = costs();
+  rows = evalHw(m, q, s, mem, cs).sort((a, b) => fitRank(a) - fitRank(b) || a.month - b.month);
+  const cheapest = (g, test) => rows.filter(r => g.includes(r.h.group) && test(r)).sort((a, b) => a.month - b.month)[0];
+  const bestOf = g => cheapest(g, r => fitsVram(r) && r.u === 1) || cheapest(g, fitsVram) || cheapest(g, runs);
+  const recs = [
+    ['Nejlevnější vlastní', bestOf(OWNED)],
+    ['Nejlevnější pronájem', bestOf(RENTED)],
+    ['Nejrychlejší vlastní HW', rows.filter(r => fitsVram(r) && OWNED.includes(r.h.group)).sort((a, b) => b.p.tps1 - a.p.tps1 || a.month - b.month)[0]],
+    ['Hostované API', rows.find(r => r.api)]
+  ].filter(r => r[1]);
+  calc = { m, q, s, mem, cs, recs };
+}
+function render() { if (model) { compute(); drawModel(); draw(); } }
+
+function drawModel() {
+  const { m, q, s, mem } = calc, e = model.entry;
   $('need').textContent = gb(mem.need);
   $('figSub').textContent = `${q.name} · ${nf(mem.ctx)} tokenů × ${s.users} ${s.users === 1 ? 'uživatel' : s.users < 5 ? 'uživatelé' : 'uživatelů'}`;
   const parts = [['Váhy', mem.W, 'var(--w)'], ['KV cache', mem.kvTotal, 'var(--kv)'], ['Stav lin. attention', mem.state, 'var(--st)'], ['Rezerva runtime', mem.overhead, 'var(--ov)']].filter(p => p[1] > mem.need * 0.002);
   $('bar').innerHTML = parts.map(p => `<span style="width:${(p[1] / mem.need * 100).toFixed(2)}%;background:${p[2]}" title="${p[0]}"></span>`).join('');
   $('keys').innerHTML = parts.map(p => `<span><i style="background:${p[2]}"></i>${p[0]} ${gb(p[1])}</span>`).join('');
-  // Model
-  const e = model.entry;
   $('mName').textContent = e.id;
-  const kinds = [m.full && `${nf(m.full)}× plná${m.mla ? ' (MLA)' : ''}`, m.slide && `${nf(m.slide)}× sliding (okno ${nf(m.win)})`, m.lin && `${nf(m.lin)}× lineární (${{ gdn: 'Gated DeltaNet', kda: 'KDA', mamba: 'Mamba', conv: 'konvoluce' }[m.linKind] || esc(m.linKind)})`].filter(Boolean).join(', ');
-  $('mSub').innerHTML = `${esc(m.type)}${m.vision ? ' · obraz' : ''}${m.audio ? ' · zvuk' : ''}${e.meta?.license ? ' · licence ' + esc(e.meta.license) : ''}${e.meta?.created ? ' · vydáno ' + esc(e.meta.created.split('-').reverse().join('. ')) : ''}${e.custom ? '' : ` · <a href="https://huggingface.co/${esc(e.id)}">Hugging Face</a>`}`;
+  const linName = { gdn: 'Gated DeltaNet', kda: 'KDA', mamba: 'Mamba', conv: 'konvoluce' }[m.linKind] || esc(m.linKind);
+  const kinds = [m.full && `${nf(m.full)}× plná${m.mla ? ' (MLA)' : ''}`, m.slide && `${nf(m.slide)}× sliding (okno ${nf(m.win)})`, m.lin && `${nf(m.lin)}× lineární (${linName})`].filter(Boolean).join(', ');
+  $('mSub').innerHTML = `${esc(m.type)}${m.vision ? ' · obraz' : ''}${m.audio ? ' · zvuk' : ''}${e.meta?.license ? ' · licence ' + esc(e.meta.license) : ''}${e.meta?.created ? ' · vydáno ' + esc(csDate(e.meta.created)) : ''}${e.custom ? '' : ` · <a href="https://huggingface.co/${esc(e.id)}">Hugging Face</a>`}`;
   const F = [
     ['Parametry celkem', bn(m.total)],
     ['Aktivní na token', m.E ? bn(m.active) + ` (${esc(m.activeSrc)})` : 'vše (dense)'],
@@ -190,7 +227,7 @@ function render() {
     ['Vrstvy', `${nf(m.L)}: ${kinds}`],
     ['Max. kontext', nf(m.maxCtx) + ' tok.'],
     ['KV cache na token', mem.kvPerTok ? nf(mem.kvPerTok / 1024, 1) + ' KB' : 'jen okno'],
-    ['Nativní soubory', m.fileSize ? gb(m.fileSize) + ' · ' + esc(String(m.dtype)) : esc(String(m.dtype))],
+    ['Nativní soubory', (m.fileSize ? gb(m.fileSize) + ' · ' : '') + esc(String(m.dtype))],
     ['Váhy po kvantizaci', gb(mem.W) + (m.qs?.[q.id] ? ' <span class="sub">(soubory na HF)</span>' : q.id === 'native' ? '' : ' <span class="sub">(odhad)</span>')]
   ];
   $('facts').innerHTML = F.map(f => `<div><dt>${f[0]}</dt><dd>${f[1]}</dd></div>`).join('');
@@ -199,158 +236,116 @@ function render() {
   if (m.lin) notes.push('Hybridní attention: KV cache roste jen ve vrstvách s plnou attention, proto je dlouhý kontext levný.');
   if (q.id !== 'native' && m.fileSize && mem.W > m.fileSize * 1.05) notes.push('Zvolená přesnost je vyšší než nativní soubory: zbytečné, model je už kvantizovaný.');
   $('mNotes').textContent = notes.join(' ');
+}
 
-  rows = evalHw(m, q, s, mem);
-  // Doporučení
-  const fits = r => r.p.fit !== 'no' && r.fmtOk;
-  rows.sort((a, b) => fitRank(a) - fitRank(b) || a.month - b.month);
-  const okOnly = r => r.p.fit === 'ok' && r.fmtOk;
-  const single = r => okOnly(r) && r.u === 1;
-  const cheapest = (g, test = single) => rows.filter(r => g.includes(r.h.group) && test(r)).sort((a, b) => a.month - b.month)[0];
-  const recs = [
-    ['Nejlevnější vlastní', cheapest(['apple', 'own']) || cheapest(['apple', 'own'], okOnly) || cheapest(['apple', 'own'], fits)],
-    ['Nejlevnější pronájem', cheapest(['hetzner', 'gcp']) || cheapest(['hetzner', 'gcp'], okOnly) || cheapest(['hetzner', 'gcp'], fits)],
-    ['Nejrychlejší vlastní HW', rows.filter(r => okOnly(r) && !r.api && ['apple', 'own'].includes(r.h.group)).sort((a, b) => b.p.tps1 - a.p.tps1 || a.month - b.month)[0]],
-    ['Hostované API', rows.find(r => r.api)]
-  ].filter(r => r[1]);
-  if (!selHw || !rows.find(r => r.h.id === selHw)) selHw = recs[0]?.[1].h.id || rows[0]?.h.id;
+function draw() {
+  if (!calc) return;
+  const { recs, cs, s } = calc;
+  if (!selHw || !selectedRow()) selHw = recs[0]?.[1].h.id || rows[0]?.h.id;
   $('recs').innerHTML = recs.map(([k, r]) => `<div class="rec${r.h.id === selHw ? ' sel' : ''}" data-id="${esc(r.h.id)}" tabindex="0" role="button"><div class="k">${k}</div><div class="n">${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}</div><div class="sub">${esc(r.h.sub || '')}</div><div class="p">${kc(r.month)} / měs.</div><div class="sub">${r.api ? 'při zadaném objemu tokenů' : `${nf(r.p.tps1, 0)} tok/s pro 1 uživatele · ${fitTxt(r)}`}</div></div>`).join('') || '<p>Model se nevejde na žádný hardware v číselníku.</p>';
 
-  // Tabulka
-  const onlyfit = $('onlyfit').checked;
-  const shown = rows.filter(r => (group === 'all' || r.h.group === group) && (!onlyfit || (r.p.fit !== 'no' && r.fmtOk)));
   const col = COLS.find(c => c[0] === sortK) || COLS[6];
-  shown.sort((a, b) => { const x = col[3](a), y = col[3](b); return (x < y ? -1 : x > y ? 1 : 0) * sortDir || a.month - b.month; });
-  drawHead();
-  $('hwt').tBodies[0].innerHTML = shown.map(r => {
-    const h = r.h;
-    const memTxt = r.api ? '–' : gb((h.mem * r.u) * 1e9);
-    const buy = r.buy ? kc(r.buy) : r.api ? '–' : h.rent?.month ? kc(netKc(h.rent.month * r.u, h.rent.cur, false)) + '/měs.' : kc(netKc(h.rent.hour * r.u, h.rent.cur, false)) + '/h';
-    return `<tr data-id="${esc(h.id)}" class="${h.id === selHw ? 'sel' : ''}"><td><b>${r.u > 1 ? r.u + '× ' : ''}${esc(h.name)}</b><div class="sub">${esc(h.sub || '')}</div></td><td class="r">${memTxt}</td><td>${fitBadge(r)}</td><td class="r">${usable(r) ? `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)}</span>` : '–'}</td><td class="r">${usable(r) ? nf(r.p.tpsAgg, 0) : '–'}</td><td class="r">${buy}</td><td class="r"><b>${kc(r.month)}</b></td><td class="r">${r.per1M == null ? '–' : kc(r.per1M)}</td></tr>`;
-  }).join('') || '<tr><td colspan="8">V této skupině nic nevyhovuje. Zkuste nižší kvantizaci, kratší kontext nebo méně uživatelů.</td></tr>';
-  $('hwFoot').textContent = `Ceny ${vatOn() ? 's DPH' : 'bez DPH'} v Kč, kurz ${HW.rates.date}: 1 € = ${nf(rate('EUR'), 3)} Kč, 1 $ = ${nf(rate('USD'), 3)} Kč. U API je Kč / 1M cena výstupních tokenů. Rychlosti jsou odhad pro dekódování, první token u promptu ${nf(s.prompt)} tokenů trvá na vybraném stroji ${ttftTxt()}.`;
-  renderSw(m, q, s, mem);
-}
-
-// Řazení tabulky
-const fitRank = r => r.api ? 0 : !r.fmtOk ? 3 : r.p.fit === 'ok' ? (r.u > 1 ? 1 : 0) : r.p.fit === 'off' ? 2 : 4;
-const usable = r => !r.api && r.p.fit !== 'no' && r.fmtOk;
-const COLS = [
-  ['name', 'Hardware', '', r => (r.h.name || '').toLowerCase()],
-  ['mem', 'Paměť', 'r', r => r.api ? -1 : r.h.mem * r.u],
-  ['fit', 'Vejde se?', '', fitRank],
-  ['tps1', 'tok/s · 1 uživ.', 'r', r => usable(r) ? r.p.tps1 : -1],
-  ['tpsAgg', 'tok/s · celkem', 'r', r => usable(r) ? r.p.tpsAgg : -1],
-  ['buy', 'Pořízení / sazba', 'r', r => r.buy ?? (r.h.rent ? netKc(r.h.rent.month || r.h.rent.hour * 730, r.h.rent.cur, false) * r.u : -1)],
-  ['month', 'Kč / měsíc', 'r', r => r.month],
-  ['per1M', 'Kč / 1M tok.', 'r', r => r.per1M ?? Infinity]
-];
-let sortK = store.get('sortK') || 'month', sortDir = store.get('sortDir') || 1;
-function drawHead() {
+  const shown = rows.filter(r => (group === 'all' || r.h.group === group) && (!$('onlyfit').checked || runs(r)))
+    .map(r => [col[3](r), r]).sort(([x, a], [y, b]) => (x < y ? -1 : x > y ? 1 : 0) * sortDir || a.month - b.month).map(([, r]) => r);
   $('hwt').tHead.rows[0].innerHTML = COLS.map(([k, n, cl]) => `<th class="${cl}" aria-sort="${k === sortK ? (sortDir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="th" data-k="${k}">${n}</button></th>`).join('');
-}
-$('hwt').tHead.addEventListener('click', e => {
-  const b = e.target.closest('[data-k]'); if (!b) return;
-  const k = b.dataset.k;
-  // první klik: čísla o výkonu sestupně, ostatní vzestupně
-  sortDir = k === sortK ? -sortDir : (['tps1', 'tpsAgg', 'mem'].includes(k) ? -1 : 1); sortK = k;
-  store.set('sortK', sortK); store.set('sortDir', sortDir); render();
-});
-const speedCls = t => t >= 60 ? 's4' : t >= 25 ? 's3' : t >= 10 ? 's2' : 's1';
-
-const fitTxt = r => r.p.fit === 'ok' ? (r.u > 1 ? `cluster ${r.u} strojů` : 'vejde se') : r.p.fit === 'off' ? `offload ${nf(r.p.off * 100, 0)} % do RAM` : 'nevejde se';
-function fitBadge(r) {
-  if (r.api) return '<span class="b ok">API</span>';
-  const f = r.p.fit;
-  let t = f === 'ok' ? (r.u > 1 ? `<span class="b cl">cluster ${r.u}×</span>` : '<span class="b ok">ano</span>') : f === 'off' ? `<span class="b off">offload ${nf(r.p.off * 100, 0)} %</span>` : '<span class="b no">ne</span>';
-  if (!r.fmtOk) t = '<span class="b no">formát nelze</span><div class="sub">zvolte jinou kvantizaci</div>';
-  return t;
-}
-function ttftTxt() {
-  const r = rows.find(x => x.h.id === selHw);
-  if (!r || r.api || !r.p.ttft) return '–';
-  return r.p.ttft < 1 ? nf(r.p.ttft * 1000, 0) + ' ms' : nf(r.p.ttft, 1) + ' s';
+  const L = COLS.map(c => esc(c[1]));
+  $('hwt').tBodies[0].innerHTML = shown.map(r => {
+    const h = r.h, rr = h.rent && rentRate(cs, h, r.u);
+    const cells = [
+      `<b>${r.u > 1 ? r.u + '× ' : ''}${esc(h.name)}</b><div class="sub">${esc(h.sub || '')}</div>`,
+      r.api ? '–' : gb(h.mem * r.u * 1e9),
+      fitBadge(r),
+      usable(r) ? `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)}</span>` : '–',
+      usable(r) ? nf(r.p.tpsAgg, 0) : '–',
+      r.buy ? kc(r.buy) : rr ? kc(rr.v) + rr.unit : '–',
+      `<b>${kc(r.month)}</b>`,
+      r.per1M == null ? '–' : kc(r.per1M)
+    ];
+    return `<tr data-id="${esc(h.id)}" class="${h.id === selHw ? 'sel' : ''}">${cells.map((c, i) => `<td class="${COLS[i][2]}" data-l="${L[i]}">${c}</td>`).join('')}</tr>`;
+  }).join('') || '<tr><td colspan="8">V této skupině nic nevyhovuje. Zkuste nižší kvantizaci, kratší kontext nebo méně uživatelů.</td></tr>';
+  const sel = selectedRow(), t = sel && !sel.api ? sel.p.ttft : null;
+  $('hwFoot').textContent = `Ceny ${cs.vat ? 's DPH' : 'bez DPH'} v Kč, kurz ${HW.rates.date}: 1 € = ${nf(cs.rate.EUR, 3)} Kč, 1 $ = ${nf(cs.rate.USD, 3)} Kč. U API je Kč / 1M cena výstupních tokenů. Rychlosti jsou odhad pro generování, první token u promptu ${nf(s.prompt)} tokenů trvá na vybraném stroji ${t ? (t < 1 ? nf(t * 1000, 0) + ' ms' : nf(t, 1) + ' s') : '–'}.`;
+  renderSw();
 }
 
 // Software
-function repoName(id) { return id.split('/').pop(); }
 const repoOf = tag => { const v = model.entry.r?.[tag]?.repo; return typeof v === 'string' && /^[\w.-]+\/[\w.-]+$/.test(v) ? v : null; };
-function renderSw(m, q, s, mem) {
-  const r = rows.find(x => x.h.id === selHw);
-  const id = model.entry.id, name = repoName(id);
+function renderSw() {
+  const r = selectedRow();
+  if (!r) { $('req').innerHTML = ''; $('cmds').innerHTML = ''; return; }
+  const { m, q, s, mem } = calc, h = r.h, id = model.entry.id, name = id.split('/').pop();
   const req = [], cmds = [];
   const created = model.entry.meta?.created ? new Date(model.entry.meta.created + 'T12:00:00') : null;
-  const fresh = created && (TODAY - created) / 864e5 < 120;
-  if (!r) { $('req').innerHTML = ''; $('cmds').innerHTML = ''; return; }
-  const h = r.h;
+  const fresh = created && (Date.now() - created) / 864e5 < 120;
   $('swTitle').textContent = 'Software pro ' + (r.u > 1 ? r.u + '× ' : '') + h.name;
   $('swLead').textContent = r.api ? 'Hostované API nepotřebuje vlastní hardware, stačí HTTP klient kompatibilní s OpenAI nebo Anthropic API.' : `Model ${id}, ${q.name}, kontext ${nf(mem.ctx)} tokenů, ${s.users} souběžných uživatelů. Výběr stroje změníte kliknutím do tabulky.`;
-  const gg = repoOf('gguf') || `<GGUF repo pro ${name}>`;
-  const ctx = mem.ctx, ggufQ = { q8: 'Q8_0', q6: 'Q6_K', q5: 'Q5_K_M', q4: 'Q4_K_M', q3: 'Q3_K_M', q2: 'Q2_K' }[q.id] || 'Q4_K_M';
+  const gg = repoOf('gguf') || `<GGUF repo pro ${name}>`, ggufQ = q.gguf || 'Q4_K_M', ctx = mem.ctx;
   const kvArg = s.kvBytes === 1 ? ' --cache-type-k q8_0 --cache-type-v q8_0' : s.kvBytes < 1 ? ' --cache-type-k q4_0 --cache-type-v q4_0' : '';
   const nCpuMoe = r.p.fit === 'off' && m.E ? Math.min(m.L, Math.ceil(r.p.off * m.moeL * 1.1)) : 0;
   const ngl = r.p.fit === 'off' && !m.E ? Math.max(0, Math.floor(m.L * (1 - r.p.off) * 0.95)) : 99;
+  const llama = (bin = 'llama-server') => `${bin} -hf ${gg}:${ggufQ} \\\n  -c ${ctx * s.users} -np ${s.users} -ngl ${ngl} -fa on${nCpuMoe ? ' --n-cpu-moe ' + nCpuMoe : ''}${kvArg} --jinja --port 8080`;
+  const ollama = ['Ollama', `ollama run hf.co/${gg}:${ggufQ}`];
+  const disk = `Disk: NVMe, min. ${gb((h.kind === 'apple' || h.vendor === 'amd' ? 0 : m.fileSize || 0) + mem.W * 1.2)} volného místa.`;
+  for (const n of h.swNotes || []) req.push(esc(n));
+
   if (r.api) {
-    req.push('Klíč API v konzoli Hetzneru, limit 100 požadavků/min na model a token, výchozí strop útraty 10 €.', 'Data zůstávají v EU, bez ukládání a trénování na promptech (podle stránky Hetzneru).');
-    cmds.push(['curl', `curl https://inference.hetzner.com/v1/chat/completions \\\n  -H "Authorization: Bearer $HETZNER_API_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model": "…", "messages": [{"role": "user", "content": "Ahoj"}]}'`]);
-    cmds.push(['Python (OpenAI SDK)', `from openai import OpenAI\nclient = OpenAI(base_url="https://inference.hetzner.com/v1", api_key="…")\nr = client.chat.completions.create(model="…", messages=[{"role": "user", "content": "Ahoj"}])`]);
+    const a = r.api;
+    req.push(...(a.notes || []).map(esc));
+    cmds.push(['curl', `curl ${a.endpoint}/chat/completions \\\n  -H "Authorization: Bearer $API_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model": "…", "messages": [{"role": "user", "content": "Ahoj"}]}'`]);
+    cmds.push(['Python (OpenAI SDK)', `from openai import OpenAI\nclient = OpenAI(base_url="${a.endpoint}", api_key="…")\nr = client.chat.completions.create(model="…", messages=[{"role": "user", "content": "Ahoj"}])`]);
   } else if (h.kind === 'apple') {
-    req.push(`macOS 26 (Tahoe) nebo novější, čip ${h.chip || 'Apple Silicon'}.`);
+    const bits = q.mlx || 8, mlx = repoOf('mlx' + bits) || repoOf('mlx4') || repoOf('mlx8');
+    req.push(`macOS 26 (Tahoe) nebo novější, čip ${esc(h.chip || 'Apple Silicon')}.`);
     req.push(`Runtime: <b>MLX</b> (<code>mlx-lm</code>${m.vision ? ', pro obraz <code>mlx-vlm</code>' : ''}) je na Macu nejrychlejší. Alternativy jsou <b>llama.cpp</b>, <b>LM Studio</b> a <b>Ollama</b> s GGUF.`);
-    req.push(`Formát: MLX ${q.bits && q.bits <= 5 ? '4bit' : q.bits && q.bits <= 6.6 ? '6bit' : '8bit'} (mlx-community) nebo GGUF ${ggufQ}. FP8, NVFP4 a AWQ na Macu nefungují.`);
+    req.push(`Formát: MLX ${bits}bit (mlx-community) nebo GGUF ${ggufQ}. FP8, NVFP4 a AWQ na Macu nefungují.`);
     if (mem.need > h.mem * 0.75e9 * r.u) req.push(`Model potřebuje víc než výchozích 75 % paměti: <code>sudo sysctl iogpu.wired_limit_mb=${Math.round(h.mem * 0.9 * 1024)}</code> (platí do restartu).`);
     if (r.u > 1) req.push(`Cluster ${r.u} Maců: propojení Thunderbolt 5, distribuovaná inference přes <code>mlx.launch</code> / exo nebo llama.cpp RPC.`);
-    req.push(`Disk: min. ${gb(mem.W * 1.2)} volného místa pro model.`);
-    const mlx = (q.bits && q.bits <= 5 ? repoOf('mlx4') : repoOf('mlx8')) || repoOf('mlx4') || repoOf('mlx8');
-    cmds.push(['MLX server (OpenAI API na portu 8080)' + (mlx ? '' : ' · MLX verze nenalezena, převod: mlx_lm.convert'), mlx ? `pip install -U mlx-lm${m.vision ? ' mlx-vlm' : ''}\nmlx_lm.server --model ${mlx} --port 8080` : `pip install -U mlx-lm\nmlx_lm.convert --hf-path ${id} -q --q-bits ${q.bits && q.bits <= 5 ? 4 : 8} --mlx-path ./${name}-mlx\nmlx_lm.server --model ./${name}-mlx --port 8080`]);
-    cmds.push(['llama.cpp', `brew install llama.cpp\nllama-server -hf ${gg}:${ggufQ} \\\n  -c ${ctx * s.users} -np ${s.users} -ngl 99 -fa on${kvArg} --jinja --port 8080`]);
-    cmds.push(['Ollama', `ollama run hf.co/${gg}:${ggufQ}`]);
+    req.push(disk);
+    cmds.push(mlx ? ['MLX server (OpenAI API na portu 8080)', `pip install -U mlx-lm${m.vision ? ' mlx-vlm' : ''}\nmlx_lm.server --model ${mlx} --port 8080`]
+      : ['MLX server · MLX verze nenalezena, převod', `pip install -U mlx-lm\nmlx_lm.convert --hf-path ${id} -q --q-bits ${bits} --mlx-path ./${name}-mlx\nmlx_lm.server --model ./${name}-mlx --port 8080`]);
+    cmds.push(['llama.cpp', `brew install llama.cpp\n${llama()}`], ollama);
   } else if (h.kind === 'tpu') {
     req.push('Google Cloud TPU VM nebo GKE s TPU node poolem, image <code>vllm/vllm-tpu</code> (případně SGLang/JAX).');
     req.push('Váhy BF16 nebo FP8 (TPU7x). GGUF, AWQ a NVFP4 na TPU nefungují.');
-    if (fresh) req.push(`Model je nový (${esc(model.entry.meta.created)}), ověřte podporu architektury <code>${esc(m.type)}</code> ve vLLM TPU.`);
+    if (fresh) req.push(`Model je nový (${esc(csDate(model.entry.meta.created))}), ověřte podporu architektury <code>${esc(m.type)}</code> ve vLLM TPU.`);
     cmds.push(['vLLM na TPU', `docker run --privileged --net host --shm-size=16G vllm/vllm-tpu:latest \\\n  vllm serve ${id} --tensor-parallel-size ${h.n * r.u} --max-model-len ${ctx} --max-num-seqs ${s.users}`]);
   } else if (h.vendor === 'amd') {
-    req.push('Linux (Ubuntu 24.04+, jádro ≥ 6.14) nebo Windows. GPU Radeon 8060S sdílí paměť s CPU: v Linuxu lze GPU přidělit až ~110 GB (parametr jádra <code>amdgpu.gttsize</code> / <code>ttm.pages_limit</code>), ve Windows max. 96 GB v BIOSu.');
-    req.push('Runtime: <b>llama.cpp</b> s backendem Vulkan (nejspolehlivější) nebo ROCm 7, případně <b>LM Studio</b> / <b>Ollama</b>. Formát GGUF ' + ggufQ + '. vLLM a FP8/NVFP4 tu nemají smysl.');
+    req.push(`Runtime: <b>llama.cpp</b> s backendem Vulkan (nejspolehlivější) nebo ROCm, případně <b>LM Studio</b> / <b>Ollama</b>. Formát GGUF ${ggufQ}. vLLM a FP8/NVFP4 tu nemají smysl.`);
     if (r.u > 1) req.push('Dva stroje: llama.cpp RPC (<code>rpc-server</code>) přes 5–10 GbE / USB4, rychlost klesne.');
-    req.push(`Disk: min. ${gb(mem.W * 1.2)}.`);
-    cmds.push(['llama.cpp (Vulkan)', `cmake -B build -DGGML_VULKAN=ON && cmake --build build -j\n./build/bin/llama-server -hf ${gg}:${ggufQ} \\\n  -c ${ctx * s.users} -np ${s.users} -ngl 99 -fa on${kvArg} --jinja --port 8080`]);
-    cmds.push(['Ollama', `ollama run hf.co/${gg}:${ggufQ}`]);
+    req.push(disk);
+    cmds.push(['llama.cpp (Vulkan)', `cmake -B build -DGGML_VULKAN=ON && cmake --build build -j\n${llama('./build/bin/llama-server')}`], ollama);
   } else {
-    const bw = h.blackwell || h.fp4;
-    if (h.id === 'own-dgxspark') req.push('DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s).');
-    req.push(`Linux (Ubuntu 22.04/24.04), NVIDIA driver ${bw ? '≥ 570 a CUDA ≥ 12.8 (Blackwell)' : '≥ 550 a CUDA ≥ 12.4'}, Docker s NVIDIA Container Toolkit.`);
+    req.push(`Linux (Ubuntu 22.04/24.04), NVIDIA driver ${h.blackwell || h.fp4 ? '≥ 570 a CUDA ≥ 12.8 (Blackwell)' : '≥ 550 a CUDA ≥ 12.4'}, Docker s NVIDIA Container Toolkit.`);
     if (r.p.fit === 'off') {
       req.push(m.E ? `Model se nevejde do VRAM: použijte <b>llama.cpp</b> a odložte ${nf(r.p.off * 100, 0)} % vah (MoE expertů) do systémové RAM přes <code>--n-cpu-moe ${nCpuMoe}</code>. Rychlost pak určuje propustnost RAM.` : `Model se nevejde do VRAM: <b>llama.cpp</b> s částečným offloadem vrstev (<code>-ngl ${nf(ngl)}</code> z ${nf(m.L)}). U dense modelu je to výrazně pomalé.`);
       req.push(`Systémová RAM: min. ${gb(mem.W * r.p.off + 16e9)}.`);
     } else {
-      req.push(`Runtime: <b>vLLM</b> nebo <b>SGLang</b> (produkce, víc uživatelů), <b>llama.cpp</b> (jednoduchý provoz s GGUF).`);
-      const fmt = q.id === 'fp8' ? (h.fp8 ? 'FP8 je nativně podporováno.' : 'FP8 tato GPU nativně neumí, vLLM použije weight-only Marlin (pomalejší).')
-        : q.id === 'nvfp4' ? (h.fp4 ? 'NVFP4 je nativně podporováno (Blackwell).' : 'NVFP4 vyžaduje Blackwell, zvolte AWQ nebo FP8.')
-        : q.id === 'awq' ? 'AWQ/GPTQ INT4 funguje na Ampere a novějších.' : /^q\d/.test(q.id) ? `GGUF ${ggufQ} je pro llama.cpp. Pro vLLM zvolte FP8/AWQ/NVFP4.` : 'BF16 bez kvantizace.';
-      req.push('Formát: ' + fmt);
+      req.push('Runtime: <b>vLLM</b> nebo <b>SGLang</b> (produkce, víc uživatelů), <b>llama.cpp</b> (jednoduchý provoz s GGUF).');
+      req.push('Formát: ' + (q.id === 'fp8' ? (h.fp8 ? 'FP8 je nativně podporováno.' : 'FP8 tato GPU nativně neumí, vLLM použije weight-only Marlin (pomalejší).')
+        : q.id === 'nvfp4' ? 'NVFP4 je nativně podporováno (Blackwell).'
+        : q.id === 'awq' ? 'AWQ/GPTQ INT4 funguje na Ampere a novějších.' : q.gguf ? `GGUF ${ggufQ} je pro llama.cpp. Pro vLLM/SGLang zvolte FP8, AWQ nebo NVFP4.` : 'BF16 bez kvantizace.'));
       req.push(`Systémová RAM: doporučeno ≥ ${gb(Math.max(32e9, mem.W / r.u))} na stroj (načítání vah).`);
     }
     if (m.mla) req.push('MLA attention: vLLM/SGLang používají FlashMLA (Hopper/Blackwell), na starších GPU pomalejší Triton backend.');
-    if (m.lin) req.push('Hybridní lineární attention vyžaduje aktuální vLLM/SGLang. V llama.cpp ověřte podporu typu <code>' + esc(m.type) + '</code>.');
+    if (m.lin) req.push(`Hybridní lineární attention vyžaduje aktuální vLLM/SGLang. V llama.cpp ověřte podporu typu <code>${esc(m.type)}</code>.`);
     if (m.vision) req.push('Model zpracuje i obrázky: v llama.cpp je potřeba soubor <code>mmproj</code>, ve vLLM <code>--limit-mm-per-prompt</code>.');
-    if (r.u > 1 || h.n > 1) req.push(r.u > 1 ? `Víc strojů (${r.u}): síť 200–400 Gb/s s RDMA (InfiniBand/RoCE, na GCP GPUDirect), vLLM s Ray nebo SGLang multi-node.` : `Tensor parallel přes ${h.n} GPU (<code>--tensor-parallel-size ${h.n}</code>).`);
-    req.push(`Disk: NVMe, min. ${gb((m.fileSize || mem.W) + mem.W * 0.2)}.`);
-    const qArg = q.id === 'fp8' ? ` \\\n  --quantization fp8` : '';
-    const vq = ['native', 'bf16', 'fp8', 'awq', 'nvfp4'].includes(q.id);
-    const repo = q.id === 'fp8' ? (repoOf('fp8') || id) : q.id === 'awq' ? (repoOf('awq') || `<AWQ repo pro ${name}>`) : q.id === 'nvfp4' ? (repoOf('nvfp4') || `<NVFP4 repo pro ${name}>`) : id;
-    const qArg2 = q.id === 'fp8' && !repoOf('fp8') ? qArg : '';
-    if (!vq && r.p.fit !== 'off') req.push(`Pro vLLM/SGLang zvolte kvantizaci FP8, AWQ nebo NVFP4. Zvolená ${esc(q.name)} je formát GGUF pro llama.cpp.`);
-    if (vq && r.p.fit !== 'off') cmds.push(['vLLM (OpenAI API na portu 8000)', `docker run --gpus all --ipc=host -p 8000:8000 \\\n  -v ~/.cache/huggingface:/root/.cache/huggingface \\\n  vllm/vllm-openai:latest \\\n  --model ${repo} \\\n  --tensor-parallel-size ${h.n} ${r.u > 1 ? `--pipeline-parallel-size ${r.u} ` : ''}--max-model-len ${ctx} --max-num-seqs ${s.users} \\\n  --gpu-memory-utilization 0.92${s.kvBytes <= 1 ? ' --kv-cache-dtype fp8' : ''}${qArg2}`]);
-    cmds.push([/^q\d/.test(q.id) ? 'llama.cpp' : `llama.cpp (alternativa s GGUF ${ggufQ})`, `llama-server -hf ${gg}:${ggufQ} \\\n  -c ${ctx * s.users} -np ${s.users} -ngl ${ngl} -fa on${nCpuMoe ? ' --n-cpu-moe ' + nCpuMoe : ''}${kvArg} --jinja --port 8080`]);
+    if (r.u > 1) req.push(`Víc strojů (${r.u}): síť 200–400 Gb/s s RDMA (InfiniBand/RoCE, na GCP GPUDirect), vLLM s Ray nebo SGLang multi-node.`);
+    else if (h.n > 1) req.push(`Tensor parallel přes ${h.n} GPU (<code>--tensor-parallel-size ${h.n}</code>).`);
+    req.push(disk);
+    if (q.vllm && r.p.fit !== 'off') {
+      const repo = q.repo ? (repoOf(q.repo) || (q.id === 'fp8' ? id : `<${q.repo.toUpperCase()} repo pro ${name}>`)) : id;
+      const qArg = q.id === 'fp8' && !repoOf('fp8') ? ' \\\n  --quantization fp8' : '';
+      cmds.push(['vLLM (OpenAI API na portu 8000)', `docker run --gpus all --ipc=host -p 8000:8000 \\\n  -v ~/.cache/huggingface:/root/.cache/huggingface \\\n  vllm/vllm-openai:latest \\\n  --model ${repo} \\\n  --tensor-parallel-size ${h.n} ${r.u > 1 ? `--pipeline-parallel-size ${r.u} ` : ''}--max-model-len ${ctx} --max-num-seqs ${s.users} \\\n  --gpu-memory-utilization 0.92${s.kvBytes <= 1 ? ' --kv-cache-dtype fp8' : ''}${qArg}`]);
+    }
+    cmds.push([q.gguf ? 'llama.cpp' : `llama.cpp (alternativa s GGUF ${ggufQ})`, llama()]);
   }
-  if (fresh && !r.api && h.kind !== 'tpu') req.push(`Model je nový (${esc(model.entry.meta.created)}): potřeba nejnovější verze runtime (vLLM nightly / poslední llama.cpp)${m.tv ? ', transformers ≥ ' + esc(m.tv) : ''}.`);
-  else if (m.tv && !r.api) req.push(`Python 3.10–3.12, transformers ≥ ${esc(m.tv)} (podle config.json).`);
-  if (!r.api && h.kind !== 'tpu') {
-    const R = model.entry.r || {};
-    const list = Object.keys(R).map(repoOf).filter(Boolean).map(v => `<a href="https://huggingface.co/${esc(v)}">${esc(v)}</a>`).join(', ');
-    req.push(list ? `Kvantizované verze na HF (nalezeno 21. 12. 2026): ${list}.` : `Kvantizované verze hledejte na <a href="https://huggingface.co/models?search=${encodeURIComponent(name)}">HF</a> (GGUF, MLX, FP8, AWQ).`);
+  if (!r.api) {
+    if (fresh && h.kind !== 'tpu') req.push(`Model je nový (${esc(csDate(model.entry.meta.created))}): potřeba nejnovější verze runtime (vLLM nightly / poslední llama.cpp)${m.tv ? ', transformers ≥ ' + esc(m.tv) : ''}.`);
+    else if (m.tv) req.push(`Python 3.10–3.12, transformers ≥ ${esc(m.tv)} (podle config.json).`);
+    if (h.kind !== 'tpu') {
+      const list = Object.keys(model.entry.r || {}).map(repoOf).filter(Boolean).map(v => `<a href="https://huggingface.co/${esc(v)}">${esc(v)}</a>`).join(', ');
+      req.push(list ? `Kvantizované verze na HF (stav ${esc(csDate(HW.built))}): ${list}.` : `Kvantizované verze hledejte na <a href="https://huggingface.co/models?search=${encodeURIComponent(name)}">HF</a> (GGUF, MLX, FP8, AWQ).`);
+    }
   }
   $('req').innerHTML = req.map(x => `<li>${x}</li>`).join('');
   $('cmds').innerHTML = '<h3>Příkazy</h3>' + cmds.map((c, i) => `<div class="cmd"><div class="h"><b>${esc(c[0])}</b><button type="button" class="ghost" data-copy="${i}">Kopírovat</button></div><pre><code>${esc(c[1])}</code></pre></div>`).join('');
@@ -361,84 +356,94 @@ function renderSw(m, q, s, mem) {
   };
 }
 
-function selectHw(id) { selHw = id; render(); }
+const selectHw = id => { selHw = id; draw(); };
 $('hwt').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) selectHw(tr.dataset.id); });
 $('recs').addEventListener('click', e => { const d = e.target.closest('[data-id]'); if (d) { selectHw(d.dataset.id); $('software').scrollIntoView(); } });
 $('recs').addEventListener('keydown', e => { if (e.key === 'Enter') { const d = e.target.closest('[data-id]'); if (d) selectHw(d.dataset.id); } });
-$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; group = b.dataset.g; store.set('group', group); [...$('tabs').children].forEach(x => x.setAttribute('aria-pressed', x.dataset.g === group)); render(); });
-
-const FIELDS = ['quant', 'ctx', 'users', 'kv', 'prompt', 'hours', 'util', 'amort', 'kwh', 'vat', 'eur', 'usd', 'gbp', 'tin', 'tout', 'wired', 'onlyfit'];
-for (const f of FIELDS) $(f).addEventListener('input', () => { store.set('f', Object.fromEntries(FIELDS.map(k => [k, $(k).type === 'checkbox' ? $(k).checked : $(k).value]))); render(); });
+const setGroup = g => { group = g; [...$('tabs').children].forEach(x => x.setAttribute('aria-pressed', x.dataset.g === group)); };
+$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { setGroup(b.dataset.g); store.set('group', group); draw(); } });
+for (const f of FIELDS) $(f).addEventListener('input', () => {
+  store.set('f', Object.fromEntries(FIELDS.map(k => [k, $(k).type === 'checkbox' ? $(k).checked : $(k).value])));
+  if (!model) return;
+  if (f === 'onlyfit') return draw();
+  compute(); if (SCEN_FIELDS.has(f)) drawModel(); draw();
+});
 midEl.addEventListener('input', e => { if (!e.isTrusted && model && midEl.value !== model.entry.id) { const x = CAT.find(c => c.id === midEl.value); if (x) pickModel(x); } });
 
 function sources() {
-  const L = [
-    ['Modely: Hugging Face API a config.json (staženo 21. 12. 2026)', 'https://huggingface.co/models'],
-    ['Apple Mac mini, Mac Studio, MacBook Pro: ceny s DPH z apple.com/cz (21. 12. 2026)', 'https://www.apple.com/cz/shop/buy-mac'],
+  const d = csDate(HW.read), L = [
+    [`Modely: Hugging Face API a config.json (staženo ${csDate(HW.built)})`, 'https://huggingface.co/models'],
+    [`Apple Mac mini, Mac Studio, MacBook Pro: ceny s DPH z apple.com/cz (${d})`, 'https://www.apple.com/cz/shop/buy-mac'],
     ['Propustnost pamětí Apple: technické specifikace apple.com/cz', 'https://www.apple.com/cz/mac-studio/specs/'],
-    ['Hetzner GPU servery GEX, ceny bez DPH (21. 12. 2026)', 'https://www.hetzner.com/dedicated-rootserver/matrix-gpu/'],
+    [`Hetzner GPU servery GEX, ceny bez DPH (${d})`, 'https://www.hetzner.com/dedicated-rootserver/matrix-gpu/'],
     ['Hetzner Inference API, ceny za 1M tokenů bez DPH', 'https://www.hetzner.com/ai/inference-api/'],
     ['Google Cloud GPU VM, on-demand USD/h (europe-west4 přes gcloud-compute.com, H200/B200 us-central1)', 'https://cloud.google.com/products/compute/pricing/accelerator-optimized'],
     ['Google Cloud TPU, USD za čip-hodinu', 'https://cloud.google.com/tpu/pricing'],
     ['Google AI Hypercomputer, návody pro inference na GKE', 'https://docs.cloud.google.com/ai-hypercomputer/docs/tutorials'],
-    ['Kurzy ČNB 21. 12. 2026', HW.rates.src || 'https://www.cnb.cz']
+    ['Specifikace NVIDIA (datasheety, whitepaper Blackwell) a Google TPU', 'https://www.nvidia.com/en-us/data-center/h100/'],
+    [`Kurzy ČNB ${HW.rates.date}`, HW.rates.src || 'https://www.cnb.cz']
   ];
   $('srcs').innerHTML = L.map(([t, u]) => `<li><a href="${esc(u)}">${esc(t)}</a></li>`).join('') +
-    '<li>Propustnost pamětí: Apple z technických specifikací apple.com/cz; GeForce, RTX PRO, DGX Spark a Strix Halo ze specifikací výrobců a obchodů. U L4, A100, H100, H200, B200 a TPU jde o obecně známé hodnoty, v této relaci neověřené.</li>' +
-    '<li>Výpočetní výkon (TFLOPS FP16) je všude odhad: Apple ≈ 1,5 TFLOPS na GPU jádro (M5/M6), NVIDIA GeForce/RTX PRO = AI TOPS ÷ 8, datacentrové GPU a TPU podle obecně známých hodnot. Ovlivňuje jen čas do prvního tokenu a strop při mnoha uživatelích. Spotřeba Maců a PC pod zátěží je odhad, cena hostitelského PC u samostatných GPU je odhad 45 000 Kč.</li>' +
-    '<li>Ceny NVIDIA/AMD: snímek agregátoru Zboží.cz (nejnižší nabídky, 21. 12. 2026). Ceny výrazně kolísají kvůli nedostatku pamětí.</li>' +
-    '<li>Aktivní parametry MoE jsou z model cards (DeepSeek, Kimi, GLM, MiniMax, gpt-oss, Mistral, Aleph Alpha), z názvu modelu (…-A3B) nebo z configu. DeepSeek-V4.1-Flash je odhad.</li>';
+    '<li>Propustnost a výpočetní výkon: NVIDIA a Google z datasheetů (dense BF16/FP16; GeForce s FP32 akumulací). RTX PRO 5000/4000 a DGX Spark mají BF16 odvozené z udaných FP4 TOPS. Apple výkon nepublikuje: použité hodnoty vycházejí z nezávislých měření (M5 ≈ 14, M5 Max ≈ 64 TFLOPS) a jsou přepočtené na počet GPU jader. Výpočetní výkon ovlivňuje jen čas do prvního tokenu a strop při mnoha uživatelích.</li>' +
+    `<li>Ceny NVIDIA/AMD: snímek agregátoru Zboží.cz (nejnižší nabídky, ${d}), kolísají kvůli nedostatku pamětí. Cena hostitelského PC u samostatných GPU je odhad 45 000 Kč, spotřeba pod zátěží je odhad.</li>` +
+    '<li>Aktivní parametry MoE: z názvu modelu (…-A3B), jinak z configu (vše kromě neaktivních expertů, MTP vrstev a vstupních embeddingů). U modelů s n-gramovými embeddingy (Qwen3.8-Flash-Next, DeepSeek V4.x) a u GLM-4.5-Air a MiniMax-M3 z model cards. DeepSeek-V4.1-Flash je odhad.</li>';
 }
 
-// Zabránit sdílenému exportu jen zobrazených řádků
+// Export stránky do Markdownu: všechny řádky, ne jen zobrazené
 addEventListener('claude:export', e => e.detail?.setRows?.('#hwt', rows.map(r => ({ Hardware: (r.u > 1 ? r.u + '× ' : '') + r.h.name, Popis: r.h.sub || '', 'Vejde se': r.api ? 'API' : fitTxt(r), 'tok/s 1 uživ.': r.api ? '' : nf(r.p.tps1, 1), 'Kč/měsíc': nf(r.month, 0), 'Kč/1M tok.': r.per1M == null ? '' : nf(r.per1M, 2), Zdroj: r.h.src || '' }))));
 
 // ---- Aktualizace cen z webu (Claude s vyhledáváním) a sdílené přepsání cen v db ----
-let BASE = null, OVR = null;
+let BASE = null, OVR = null, pending = null;
 const withTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
 const useCap = name => withTimeout(Promise.resolve(window.claude?.use?.(name)).catch(() => null), 10000);
-const httpsUrl = u => { try { return typeof u === 'string' && new URL(u).protocol === 'https:' ? u : null; } catch { return null; } };
-
-// Položky skupiny v podobě pro dotaz: co se aktualizuje a v jaké měně
+// Která cena položky se aktualizuje: pole v datech, měna, s DPH/bez a co hledat
+const PRICE = {
+  buy: { get: x => x.buy, set: (x, v) => x.buy = v },
+  month: { get: x => x.rent?.month, set: (x, v) => x.rent.month = v },
+  hour: { get: x => x.rent?.hour, set: (x, v) => x.rent.hour = v }
+};
+const fieldOf = x => x.buy ? 'buy' : x.rent?.month ? 'month' : 'hour';
+const ASK = {
+  buy: x => 'retail price in the Czech Republic in CZK incl. VAT' + (x.group === 'own' ? ' of the GPU card or complete system named (cheapest common offer, e.g. zbozi.cz, alza.cz)' : ' on apple.com/cz'),
+  month: () => 'monthly price in EUR excl. VAT on hetzner.com',
+  hour: () => 'on-demand price of the whole VM in USD per hour, region as given (GPU + vCPU + RAM)'
+};
 function refItems(g) {
   if (g === 'api') return HW.api.map(a => ({ id: 'api:' + a.name, label: `${a.provider}: ${a.name}`, field: 'api', cur: a.cur, cur0: { pin: a.pin, pout: a.pout }, src: a.src, ask: 'price per 1M input tokens and per 1M output tokens, EUR excl. VAT' }));
-  return HW.hw.filter(x => x.group === g).map(x => x.buy
-    ? { id: x.id, label: `${x.name} (${x.sub})`, field: 'buy', cur: 'CZK', cur0: x.buy, src: x.src, ask: 'retail price in the Czech Republic in CZK incl. VAT' + (x.group === 'own' ? ' of the GPU card or complete system named (cheapest common offer, e.g. zbozi.cz, alza.cz)' : ' on apple.com/cz') }
-    : x.rent.month ? { id: x.id, label: `${x.name} (${x.sub})`, field: 'month', cur: x.rent.cur, cur0: x.rent.month, src: x.src, ask: 'monthly price in EUR excl. VAT on hetzner.com' }
-    : { id: x.id, label: `${x.name} (${x.sub})`, field: 'hour', cur: x.rent.cur, cur0: x.rent.hour, src: x.src, ask: 'on-demand price of the whole VM in USD per hour, region as given (GPU + vCPU + RAM)' });
+  return HW.hw.filter(x => x.group === g).map(x => { const f = fieldOf(x); return { id: x.id, label: `${x.name} (${x.sub})`, field: f, cur: f === 'buy' ? 'CZK' : x.rent.cur, cur0: PRICE[f].get(x), src: x.src, ask: ASK[f](x) }; });
 }
-const fmtCur0 = (it, v = it.cur0) => it.field === 'api' ? `${nf(v.pin, 3)} / ${nf(v.pout, 3)} €` : `${nf(v, it.field === 'hour' ? 2 : 0)} ${it.cur === 'CZK' ? 'Kč' : it.cur === 'EUR' ? '€' : '$'}`;
+const curSym = c => ({ CZK: 'Kč', EUR: '€', USD: '$' }[c] || c);
+const fmtCur0 = (it, v = it.cur0) => it.field === 'api' ? `${nf(v.pin, 3)} / ${nf(v.pout, 3)} €` : `${nf(v, it.field === 'hour' ? 2 : 0)} ${curSym(it.cur)}`;
 
 // sdílená data jsou nedůvěryhodná: cena musí být číslo v rozumném poměru k výchozí ceně
 const sane = (v, base) => v > 0 && base > 0 && v / base <= 2.5 && v / base >= 0.4;
 function applyOverrides(o) {
-  if (!BASE) BASE = JSON.parse(JSON.stringify({ hw: HW.hw, api: HW.api, rates: HW.rates }));
-  HW.hw = JSON.parse(JSON.stringify(BASE.hw)); HW.api = JSON.parse(JSON.stringify(BASE.api)); HW.rates = { ...BASE.rates };
+  BASE ??= structuredClone({ hw: HW.hw, api: HW.api, rates: HW.rates });
+  ({ hw: HW.hw, api: HW.api } = structuredClone({ hw: BASE.hw, api: BASE.api })); HW.rates = { ...BASE.rates };
   OVR = o && typeof o === 'object' ? o : null;
-  const items = OVR?.items || {};
+  const items = OVR?.items && typeof OVR.items === 'object' ? OVR.items : {};
   for (const [id, v] of Object.entries(items)) {
     if (!v || typeof v !== 'object') continue;
     if (id.startsWith('api:')) { const a = HW.api.find(x => 'api:' + x.name === id); if (a && sane(+v.pin, a.pin) && sane(+v.pout, a.pout)) { a.pin = +v.pin; a.pout = +v.pout; } continue; }
-    const x = HW.hw.find(h => h.id === id); if (!x) continue;
-    if (!sane(+v.value, v.field === 'buy' ? x.buy : v.field === 'month' ? x.rent?.month : x.rent?.hour)) continue;
-    if (v.field === 'buy' && x.buy) x.buy = +v.value;
-    else if (v.field === 'month' && x.rent?.month) x.rent.month = +v.value;
-    else if (v.field === 'hour' && x.rent?.hour) x.rent.hour = +v.value;
+    const x = HW.hw.find(h => h.id === id), p = PRICE[v.field];
+    if (x && p && sane(+v.value, p.get(x))) p.set(x, +v.value);
   }
-  for (const c of ['EUR', 'USD', 'GBP']) {
+  for (const c of CURS) {
     const v = +OVR?.rates?.[c];
     if (v > 0 && Math.abs(v / BASE.rates[c] - 1) < 0.25) HW.rates[c] = v;
     $(c.toLowerCase()).placeholder = nf(HW.rates[c], 3);
   }
   if (OVR?.rates?.date) HW.rates.date = String(OVR.rates.date).slice(0, 20);
-  $('refReset').hidden = !Object.keys(items).length && !OVR?.rates;
-  $('refStatus').textContent = OVR?.updated ? `Ceny ${Object.keys(items).length ? '(' + Object.keys(items).length + ' položek) ' : ''}aktualizovány z webu ${String(OVR.updated).slice(0, 10).split('-').reverse().join('. ')}${OVR.shared ? ', uloženo pro všechny' : ', uloženo jen v tomto prohlížeči'}.` : '';
+  const n = Object.keys(items).length;
+  $('refReset').hidden = !n && !OVR?.rates;
+  $('refStatus').textContent = OVR?.updated ? `Ceny ${n ? `(${n} položek) ` : ''}aktualizovány z webu ${csDate(String(OVR.updated))}${OVR.shared ? ', uloženo pro všechny' : ', uloženo jen v tomto prohlížeči'}.` : '';
 }
 async function loadOverrides() {
   const db = await useCap('db');
   if (db) { try { const s = await withTimeout(db.doc('prices/current').get(), 10000); if (s?.exists) return { ...s.data(), shared: true }; } catch { } }
   return store.get('ovr');
 }
+// Zápis do sdílené db smí jen vlastník a editoři (pravidla db); ostatním se uloží jen do prohlížeče.
 async function saveOverrides(o) {
   o.updated = new Date().toISOString();
   const db = await useCap('db');
@@ -448,7 +453,6 @@ async function saveOverrides(o) {
   applyOverrides({ ...o, shared }); render();
 }
 
-let pending = null;
 async function refresh() {
   const g = $('refGroup').value, st = $('refStatus');
   const sample = await useCap('sample');
@@ -460,10 +464,9 @@ async function refresh() {
     if (g === 'rates') {
       st.textContent = 'Hledám aktuální kurzy ČNB…';
       const r = await sample.json(`Find today's official Czech National Bank (ČNB) exchange rates: CZK per 1 EUR, per 1 USD and per 1 GBP. Return only JSON: {"date":"DD.MM.YYYY","EUR":number,"USD":number,"GBP":number,"source_url":"https://..."}`, { webSearch: true });
-      const ok = ['EUR', 'USD', 'GBP'].every(c => +r?.[c] > 0 && Math.abs(+r[c] / HW.rates[c] - 1) < 0.15);
-      if (!ok) { st.textContent = 'Kurzy se nepodařilo spolehlivě zjistit, nic jsem nezměnil.'; return; }
-      pending = { g, rates: { EUR: +r.EUR, USD: +r.USD, GBP: +r.GBP, date: String(r.date || '').slice(0, 20) }, src: httpsUrl(r.source_url) };
-      showPanel([['EUR', HW.rates.EUR, pending.rates.EUR], ['USD', HW.rates.USD, pending.rates.USD], ['GBP', HW.rates.GBP, pending.rates.GBP]].map(([c, a, b]) => ({ id: c, label: 'Kurz ' + c + ' (Kč)', now: nf(a, 3), next: nf(b, 3), src: pending.src, ok: true })));
+      if (!CURS.every(c => +r?.[c] > 0 && Math.abs(+r[c] / HW.rates[c] - 1) < 0.15)) { st.textContent = 'Kurzy se nepodařilo spolehlivě zjistit, nic jsem nezměnil.'; return; }
+      pending = { g, rates: { ...Object.fromEntries(CURS.map(c => [c, +r[c]])), date: String(r.date || '').slice(0, 20) } };
+      showPanel(CURS.map(c => ({ label: `Kurz ${c} (Kč)`, now: nf(HW.rates[c], 3), next: nf(pending.rates[c], 3), src: httpsUrl(r.source_url), ok: true })));
       return;
     }
     const items = refItems(g), found = [];
@@ -472,15 +475,19 @@ async function refresh() {
       st.textContent = `Hledám ceny ${i + 1}–${i + chunk.length} z ${items.length}… (může trvat minutu)`;
       const r = await sample.json(`You are updating a hardware price list. For each item below, search the web for its CURRENT price (${new Date().toLocaleDateString('cs-CZ')}). Use only prices you actually found on a page; skip items you cannot verify. Return only JSON: {"items":[{"id":"<id from list>","price":number,"pin":number,"pout":number,"currency":"CZK|EUR|USD","source_url":"https://..."}]} (use pin/pout only for API token prices, otherwise price).\nItems:\n` + chunk.map(it => `- id=${it.id}; ${it.label}; wanted: ${it.ask}; current value in list: ${fmtCur0(it)}; reference page: ${it.src || '-'}`).join('\n'), { webSearch: true });
       for (const x of (Array.isArray(r?.items) ? r.items : [])) {
-        const it = chunk.find(c => c.id === x?.id); if (!it || found.some(f => f.it.id === it.id)) continue;
-        if (it.field === 'api') { const v = { pin: +x.pin, pout: +x.pout }; if (v.pin > 0 && v.pout > 0 && (!x.currency || x.currency === it.cur)) found.push({ it, v, src: httpsUrl(x.source_url), sus: !sane(v.pin, it.cur0.pin) || !sane(v.pout, it.cur0.pout), same: v.pin === it.cur0.pin && v.pout === it.cur0.pout }); continue; }
-        const v = +x.price; if (!(v > 0) || (x.currency && x.currency !== it.cur)) continue;
-        found.push({ it, v, src: httpsUrl(x.source_url), sus: !sane(v, it.cur0), same: v === it.cur0 });
+        const it = chunk.find(c => c.id === x?.id);
+        if (!it || found.some(f => f.it.id === it.id) || (x.currency && x.currency !== it.cur)) continue;
+        const v = it.field === 'api' ? { pin: +x.pin, pout: +x.pout } : +x.price;
+        const ok = it.field === 'api' ? v.pin > 0 && v.pout > 0 : v > 0;
+        if (!ok) continue;
+        const sus = it.field === 'api' ? !sane(v.pin, it.cur0.pin) || !sane(v.pout, it.cur0.pout) : !sane(v, it.cur0);
+        const same = it.field === 'api' ? v.pin === it.cur0.pin && v.pout === it.cur0.pout : v === it.cur0;
+        found.push({ it, v, src: httpsUrl(x.source_url), sus, same });
       }
     }
     if (!found.length) { st.textContent = 'Žádnou cenu se nepodařilo ověřit, nic jsem nezměnil.'; return; }
     pending = { g, found };
-    showPanel(found.map(f => ({ id: f.it.id, label: f.it.label, now: fmtCur0(f.it), next: fmtCur0(f.it, f.v), src: f.src, ok: !f.sus && !f.same, sus: f.sus })));
+    showPanel(found.map(f => ({ label: f.it.label, now: fmtCur0(f.it), next: fmtCur0(f.it, f.v), src: f.src, ok: !f.sus && !f.same, sus: f.sus })));
     st.textContent = `Nalezeno ${found.length} z ${items.length} cen. Zkontrolujte je a potvrďte.`;
   } catch (e) {
     st.textContent = e?.code === 'rate_limited' ? 'Překročen limit dotazů, zkuste to později.' : e?.code === 'not_granted' ? 'Bez povolení nelze ceny vyhledat.' : 'Vyhledání se nezdařilo: ' + (e?.message || e);
@@ -488,17 +495,17 @@ async function refresh() {
 }
 function showPanel(list) {
   const p = $('refPanel'); p.hidden = false;
-  p.innerHTML = `<h3>Navržené změny</h3><p class="small">Ceny našel Claude vyhledáváním na webu. Ověřte je podle odkazů, nepravděpodobné změny (víc než 2,5× nebo méně než 0,4×) nejsou předvybrané.</p>
-  <div class="scroll"><table class="stack"><thead><tr><th>Použít</th><th>Položka</th><th class="r">Nyní</th><th class="r">Nově</th><th>Zdroj</th></tr></thead><tbody>${list.map((x, i) => `<tr><td><input type="checkbox" class="rk" data-i="${i}" aria-label="Použít ${esc(x.label)}" ${x.ok ? 'checked' : ''}></td><td>${esc(x.label)}${x.sus ? ' <span class="b off">ověřte</span>' : ''}</td><td class="r">${esc(x.now)}</td><td class="r"><b>${esc(x.next)}</b></td><td>${x.src ? `<a href="${esc(x.src)}">${esc(new URL(x.src).hostname)}</a>` : '–'}</td></tr>`).join('')}</tbody></table></div>
+  p.innerHTML = `<h3>Navržené změny</h3><p class="small">Ceny našel Claude vyhledáváním na webu. Ověřte je podle odkazů. Nepravděpodobné změny (víc než 2,5× nebo méně než 0,4×) nejsou předvybrané a ani po potvrzení se nepoužijí.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Použít</th><th>Položka</th><th class="r">Nyní</th><th class="r">Nově</th><th>Zdroj</th></tr></thead><tbody>${list.map((x, i) => `<tr><td><input type="checkbox" class="rk" data-i="${i}" aria-label="Použít ${esc(x.label)}" ${x.ok ? 'checked' : ''}></td><td>${esc(x.label)}${x.sus ? ' <span class="b off">ověřte</span>' : ''}</td><td class="r">${esc(x.now)}</td><td class="r"><b>${esc(x.next)}</b></td><td>${srcLink(x.src)}</td></tr>`).join('')}</tbody></table></div>
   <div class="acts"><button type="button" id="refApply">Použít vybrané</button><button type="button" class="ghost" id="refCancel">Zrušit</button></div>`;
 }
 $('refPanel').addEventListener('click', async e => {
   if (e.target.id === 'refCancel') { $('refPanel').hidden = true; pending = null; return; }
   if (e.target.id !== 'refApply' || !pending) return;
   const pick = new Set([...$('refPanel').querySelectorAll('.rk:checked')].map(c => +c.dataset.i));
-  const o = { items: { ...(OVR?.items || {}) }, rates: OVR?.rates || null };
-  if (pending.g === 'rates') { if (pick.size) o.rates = { ...(o.rates || {}), date: pending.rates.date }; ['EUR', 'USD', 'GBP'].forEach((c, i) => { if (pick.has(i)) o.rates[c] = pending.rates[c]; }); }
-  else pending.found.forEach((f, i) => { if (pick.has(i)) o.items[f.it.id] = f.it.field === 'api' ? { pin: f.v.pin, pout: f.v.pout, src: f.src, date: new Date().toISOString().slice(0, 10) } : { field: f.it.field, value: f.v, src: f.src, date: new Date().toISOString().slice(0, 10) }; });
+  const o = { items: { ...(OVR?.items || {}) }, rates: OVR?.rates || null }, date = new Date().toISOString().slice(0, 10);
+  if (pending.g === 'rates') { if (pick.size) o.rates = { ...(o.rates || {}), date: pending.rates.date }; CURS.forEach((c, i) => { if (pick.has(i)) o.rates[c] = pending.rates[c]; }); }
+  else pending.found.forEach((f, i) => { if (pick.has(i)) o.items[f.it.id] = f.it.field === 'api' ? { pin: f.v.pin, pout: f.v.pout, src: f.src, date } : { field: f.it.field, value: f.v, src: f.src, date }; });
   $('refPanel').hidden = true; pending = null;
   await saveOverrides(o);
 });
@@ -510,25 +517,25 @@ function renderBench(B) {
   const mape = B.reduce((s, b) => s + Math.abs(b.pred / b.tps - 1), 0) / B.length;
   $('benchLead').textContent = `Rychlost generování pro 1 uživatele při krátkém kontextu. Průměrná odchylka odhadu od měření: ${nf(mape * 100, 0)} % (${B.length} měření, llama.cpp a MLX). Jsou to stejná data, na kterých je model kalibrovaný.`;
   const name = id => HW.hw.find(h => h.id === id)?.name || id;
-  $('bench').tBodies[0].innerHTML = B.map(b => `<tr><td>${esc(name(b.hw))}</td><td>${esc(b.model)} · ${esc(b.q)}<div class="sub">${esc(b.note)}</div></td><td class="r">${nf(b.tps, 0)}</td><td class="r">${nf(b.pred, 0)}</td><td class="r">${nf((b.pred / b.tps - 1) * 100, 0)} %</td><td>${httpsUrl(b.src) ? `<a href="${esc(b.src)}">${esc(new URL(b.src).hostname)}</a>` : ''}</td></tr>`).join('');
+  $('bench').tBodies[0].innerHTML = B.map(b => `<tr><td>${esc(name(b.hw))}</td><td>${esc(b.model)} · ${esc(b.q)}<div class="sub">${esc(b.note)}</div></td><td class="r">${nf(b.tps, 0)}</td><td class="r">${nf(b.pred, 0)}</td><td class="r">${nf((b.pred / b.tps - 1) * 100, 0)} %</td><td>${srcLink(b.src)}</td></tr>`).join('');
 }
 
 async function boot() {
   const [c, h, b] = await Promise.all(['catalog.json', 'hardware.json', 'benchmarks.json'].map(f => fetch(f).then(r => r.json()).catch(() => null)));
   if (!c || !h) throw new Error('chybí datové soubory');
-  CAT = c; HW = h;
+  CAT = c; HW = h; setCal(h.cal);
   applyOverrides(store.get('ovr'));
   const f = store.get('f'); if (f) for (const k of FIELDS) if (f[k] != null && f[k] !== '' && $(k)) { if ($(k).type === 'checkbox') $(k).checked = f[k]; else $(k).value = f[k]; }
-  const g = store.get('group'); if (g) { group = g; [...$('tabs').children].forEach(x => x.setAttribute('aria-pressed', x.dataset.g === group)); }
+  const g = store.get('group'); if (GROUPS.some(([k]) => k === g)) setGroup(g);
   sources();
   const saved = store.get('model');
-  let entry = null;
-  if (saved && typeof saved === 'object' && saved.c) { CAT.unshift(saved); entry = saved; }
+  let entry;
+  if (saved && typeof saved === 'object' && saved.c) { saved.c = trimConfig(saved.c); CAT.unshift(saved); entry = saved; }
   else entry = CAT.find(x => x.id === (midEl.value || saved)) || CAT.find(x => x.id === 'Qwen/Qwen4-35B-A3B') || CAT[0];
   pickModel(entry);
   renderBench(b);
   // sdílené aktualizované ceny z db se načtou na pozadí (může trvat)
-  loadOverrides().then(o => { if (o !== undefined) { applyOverrides(o); render(); } });
+  loadOverrides().then(o => { applyOverrides(o); render(); });
 }
 boot().catch(err => { $('mName').textContent = 'Data se nepodařilo načíst'; $('mSub').textContent = String(err); });
 }

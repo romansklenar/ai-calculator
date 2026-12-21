@@ -117,7 +117,6 @@ function normalize(c, st, id, ov) {
   }
 
   // Parametry
-  const dt = st?.parameters || {};
   let total = ov?.total ? ov.total * 1e9 : (st?.total || 0);
   const fileSize = st?.totalFileSize || 0;
   let active = null, activeSrc = 'config';
@@ -127,15 +126,16 @@ function normalize(c, st, id, ov) {
   if (ov?.active) { active = ov.active * 1e9; activeSrc = ov.src || 'model card'; }
   if (!total) { total = estimateTotal({ L, h, nH, nKV, hd, E, shared, mi, eh, mats, moeL: moeL - mtp, full, slide, lin, linKind, c }); notes.push('Počet parametrů odhadnut z configu'); }
   if (active == null) {
-    if (E && k && mi) active = Math.max(total * 0.02, total - moeL * (E - k) * mats * eh * mi);
-    else active = total;
+    // aktivní = vše − neaktivní routovaní experti − MTP vrstvy (při generování se nepoužívají) − vstupní embeddingy (čte se jen 1 řádek)
+    const expert = mats * eh * mi, emb = (c.vocab_size || 0) * h;
+    active = E && k && mi ? Math.max(total * 0.02, total - (moeL - mtp) * (E - k) * expert - mtp * (E + shared) * expert - emb) : total;
   }
   const maxCtx = g('max_position_embeddings') || 32768;
   const dtype = c.quantization_config?.quant_method ? c.quantization_config.quant_method.toUpperCase() : (c.torch_dtype || c.dtype || 'bfloat16');
 
   return {
     id, L, h, nH, nKV, hd, E, k, shared, mi, moeL, full, slide, lin, linKind, win, mla, kvFull, kvSlide, compress,
-    linState, total, active, activeSrc, fileSize, maxCtx, dtype, dt, notes,
+    linState, total, active, activeSrc, fileSize, maxCtx, dtype, notes,
     vision: !!c.vision_config, audio: !!c.audio_config, tv: c.transformers_version || null, type: c.model_type || '?'
   };
 }
@@ -156,19 +156,40 @@ function estimateTotal({ L, h, nH, nKV, hd, E, shared, mi, eh, mats, moeL, full,
 }
 
 // Kvantizace: efektivní bity na váhu
+// gguf = název kvantizace v llama.cpp, mlx = bity MLX varianty, repo = značka kvantizovaného repozitáře (data/repos.json),
+// vllm = formát použitelný ve vLLM/SGLang, need = potřebná HW podpora
 const QUANTS = [
-  { id: 'native', name: 'Nativní (soubory na HF)', bits: null, fmt: 'safetensors' },
-  { id: 'bf16', name: 'BF16 / FP16', bits: 16, fmt: 'safetensors' },
-  { id: 'fp8', name: 'FP8 (W8A8)', bits: 8.3, fmt: 'safetensors FP8', need: 'fp8' },
-  { id: 'q8', name: 'Q8_0 / INT8 / MLX 8bit', bits: 8.5, fmt: 'GGUF Q8_0 · MLX 8bit' },
-  { id: 'q6', name: 'Q6_K', bits: 6.56, fmt: 'GGUF Q6_K' },
-  { id: 'q5', name: 'Q5_K_M', bits: 5.69, fmt: 'GGUF Q5_K_M' },
-  { id: 'q4', name: 'Q4_K_M / MLX 4bit', bits: 4.85, fmt: 'GGUF Q4_K_M · MLX 4bit' },
-  { id: 'awq', name: 'AWQ / GPTQ INT4', bits: 4.25, fmt: 'safetensors AWQ/GPTQ' },
-  { id: 'nvfp4', name: 'NVFP4 / MXFP4', bits: 4.5, fmt: 'safetensors NVFP4', need: 'fp4' },
-  { id: 'q3', name: 'Q3_K_M', bits: 3.91, fmt: 'GGUF Q3_K_M' },
-  { id: 'q2', name: 'Q2_K / IQ2 (nouzově)', bits: 2.8, fmt: 'GGUF Q2_K · IQ2_M' }
+  { id: 'native', name: 'Nativní (soubory na HF)', bits: null, vllm: true },
+  { id: 'bf16', name: 'BF16 / FP16', bits: 16, vllm: true },
+  { id: 'fp8', name: 'FP8 (W8A8)', bits: 8.3, vllm: true, need: 'fp8', repo: 'fp8' },
+  { id: 'q8', name: 'Q8_0 / INT8 / MLX 8bit', bits: 8.5, gguf: 'Q8_0', mlx: 8 },
+  { id: 'q6', name: 'Q6_K', bits: 6.56, gguf: 'Q6_K', mlx: 8 },
+  { id: 'q5', name: 'Q5_K_M', bits: 5.69, gguf: 'Q5_K_M', mlx: 4 },
+  { id: 'q4', name: 'Q4_K_M / MLX 4bit', bits: 4.85, gguf: 'Q4_K_M', mlx: 4 },
+  { id: 'awq', name: 'AWQ / GPTQ INT4', bits: 4.25, vllm: true, repo: 'awq' },
+  { id: 'nvfp4', name: 'NVFP4 / MXFP4', bits: 4.5, vllm: true, need: 'fp4', repo: 'nvfp4' },
+  { id: 'q3', name: 'Q3_K_M', bits: 3.91, gguf: 'Q3_K_M', mlx: 4 },
+  { id: 'q2', name: 'Q2_K / IQ2 (nouzově)', bits: 2.8, gguf: 'Q2_K', mlx: 4 }
 ];
+
+// Skutečné velikosti souborů kvantizací z HF (data/repos.json) podle id kvantizace
+function quantSizes(r = {}) {
+  const s = {}, g = r.gguf?.sizes || {};
+  for (const q of QUANTS) {
+    if (q.gguf && g[q.gguf]) s[q.id] = { b: g[q.gguf] };
+    else if (q.repo && r[q.repo]?.size) s[q.id] = { b: r[q.repo].size };
+  }
+  if (!s.q4 && r.mlx4?.size) s.q4 = { b: r.mlx4.size };
+  if (!s.q8 && r.mlx8?.size) s.q8 = { b: r.mlx8.size };
+  return s;
+}
+// Položka katalogu -> normalizovaný model včetně skutečných velikostí kvantizací
+function modelFromEntry(e) {
+  const m = normalize(e.c, e.st, e.id, e.ov);
+  m.qs = quantSizes(e.r);
+  return m;
+}
+const isUsableModel = m => m.L > 0 && m.h > 0;
 
 function weightBytes(m, q) {
   if (m.qs?.[q.id]) return m.qs[q.id].b; // skutečná velikost souborů z HF
@@ -192,28 +213,30 @@ function memory(m, q, s) {
   return { W, bpw, kvTotal, perSeq, state, overhead, need: W + kvTotal + state + overhead, ctx, kvPerTok };
 }
 
-// Kalibrace (eff = využitelná část propustnosti paměti, lay = režie na vrstvu a krok v ms).
-// Hodnoty nastaví scripts/calibrate.js podle publikovaných benchmarků llama.cpp/MLX.
+// Kalibrace (eff = využitelná část propustnosti paměti, lay = režie na vrstvu a krok v ms, pp = cluster pipeline parallel).
+// Výchozí hodnoty; skutečné nastaví scripts/calibrate.js do data/calibration.json a build je vloží do hardware.json (setCal).
 const CAL = {
-  gpu: { eff: 0.875, lay: 0.07 }, unified: { eff: 0.8, lay: 0.05 }, apple: { eff: 0.675, lay: 0.1 }, tpu: { eff: 0.6, lay: 0.1 },
-  tpEff: 0.85, tpLay: 0.04, cpuEff: 0.55, flEff: 0.45
+  gpu: { eff: 0.7, lay: 0.08 }, unified: { eff: 0.7, lay: 0.05 }, apple: { eff: 0.65, lay: 0.1 }, tpu: { eff: 0.6, lay: 0.1 },
+  tpEff: 0.85, tpLay: 0.04, ppEff: 0.8, cpuEff: 0.55, flEff: 0.45
 };
+function setCal(c) { for (const [k, v] of Object.entries(c || {})) if (k in CAL) CAL[k] = typeof v === 'object' ? { ...CAL[k], ...v } : v; }
 const hwClass = hw => hw.kind === 'apple' ? 'apple' : hw.kind === 'tpu' ? 'tpu' : hw.unified ? 'unified' : 'gpu';
 
-// Výkon na konkrétním HW (s.fill = průměrné zaplnění kontextu při generování, 0–1)
-function perf(m, q, s, mem, hw) {
-  const usable = hw.mem * (hw.kind === 'apple' ? (s.wired ? 0.9 : 0.75) : 0.92);
-  const sys = hw.ram || 0;
+// Výkon na konkrétním HW (s.fill = průměrné zaplnění kontextu při generování, 0–1).
+// units > 1 = cluster stejných strojů (pipeline parallel): paměť se sčítá, rychlost zůstává na úrovni jednoho stroje.
+function perf(m, q, s, mem, hw, units = 1) {
+  const usable = hw.mem * units * (hw.kind === 'apple' ? (s.wired ? 0.9 : 0.75) : 0.92);
+  const sys = (hw.ram || 0) * units;
   let fit = 'ok', off = 0;
   if (!isFinite(mem.need)) fit = 'no';
   else if (mem.need > usable * 1e9) {
-    const spare = Math.max(0, sys - (hw.kind === 'apple' ? hw.mem : 0)) * 0.85e9;
+    const spare = Math.max(0, sys - (hw.kind === 'apple' ? hw.mem * units : 0)) * 0.85e9;
     if (hw.kind !== 'apple' && mem.need <= usable * 1e9 + spare && hw.offload !== false) {
       fit = 'off'; off = Math.min(0.97, (mem.need - usable * 1e9) / mem.W);
     } else fit = 'no';
   }
   const c = CAL[hwClass(hw)];
-  const bw = hw.bw * 1e9 * c.eff * (hw.n > 1 ? CAL.tpEff : 1);
+  const bw = hw.bw * 1e9 * c.eff * (hw.n > 1 ? CAL.tpEff : 1) * (units > 1 ? CAL.ppEff : 1);
   const cbw = (hw.cpubw || 60) * 1e9 * CAL.cpuEff;
   const fl = (hw.tf || 10) * 1e12 * CAL.flEff;
   const activeB = m.active * mem.bpw;
@@ -232,9 +255,8 @@ function perf(m, q, s, mem, hw) {
     const tCmp = 2 * m.active * N / fl;
     return Math.max(tMem, tCmp) + lay;
   };
-  const t1 = step(1), tN = step(s.users);
   const ttft = 2 * m.active * s.prompt / fl + (fit === 'off' ? mem.W * off / cbw : 0);
-  return { fit, off, usable, tps1: 1 / t1, tpsUser: 1 / tN, tpsAgg: s.users / tN, ttft };
+  return { fit, off, tps1: 1 / step(1), tpsAgg: s.users / step(s.users), ttft };
 }
 
-if (typeof module !== 'undefined') module.exports = { trimConfig, normalize, memory, perf, QUANTS, weightBytes, CAL };
+if (typeof module !== 'undefined') module.exports = { trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, CAL, setCal, hwClass };

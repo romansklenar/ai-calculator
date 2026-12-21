@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#e9edf1);--mute:light-dark(#566170,#9aa6b2);--line:light-dark(#dfe3e8,#2a323b);--panel:light-dark(#f4f6f8,#171d23);--y:#ffd84a;--yi:#101418;--ok:light-dark(#0f7a3d,#4fd18b);--warn:light-dark(#9a5a00,#f2b25c);--bad:light-dark(#b3261e,#ff8a80);--w:#3a5a8c;--kv:#d9822b;--st:#7a4bb5;--ov:#8a949e}
+:root{color-scheme:light dark;--w2:light-dark(#2f5fb3,#8fb4ff);--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#e9edf1);--mute:light-dark(#566170,#9aa6b2);--line:light-dark(#dfe3e8,#2a323b);--panel:light-dark(#f4f6f8,#171d23);--y:#ffd84a;--yi:#101418;--ok:light-dark(#0f7a3d,#4fd18b);--warn:light-dark(#9a5a00,#f2b25c);--bad:light-dark(#b3261e,#ff8a80);--w:#3a5a8c;--kv:#d9822b;--st:#7a4bb5;--ov:#8a949e}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
@@ -39,7 +39,7 @@ th.r button.th{justify-content:flex-end}
 .upd{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:18px}
 .upd>div{min-width:200px}
 .sp{font-weight:800}.s1{color:var(--bad)}.s2{color:var(--warn)}.s3{color:var(--ok)}
-:root{--w2:light-dark(#2f5fb3,#8fb4ff)}.s4{color:var(--w2)}
+.s4{color:var(--w2)}
 details.speed{margin-top:22px;border-top:1px solid var(--line);padding-top:8px}
 details.speed summary{cursor:pointer;font-weight:800;font-size:18px;min-height:44px;display:flex;align-items:center}
 .scale>div{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -127,7 +127,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
     <input id="q" type="search" autocomplete="off" placeholder="Hledat model, např. qwen4, gpt-oss, gemma" role="combobox" aria-expanded="false" aria-controls="list">
     <ul id="list" role="listbox" hidden></ul>
   </div>
-  <details class="cust" id="custWrap">
+  <details class="cust">
     <summary>Model, který v seznamu není: načíst config.json z Hugging Face</summary>
     <p class="small">Stránka běží v izolovaném rámci a nemůže sama volat API Hugging Face. Zadejte ID modelu, otevřete oba odkazy a obsah vložte níže. Stačí i jen config.json, počet parametrů se pak odhadne.</p>
     <div class="grid cg">
@@ -160,7 +160,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
   </div>
   <div class="hero">
     <div class="fig" aria-live="polite">
-      <div class="cap" id="figTitle">Potřebná paměť (VRAM / unified)</div>
+      <div class="cap">Potřebná paměť (VRAM / unified)</div>
       <div class="big" id="need">–</div>
       <div class="cap" id="figSub"></div>
       <div class="bar" id="bar"></div>
@@ -180,7 +180,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
 <section class="band panel" id="hardware">
 <div class="wrap">
   <h2>Hardware a ceny</h2>
-  <p class="lead" id="hwLead">Řazení změníte kliknutím na záhlaví sloupce. Kliknutím na řádek zobrazíte software a příkazy pro daný stroj.</p>
+  <p class="lead">Řazení změníte kliknutím na záhlaví sloupce. Kliknutím na řádek zobrazíte software a příkazy pro daný stroj.</p>
   <div class="grid ctl">
     <div><label for="hours">Provoz</label><select id="hours"><option value="730">Nonstop (730 h/měs.)</option><option value="352">16 h denně (352 h)</option><option value="176">Pracovní doba (176 h)</option><option value="40">Občasně (40 h)</option></select></div>
     <div><label for="util">Vytížení v provozu (%)</label><input id="util" type="number" min="1" max="100" value="30"></div>

@@ -1,3 +1,5 @@
+"""Jednorázový sběr cen Apple CZ z konfigurátoru apple.com/cz (výstup data/apple/*.json).
+Slouží jako podklad pro ruční úpravu data/hardware.base.json. Spuštění: python3 scripts/sweep.py scripts"""
 import json,sys
 sys.path.insert(0,sys.argv[1])
 from uc import call,state

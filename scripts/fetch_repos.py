@@ -1,90 +1,83 @@
-"""Ke každému modelu v data/cfg najde kvantizované repozitáře na HF a skutečné velikosti souborů.
-Výstup: data/repos.json. Spuštění: python3 scripts/fetch_repos.py"""
-import json, os, re, glob, time, urllib.request, urllib.parse
-from concurrent.futures import ThreadPoolExecutor
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-API = 'https://huggingface.co/api/models'
+"""Ke každému modelu v data/cfg najde kvantizované repozitáře na HF (filtr base_model:quantized) a skutečné velikosti souborů.
+Výstup: data/repos.json. Spuštění: python3 scripts/fetch_repos.py [org/model ...]  (bez argumentů = všechny modely)"""
+import glob, json, os, re, sys, urllib.parse
+from collections import defaultdict
+from common import DATA, HF_API, get_json
+
 PAT = {'gguf': r'-gguf', 'mlx4': r'(-mlx)?-4bit', 'mlx8': r'(-mlx)?-8bit', 'fp8': r'-fp8(-dynamic|-block)?',
        'awq': r'-awq(-4bit|-int4)?', 'nvfp4': r'-nvfp4(-v\d)?'}
 GGUF_ORGS = ['unsloth', 'bartowski', 'lmstudio-community', 'ggml-org']
 TRUST = set(GGUF_ORGS) | {'mlx-community', 'nvidia', 'RedHatAI', 'QuantTrio', 'cyankiwi'}
-GQ = ['Q8_0', 'Q6_K', 'Q5_K_M', 'Q4_K_M', 'Q3_K_M', 'Q2_K']
+GQ = ['Q8_0', 'Q6_K', 'Q5_K_M', 'Q4_K_M', 'Q3_K_M', 'Q2_K']  # = pole gguf v QUANTS (site/engine.js)
+SHARD = re.compile(r'-(\d{5})-of-(\d{5})\.gguf$')
 
-def get(url, tries=6):
-    time.sleep(0.6)  # šetrně k limitům anonymního API
-    for i in range(tries):
-        try:
-            with urllib.request.urlopen(url, timeout=30) as r:
-                return json.loads(r.read())
-        except Exception:
-            if i == tries - 1:
-                raise
-            time.sleep(20 * (i + 1))
 
 def gguf_sizes(repo):
-    files = get(f'{API}/{repo}/tree/main?recursive=1')
-    out = {}
-    for f in files:
-        p = f.get('path', '').split('/')[-1]
-        if not p.endswith('.gguf') or 'mmproj' in p.lower() or 'UD-' in p:
+    """Součet velikostí souborů jedné kvantizace: v rámci jedné složky a jen kompletní sada dělených souborů."""
+    groups = defaultdict(list)  # (složka, kvantizace) -> [(soubor, velikost)]
+    for f in get_json(f'{HF_API}/{repo}/tree/main?recursive=1'):
+        path = f.get('path', '')
+        name = path.split('/')[-1]
+        if not name.endswith('.gguf') or 'mmproj' in name.lower() or 'UD-' in name:
             continue
         for q in GQ:
-            # přesná shoda kvantizace v názvu souboru (Q4_K_M, ne Q4_K_L ani UD-Q4_K_XL), i dělené soubory
-            if re.search(r'[-_.]' + q + r'(-\d{5}-of-\d{5})?\.gguf$', p, re.I):
-                out[q] = out.get(q, 0) + f.get('size', 0)
+            if re.search(r'[-_.]' + q + r'(-\d{5}-of-\d{5})?\.gguf$', name, re.I):
+                groups[(path.rsplit('/', 1)[0] if '/' in path else '', q)].append((name, f.get('size', 0)))
+    out = {}
+    for (_, q), files in groups.items():
+        shards = [SHARD.search(n) for n, _ in files]
+        if any(shards):
+            want = int(next(s for s in shards if s).group(2))
+            if len({s.group(1) for s in shards if s}) != want:
+                print('  neúplné dělené soubory', repo, q); continue
+        size = sum(s for _, s in files)
+        out[q] = max(out.get(q, 0), size)  # stejná kvantizace ve více složkách = kopie, vezme se jedna sada
     return out
 
-def one(mid):
-    try:
-        return _one(mid)
-    except Exception as e:
-        print('chyba', mid, e)
-        return mid, None  # chyba: ponechat původní data
 
-def _one(mid):
+def candidates(mid, name):
+    """Kvantizované odvozeniny podle metadat base_model; doplněné hledáním podle názvu u důvěryhodných autorů."""
+    seen = {}
+    for q in ({'filter': f'base_model:quantized:{mid}', 'limit': 200}, {'search': name, 'sort': 'downloads', 'limit': 100}):
+        for m in get_json(f'{HF_API}?' + urllib.parse.urlencode(q)):
+            seen.setdefault(m['id'], m)
+    return list(seen.values())
+
+
+def one(mid):
     org, name = mid.split('/')
-    cands = get(f'{API}?' + urllib.parse.urlencode({'search': name, 'sort': 'downloads', 'limit': 100}))
+    cands = candidates(mid, name)
     r = {}
     for tag, p in PAT.items():
         rx = re.compile('^' + re.escape(name) + p + '$', re.I)
         c = [m for m in cands if rx.match(m['id'].split('/')[-1]) and m['id'].split('/')[0] in (TRUST | {org})]
         if tag.startswith('mlx'):
             c = [m for m in c if m['id'].startswith('mlx-community/')]
-        rank = (lambda m: (GGUF_ORGS.index(m['id'].split('/')[0]) if m['id'].split('/')[0] in GGUF_ORGS else (0 if m['id'].startswith(org + '/') else 9), -m.get('downloads', 0))) if tag == 'gguf' \
-            else (lambda m: (0 if m['id'].split('/')[0] in (org, 'nvidia') else 1, -m.get('downloads', 0)))
-        c.sort(key=rank)
         if not c:
             continue
+        if tag == 'gguf':
+            c.sort(key=lambda m: (GGUF_ORGS.index(m['id'].split('/')[0]) if m['id'].split('/')[0] in GGUF_ORGS else 0 if m['id'].startswith(org + '/') else 9, -m.get('downloads', 0)))
+        else:
+            c.sort(key=lambda m: (0 if m['id'].split('/')[0] in (org, 'nvidia') else 1, -m.get('downloads', 0)))
         repo = c[0]['id']
         try:
-            if tag == 'gguf':
-                r[tag] = {'repo': repo, 'sizes': gguf_sizes(repo)}
-            else:
-                st = get(f'{API}/{repo}?expand[]=safetensors').get('safetensors') or {}
-                r[tag] = {'repo': repo, 'size': st.get('totalFileSize') or None}
+            r[tag] = {'repo': repo, 'sizes': gguf_sizes(repo)} if tag == 'gguf' else \
+                     {'repo': repo, 'size': (get_json(f'{HF_API}/{repo}?expand[]=safetensors').get('safetensors') or {}).get('totalFileSize')}
         except Exception:
             r[tag] = {'repo': repo}
-    return mid, r
+    return r
+
 
 if __name__ == '__main__':
-    import sys
-    out_path = os.path.join(ROOT, 'data', 'repos.json')
-    ids = sys.argv[1:] or [json.load(open(f))['id'] for f in sorted(glob.glob(os.path.join(ROOT, 'data', 'cfg', '*.api.json')))]
-    with ThreadPoolExecutor(1) as ex:
-        res = dict(ex.map(one, ids))
+    out_path = os.path.join(DATA, 'repos.json')
+    ids = sys.argv[1:] or [json.load(open(f))['id'] for f in sorted(glob.glob(os.path.join(DATA, 'cfg', '*.api.json')))]
     old = json.load(open(out_path)) if os.path.exists(out_path) else {}
-    # při chybě dotazu (None) zůstanou původní data; při úplném běhu se vynechají modely, které už v katalogu nejsou
-    keep = old if sys.argv[1:] else {k: v for k, v in old.items() if k in res}
-    res = {**keep, **{k: v for k, v in res.items() if v is not None}}
-    # ruční doplnění repozitářů, které vyhledávání HF nevrátí mezi prvními 100 výsledky
-    for mid, tag, repo in [('Qwen/Qwen4-35B-A3B', 'nvfp4', 'nvidia/Qwen4-35B-A3B-NVFP4'), ('Qwen/Qwen4-35B-A3B', 'mlx4', 'mlx-community/Qwen4-35B-A3B-4bit'), ('Qwen/Qwen4-35B-A3B', 'mlx8', 'mlx-community/Qwen4-35B-A3B-8bit')]:
-        if mid in res and tag not in res[mid]:
-            try:
-                st = get(f'{API}/{repo}?expand[]=safetensors').get('safetensors') or {}
-                res[mid][tag] = {'repo': repo, 'size': st.get('totalFileSize')}
-            except Exception:
-                pass
+    res = dict(old) if sys.argv[1:] else {k: v for k, v in old.items() if k in ids}
+    for mid in ids:  # sekvenčně: anonymní API HF má přísné limity
+        try:
+            res[mid] = one(mid)
+        except Exception as e:  # při chybě zůstanou původní data
+            print('chyba', mid, e)
+            continue
+        print(mid, {t: x.get('sizes') or round((x.get('size') or 0) / 1e9, 1) for t, x in res[mid].items()})
     json.dump(res, open(out_path, 'w'), indent=0)
-    for k, v in res.items():
-        if sys.argv[1:] and k not in sys.argv[1:]: continue
-        print(k, {t: (x.get('sizes') or round((x.get('size') or 0) / 1e9, 1)) for t, x in v.items()})
