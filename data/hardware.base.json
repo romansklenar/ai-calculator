@@ -2680,6 +2680,536 @@
    "geo": [
     "EU"
    ]
+  },
+  {
+   "id": "ovh-l4-90",
+   "group": "ovh",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "OVHcloud l4-90",
+   "sub": "1× L4 24 GB · Gravelines GRA11",
+   "mem": 24,
+   "bw": 300,
+   "tf": 121,
+   "fp8": true,
+   "fp4": false,
+   "ram": 90,
+   "n": 1,
+   "rent": {
+    "hour": 0.75,
+    "month": 540,
+    "setup": 0,
+    "cur": "EUR"
+   },
+   "offload": false,
+   "maxUnits": 1,
+   "blackwell": false,
+   "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
+   "geo": [
+    "EU"
+   ]
+  },
+  {
+   "id": "ovh-l4-180",
+   "group": "ovh",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "OVHcloud l4-180",
+   "sub": "2× L4 24 GB · Gravelines GRA11",
+   "mem": 48,
+   "bw": 600,
+   "tf": 242,
+   "fp8": true,
+   "fp4": false,
+   "ram": 180,
+   "n": 2,
+   "rent": {
+    "hour": 1.5,
+    "month": 1080,
+    "setup": 0,
+    "cur": "EUR"
+   },
+   "offload": false,
+   "maxUnits": 1,
+   "blackwell": false,
+   "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
+   "geo": [
+    "EU"
+   ]
+  },
+  {
+   "id": "ovh-l4-360",
+   "group": "ovh",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "OVHcloud l4-360",
+   "sub": "4× L4 24 GB · Gravelines GRA11",
+   "mem": 96,
+   "bw": 1200,
+   "tf": 484,
+   "fp8": true,
+   "fp4": false,
+   "ram": 360,
+   "n": 4,
+   "rent": {
+    "hour": 3.0,
+    "month": 2160,
+    "setup": 0,
+    "cur": "EUR"
+   },
+   "offload": false,
+   "maxUnits": 1,
+   "blackwell": false,
+   "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
+   "geo": [
+    "EU"
+   ]
+  },
+  {
+   "id": "ovh-l40s-90",
+   "group": "ovh",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "OVHcloud l40s-90",
+   "sub": "1× L40S 48 GB · Gravelines GRA11",
+   "mem": 48,
+   "bw": 864,
+   "tf": 181,
+   "fp8": true,
+   "fp4": false,
+   "ram": 90,
+   "n": 1,
+   "rent": {
+    "hour": 1.4,
+    "month": 1008,
+    "setup": 0,
+    "cur": "EUR"
+   },
+   "offload": false,
+   "maxUnits": 1,
+   "blackwell": false,
+   "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
+   "geo": [
+    "EU"
+   ]
+  },
+  {
+   "id": "ovh-l40s-180",
+   "group": "ovh",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "OVHcloud l40s-180",
+   "sub": "2× L40S 48 GB · Gravelines GRA11",
+   "mem": 96,
+   "bw": 1728,
+   "tf": 362,
+   "fp8": true,
+   "fp4": false,
+   "ram": 180,
+   "n": 2,
+   "rent": {
+    "hour": 2.8,
+    "month": 2016,
+    "setup": 0,
+    "cur": "EUR"
+   },
+   "offload": false,
+   "maxUnits": 1,
+   "blackwell": false,
+   "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
+   "geo": [
+    "EU"
+   ]
+  },
+  {
+   "id": "ovh-l40s-360",
+   "group": "ovh",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "OVHcloud l40s-360",
+   "sub": "4× L40S 48 GB · Gravelines GRA11",
+   "mem": 192,
+   "bw": 3456,
+   "tf": 724,
+   "fp8": true,
+   "fp4": false,
+   "ram": 360,
+   "n": 4,
+   "rent": {
+    "hour": 5.6,
+    "month": 4032,
+    "setup": 0,
+    "cur": "EUR"
+   },
+   "offload": false,
+   "maxUnits": 1,
+   "blackwell": false,
+   "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
+   "geo": [
+    "EU"
+   ]
+  },
+  {
+   "id": "ovh-a100-180",
+   "group": "ovh",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "OVHcloud a100-180",
+   "sub": "1× A100 80 GB · Gravelines GRA11",
+   "mem": 80,
+   "bw": 1935,
+   "tf": 312,
+   "fp8": false,
+   "fp4": false,
+   "ram": 180,
+   "n": 1,
+   "rent": {
+    "hour": 2.75,
+    "month": 1100,
+    "setup": 0,
+    "cur": "EUR"
+   },
+   "offload": false,
+   "maxUnits": 1,
+   "blackwell": false,
+   "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
+   "geo": [
+    "EU"
+   ]
+  },
+  {
+   "id": "ovh-a100-360",
+   "group": "ovh",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "OVHcloud a100-360",
+   "sub": "2× A100 80 GB · Gravelines GRA11",
+   "mem": 160,
+   "bw": 3870,
+   "tf": 624,
+   "fp8": false,
+   "fp4": false,
+   "ram": 360,
+   "n": 2,
+   "rent": {
+    "hour": 5.5,
+    "month": 2200,
+    "setup": 0,
+    "cur": "EUR"
+   },
+   "offload": false,
+   "maxUnits": 1,
+   "blackwell": false,
+   "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
+   "geo": [
+    "EU"
+   ]
+  },
+  {
+   "id": "ovh-a100-720",
+   "group": "ovh",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "OVHcloud a100-720",
+   "sub": "4× A100 80 GB · Gravelines GRA11",
+   "mem": 320,
+   "bw": 7740,
+   "tf": 1248,
+   "fp8": false,
+   "fp4": false,
+   "ram": 720,
+   "n": 4,
+   "rent": {
+    "hour": 11.0,
+    "month": 4400,
+    "setup": 0,
+    "cur": "EUR"
+   },
+   "offload": false,
+   "maxUnits": 1,
+   "blackwell": false,
+   "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
+   "geo": [
+    "EU"
+   ]
+  },
+  {
+   "id": "ovh-h100-380",
+   "group": "ovh",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "OVHcloud h100-380",
+   "sub": "1× H100 PCIe 80 GB · Gravelines GRA9/GRA11",
+   "mem": 80,
+   "bw": 2000,
+   "tf": 756,
+   "fp8": true,
+   "fp4": false,
+   "ram": 380,
+   "n": 1,
+   "rent": {
+    "hour": 2.8,
+    "month": 1940,
+    "setup": 0,
+    "cur": "EUR"
+   },
+   "offload": false,
+   "maxUnits": 1,
+   "blackwell": false,
+   "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
+   "geo": [
+    "EU"
+   ]
+  },
+  {
+   "id": "ovh-h100-760",
+   "group": "ovh",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "OVHcloud h100-760",
+   "sub": "2× H100 PCIe 80 GB · Gravelines GRA9/GRA11",
+   "mem": 160,
+   "bw": 4000,
+   "tf": 1512,
+   "fp8": true,
+   "fp4": false,
+   "ram": 760,
+   "n": 2,
+   "rent": {
+    "hour": 5.6,
+    "month": 3880,
+    "setup": 0,
+    "cur": "EUR"
+   },
+   "offload": false,
+   "maxUnits": 1,
+   "blackwell": false,
+   "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
+   "geo": [
+    "EU"
+   ]
+  },
+  {
+   "id": "ovh-h100-1520",
+   "group": "ovh",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "OVHcloud h100-1520",
+   "sub": "4× H100 PCIe 80 GB · Gravelines GRA9/GRA11",
+   "mem": 320,
+   "bw": 8000,
+   "tf": 3024,
+   "fp8": true,
+   "fp4": false,
+   "ram": 1520,
+   "n": 4,
+   "rent": {
+    "hour": 11.2,
+    "month": 7770,
+    "setup": 0,
+    "cur": "EUR"
+   },
+   "offload": false,
+   "maxUnits": 1,
+   "blackwell": false,
+   "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
+   "geo": [
+    "EU"
+   ]
+  },
+  {
+   "id": "ovh-h200-1920",
+   "group": "ovh",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "OVHcloud h200-1920",
+   "sub": "8× H200 141 GB · Paříž EU-WEST-PAR",
+   "mem": 1128,
+   "bw": 38400,
+   "tf": 7912,
+   "fp8": true,
+   "fp4": false,
+   "ram": 1920,
+   "n": 8,
+   "rent": {
+    "hour": 42.0,
+    "cur": "EUR"
+   },
+   "offload": false,
+   "maxUnits": 4,
+   "blackwell": false,
+   "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
+   "geo": [
+    "EU"
+   ]
+  },
+  {
+   "id": "ovh-b300-1920",
+   "group": "ovh",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "OVHcloud b300-1920",
+   "sub": "8× B300 288 GB · Paříž / Gravelines · dočasně vyprodáno",
+   "mem": 2304,
+   "bw": 64000,
+   "tf": 18000,
+   "fp8": true,
+   "fp4": true,
+   "ram": 1920,
+   "n": 8,
+   "rent": {
+    "hour": 85.6,
+    "cur": "EUR"
+   },
+   "offload": false,
+   "maxUnits": 4,
+   "blackwell": true,
+   "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
+   "geo": [
+    "EU"
+   ]
+  },
+  {
+   "id": "ovh-t2-45",
+   "group": "ovh",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "OVHcloud t2-45",
+   "sub": "1× V100S 32 GB · GRA/DE1/WAW1, UK1, BHS5 · starší GPU bez BF16",
+   "mem": 32,
+   "bw": 1134,
+   "tf": 130,
+   "fp8": false,
+   "fp4": false,
+   "ram": 45,
+   "n": 1,
+   "rent": {
+    "hour": 0.8,
+    "month": 576,
+    "setup": 0,
+    "cur": "EUR"
+   },
+   "offload": false,
+   "maxUnits": 1,
+   "blackwell": false,
+   "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
+   "geo": [
+    "EU",
+    "UK",
+    "CA"
+   ]
+  },
+  {
+   "id": "ovh-t2-90",
+   "group": "ovh",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "OVHcloud t2-90",
+   "sub": "2× V100S 32 GB · GRA/DE1/WAW1, UK1, BHS5 · starší GPU bez BF16",
+   "mem": 64,
+   "bw": 2268,
+   "tf": 260,
+   "fp8": false,
+   "fp4": false,
+   "ram": 90,
+   "n": 2,
+   "rent": {
+    "hour": 1.6,
+    "month": 1152,
+    "setup": 0,
+    "cur": "EUR"
+   },
+   "offload": false,
+   "maxUnits": 1,
+   "blackwell": false,
+   "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
+   "geo": [
+    "EU",
+    "UK",
+    "CA"
+   ]
+  },
+  {
+   "id": "ovh-t2-180",
+   "group": "ovh",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "OVHcloud t2-180",
+   "sub": "4× V100S 32 GB · GRA/DE1/WAW1, UK1, BHS5 · starší GPU bez BF16",
+   "mem": 128,
+   "bw": 4536,
+   "tf": 520,
+   "fp8": false,
+   "fp4": false,
+   "ram": 180,
+   "n": 4,
+   "rent": {
+    "hour": 3.2,
+    "month": 2304,
+    "setup": 0,
+    "cur": "EUR"
+   },
+   "offload": false,
+   "maxUnits": 1,
+   "blackwell": false,
+   "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
+   "geo": [
+    "EU",
+    "UK",
+    "CA"
+   ]
+  },
+  {
+   "id": "ovh-scale-gpu-1",
+   "group": "ovh",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "OVHcloud Scale-GPU-1",
+   "sub": "2× L4 24 GB · dedikovaný server bez závazku, 192 GB RAM",
+   "mem": 48,
+   "bw": 600,
+   "tf": 242,
+   "fp8": true,
+   "fp4": false,
+   "ram": 192,
+   "cpubw": 150,
+   "n": 2,
+   "rent": {
+    "month": 969.99,
+    "setup": 0,
+    "cur": "EUR"
+   },
+   "maxUnits": 1,
+   "src": "https://www.ovhcloud.com/en/bare-metal/",
+   "geo": [
+    "EU"
+   ]
+  },
+  {
+   "id": "ovh-hgr-ai-2",
+   "group": "ovh",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "OVHcloud HGR-AI-2",
+   "sub": "2× L40S 48 GB · dedikovaný server bez závazku, 384 GB RAM",
+   "mem": 96,
+   "bw": 1728,
+   "tf": 362,
+   "fp8": true,
+   "fp4": false,
+   "ram": 384,
+   "cpubw": 150,
+   "n": 2,
+   "rent": {
+    "month": 3689.99,
+    "setup": 0,
+    "cur": "EUR"
+   },
+   "maxUnits": 1,
+   "src": "https://www.ovhcloud.com/en/bare-metal/",
+   "geo": [
+    "EU"
+   ]
   }
  ],
  "api": [
@@ -3342,6 +3872,166 @@
    ],
    "geo": [
     "EU"
+   ]
+  },
+  {
+   "provider": "OVHcloud AI Endpoints",
+   "model": "unsloth/Llama-3.3-70B-Instruct",
+   "name": "Meta-Llama-3.3-70B-Instruct",
+   "pin": 0.67,
+   "pout": 0.67,
+   "cur": "EUR",
+   "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
+   "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+   "notes": [
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+   ],
+   "geo": [
+    "?"
+   ]
+  },
+  {
+   "provider": "OVHcloud AI Endpoints",
+   "model": "openai/gpt-oss-120b",
+   "name": "gpt-oss-120b",
+   "pin": 0.08,
+   "pout": 0.4,
+   "cur": "EUR",
+   "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
+   "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+   "notes": [
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+   ],
+   "geo": [
+    "?"
+   ]
+  },
+  {
+   "provider": "OVHcloud AI Endpoints",
+   "model": "openai/gpt-oss-20b",
+   "name": "gpt-oss-20b",
+   "pin": 0.04,
+   "pout": 0.15,
+   "cur": "EUR",
+   "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
+   "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+   "notes": [
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+   ],
+   "geo": [
+    "?"
+   ]
+  },
+  {
+   "provider": "OVHcloud AI Endpoints",
+   "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "DeepSeek-V4.1-Flash-1017 (jiný checkpoint)",
+   "pin": 0.27,
+   "pout": 1.08,
+   "cur": "EUR",
+   "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
+   "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+   "notes": [
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+   ],
+   "geo": [
+    "?"
+   ]
+  },
+  {
+   "provider": "OVHcloud AI Endpoints",
+   "model": "Qwen/Qwen3.5-397B-A17B",
+   "name": "Qwen3.5-397B-A17B",
+   "pin": 0.6,
+   "pout": 3.6,
+   "cur": "EUR",
+   "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
+   "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+   "notes": [
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+   ],
+   "geo": [
+    "?"
+   ]
+  },
+  {
+   "provider": "OVHcloud AI Endpoints",
+   "model": "Qwen/Qwen3.6-27B",
+   "name": "Qwen3.6-27B",
+   "pin": 0.4,
+   "pout": 2.7,
+   "cur": "EUR",
+   "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
+   "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+   "notes": [
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+   ],
+   "geo": [
+    "?"
+   ]
+  },
+  {
+   "provider": "OVHcloud AI Endpoints",
+   "model": "Qwen/Qwen3.8-27B",
+   "name": "Qwen3.8-27B",
+   "pin": 0.4,
+   "pout": 2.7,
+   "cur": "EUR",
+   "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
+   "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+   "notes": [
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+   ],
+   "geo": [
+    "?"
+   ]
+  },
+  {
+   "provider": "OVHcloud AI Endpoints",
+   "model": "Qwen/Qwen3.6-35B-A3B",
+   "name": "Qwen3.6-35B-A3B",
+   "pin": 0.17,
+   "pout": 1.15,
+   "cur": "EUR",
+   "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
+   "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+   "notes": [
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+   ],
+   "geo": [
+    "?"
+   ]
+  },
+  {
+   "provider": "OVHcloud AI Endpoints",
+   "model": "Qwen/Qwen3.5-9B",
+   "name": "Qwen3.5-9B",
+   "pin": 0.1,
+   "pout": 0.15,
+   "cur": "EUR",
+   "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
+   "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+   "notes": [
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+   ],
+   "geo": [
+    "?"
+   ]
+  },
+  {
+   "provider": "OVHcloud AI Endpoints",
+   "model": "google/gemma-4-26B-A4B-it",
+   "name": "gemma-4-26b-a4b",
+   "pin": 0.09,
+   "pout": 0.35,
+   "cur": "EUR",
+   "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
+   "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+   "notes": [
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+   ],
+   "geo": [
+    "?"
    ]
   }
  ]

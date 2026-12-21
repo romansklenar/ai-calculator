@@ -1,6 +1,6 @@
 # AI Hardware Calculator
 
-Kalkulačka hardwaru pro provoz jazykových modelů (LLM) z Hugging Face. Z `config.json` modelu spočítá potřebnou paměť (váhy, KV cache s ohledem na MoE, MLA, sliding-window a lineární attention), odhadne rychlost generování kalibrovanou na publikovaných benchmarcích a porovná ceny vlastního hardwaru (Apple Mac, NVIDIA, AMD) i pronájmu (Hetzner, Google Cloud, AWS, Azure, DigitalOcean) a hostovaných API. Ke každému stroji navrhne potřebný software a příkazy.
+Kalkulačka hardwaru pro provoz jazykových modelů (LLM) z Hugging Face. Z `config.json` modelu spočítá potřebnou paměť (váhy, KV cache s ohledem na MoE, MLA, sliding-window a lineární attention), odhadne rychlost generování kalibrovanou na publikovaných benchmarcích a porovná ceny vlastního hardwaru (Apple Mac, NVIDIA, AMD) i pronájmu (Hetzner, OVHcloud, Google Cloud, AWS, Azure, DigitalOcean) a hostovaných API. Ke každému stroji navrhne potřebný software a příkazy.
 
 *A calculator that sizes hardware for running open-weight LLMs from Hugging Face: memory, calibrated speed estimates, owned vs. rented hardware costs and the software stack. The UI is in Czech.*
 
@@ -30,6 +30,6 @@ Potřeba je Python 3.10+ a Node.js 20+, bez dalších závislostí. Volitelná p
 - Modely a velikosti kvantizací: [Hugging Face](https://huggingface.co) API
 - Ukazatele kvality: [Epoch Capabilities Index](https://epoch.ai/benchmarks) a [LMArena](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) (obojí CC-BY 4.0)
 - Kurzy: [ČNB](https://www.cnb.cz)
-- Ceny hardwaru: snímky ceníků výrobců a poskytovatelů (apple.com/cz, Hetzner, Google Cloud, AWS, Azure Retail Prices API, DigitalOcean, Zboží.cz), zdroje jsou uvedené na stránce
+- Ceny hardwaru: snímky ceníků výrobců a poskytovatelů (apple.com/cz, Hetzner, Google Cloud, AWS, Azure Retail Prices API, DigitalOcean, OVHcloud, Zboží.cz), zdroje jsou uvedené na stránce
 
 Odhady jsou orientační, před nákupem je ověřte na cílovém hardwaru.

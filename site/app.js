@@ -11,8 +11,8 @@ const srcLink = u => httpsUrl(u) ? `<a href="${esc(u)}">${esc(new URL(u).hostnam
 const VAT = 1.21, CURS = ['EUR', 'USD', 'GBP'];
 
 const CTX = [4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576];
-const GROUPS = [['all', 'Vše'], ['apple', 'Apple Mac'], ['own', 'Vlastní PC / GPU'], ['hetzner', 'Hetzner'], ['gcp', 'Google Cloud'], ['aws', 'AWS'], ['azure', 'Azure'], ['do', 'DigitalOcean'], ['api', 'Hostované API']];
-const OWNED = ['apple', 'own'], RENTED = ['hetzner', 'gcp', 'aws', 'azure', 'do'];
+const GROUPS = [['all', 'Vše'], ['apple', 'Apple Mac'], ['own', 'Vlastní PC / GPU'], ['hetzner', 'Hetzner'], ['gcp', 'Google Cloud'], ['aws', 'AWS'], ['azure', 'Azure'], ['do', 'DigitalOcean'], ['ovh', 'OVHcloud'], ['api', 'Hostované API']];
+const OWNED = ['apple', 'own'], RENTED = ['hetzner', 'gcp', 'aws', 'azure', 'do', 'ovh'];
 const FIELDS = ['quant', 'ctx', 'users', 'kv', 'prompt', 'tpsMin', 'onlyfast', 'maxBuy', 'geo', 'hours', 'util', 'amort', 'kwh', 'vat', 'eur', 'usd', 'gbp', 'tin', 'tout', 'wired', 'onlyfit'];
 const SCEN_FIELDS = new Set(['quant', 'ctx', 'users', 'kv', 'prompt', 'wired']);
 const DRAW_ONLY = new Set(['onlyfit', 'onlyfast']);
@@ -478,6 +478,8 @@ function sources() {
     ['Microsoft Foundry Models, USD za 1M tokenů (Global Standard; Retail Prices API)', 'https://azure.microsoft.com/en-us/pricing/details/ai-foundry-models/'],
     [`DigitalOcean GPU Droplets USD/h (bez DPH, převážně USA; H100 i AMS3), ${d}`, 'https://www.digitalocean.com/pricing/gpu-droplets'],
     ['DigitalOcean Serverless Inference, USD za 1M tokenů', 'https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/'],
+    [`OVHcloud Public Cloud GPU a dedikované servery, EUR bez DPH (veřejné katalogové API), ${d}`, 'https://www.ovhcloud.com/en/public-cloud/prices/'],
+    ['OVHcloud AI Endpoints, EUR za 1M tokenů', 'https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/'],
     ['Specifikace NVIDIA (datasheety, whitepaper Blackwell) a Google TPU', 'https://www.nvidia.com/en-us/data-center/h100/'],
     ['Epoch AI: Epoch Capabilities Index (CC-BY 4.0)', 'https://epoch.ai/benchmarks'],
     ['LMArena: leaderboard dataset (CC-BY 4.0)', 'https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset'],
@@ -544,8 +546,8 @@ const PRICE = {
 const fieldOf = x => x.buy ? 'buy' : x.rent?.month ? 'month' : 'hour';
 const ASK = {
   buy: x => 'retail price in the Czech Republic in CZK incl. VAT' + (x.group === 'own' ? ' of the GPU card or complete system named (cheapest common offer, e.g. zbozi.cz, alza.cz)' : ' on apple.com/cz'),
-  month: () => 'monthly price in EUR excl. VAT on hetzner.com',
-  hour: x => `on-demand (pay-as-you-go) Linux price of the whole instance/VM in USD per hour on ${({ gcp: 'Google Cloud', aws: 'AWS EC2', azure: 'Microsoft Azure', do: 'DigitalOcean' })[x.group] || 'the provider'}, region as given (GPU + vCPU + RAM)`
+  month: x => `monthly price in EUR excl. VAT on ${x.group === 'ovh' ? 'ovhcloud.com' : 'hetzner.com'}`,
+  hour: x => `on-demand (pay-as-you-go) Linux price of the whole instance/VM in USD per hour on ${({ gcp: 'Google Cloud', aws: 'AWS EC2', azure: 'Microsoft Azure', do: 'DigitalOcean', ovh: 'OVHcloud Public Cloud' })[x.group] || 'the provider'}, region as given (GPU + vCPU + RAM)`
 };
 function refItems(g) {
   if (g === 'api') return HW.api.map(a => ({ id: 'api:' + a.provider + ':' + a.name, label: `${a.provider}: ${a.name}`, field: 'api', cur: a.cur, cur0: { pin: a.pin, pout: a.pout }, src: a.src, ask: `price per 1M input tokens and per 1M output tokens, ${a.cur} excl. VAT, ${a.name}` }));
