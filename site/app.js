@@ -673,11 +673,11 @@ function renderBench(B) {
 }
 
 // ---- Model selection by requirements ----
-// Table data is computed once per entry: memory for Q4 and 8k context, 1 user
+// Table data is computed once per entry: memory for Q4, Q8 and BF16 at 8k context, 1 user
 const MSCEN = { ctx: 8192, users: 1, kvBytes: 2, prompt: 1000, wired: false, fill: 0.5 };
 const minfo = e => e._mi ??= (() => {
-  const m = modelFromEntry(e), q = QUANTS.find(x => x.id === 'q4');
-  return { m, need: memory(m, q, MSCEN).need, lic: String(e.meta?.license || '').toLowerCase() };
+  const m = modelFromEntry(e), need = id => memory(m, QUANTS.find(x => x.id === id), MSCEN).need;
+  return { m, need: need('q4'), need8: need('q8'), need16: need('bf16'), lic: String(e.meta?.license || '').toLowerCase() };
 })();
 const OPEN_LIC = /^(apache-2\.0|mit|bsd|openrail)/;
 let msortK = store.get('msortK') || 'eci', msortDir = store.get('msortDir') || -1;
@@ -692,6 +692,8 @@ function mcols() {
     ['ctx', 'Kontext', 'r', e => minfo(e).m.maxCtx],
     ['caps', 'Umí', '', e => (minfo(e).m.vision ? 4 : 0) + (e.meta?.tools ? 2 : 0) + (e.meta?.thinking ? 1 : 0)],
     ['need', 'Paměť (Q4)', 'r', e => minfo(e).need],
+    ['need8', 'Paměť (Q8)', 'r', e => minfo(e).need8],
+    ['need16', 'Paměť (BF16)', 'r', e => minfo(e).need16],
     ['created', 'Vydáno', 'r', e => e.meta?.created || '']
   ];
 }
@@ -713,7 +715,7 @@ function renderModels() {
   $('mt').tHead.rows[0].innerHTML = cols.map(([k, n, cl]) => `<th class="${cl}" aria-sort="${k === msortK ? (msortDir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="th" data-k="${k}">${esc(n)}</button></th>`).join('');
   const L = cols.map(c => esc(c[1])), defs = benchDefs();
   $('mt').tBodies[0].innerHTML = list.map(e => {
-    const { m, need } = minfo(e);
+    const { m, need, need8, need16 } = minfo(e);
     const caps = [m.vision && 'obraz', m.audio && 'zvuk', e.meta?.tools && 'nástroje', e.meta?.thinking && 'reasoning', m.E && 'MoE'].filter(Boolean);
     const cells = [
       `<b>${esc(e.id)}</b><div class="sub">${esc(e.meta?.license || 'licence neuvedena')}</div>`,
@@ -723,17 +725,19 @@ function renderModels() {
       m.maxCtx >= 1048576 ? nf(m.maxCtx / 1048576, 0) + 'M' : nf(Math.round(m.maxCtx / 1024)) + 'k',
       `<span class="cap2">${caps.map(c => `<span class="tag">${c}</span>`).join('') || '<span class="sub">text</span>'}</span>`,
       gb(need),
+      gb(need8),
+      gb(need16),
       esc(csDate(e.meta?.created))
     ];
     return `<tr data-id="${esc(e.id)}" class="${model?.entry.id === e.id ? 'sel' : ''}">${cells.map((c, i) => `<td class="${cols[i][2]}" data-l="${L[i]}">${c}</td>`).join('')}</tr>`;
   }).join('') || `<tr><td colspan="${cols.length}">Žádný model nesplňuje filtry.</td></tr>`;
-  $('mtFoot').textContent = `${list.length} z ${CAT.filter(e => !e.custom).length} modelů. Paměť je odhad pro kvantizaci Q4 a kontext 8k pro 1 uživatele. ` +
+  $('mtFoot').textContent = `${list.length} z ${CAT.filter(e => !e.custom).length} modelů. Paměť je odhad pro kvantizace Q4, Q8 a BF16/FP16 a kontext 8k pro 1 uživatele. ` +
     defs.map(b => b.desc).join(' ') + ' Benchmarky platí pro plnou přesnost modelu, kvantizace je mírně snižuje. „≈“ = hodnota jiného checkpointu téhož modelu, „–“ = model v žebříčku není. Schopnosti „nástroje“ a „reasoning“ jsou odvozené z chat šablony modelu.';
 }
 $('mt').tHead.addEventListener('click', e => {
   const b = e.target.closest('[data-k]'); if (!b) return;
   const k = b.dataset.k, numeric = !['name', 'pop'].includes(k);
-  msortDir = k === msortK ? -msortDir : (numeric && k !== 'need' ? -1 : 1); msortK = k;
+  msortDir = k === msortK ? -msortDir : (numeric && !k.startsWith('need') ? -1 : 1); msortK = k;
   store.set('msortK', msortK); store.set('msortDir', msortDir); renderModels();
 });
 $('mt').tBodies[0].addEventListener('click', e => {
