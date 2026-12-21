@@ -24,7 +24,7 @@ $('quant').value = 'q4'; $('ctx').value = '32768';
 const midEl = Object.assign(document.createElement('input'), { type: 'hidden', id: 'mid' }); // restores the selection after a new page version
 document.body.append(midEl);
 
-let CAT = [], HW = { hw: [], api: [], rates: {} }, model = null, group = 'all', selHw = null, rows = [], calc = null;
+let CAT = [], HW = { hw: [], api: [], rates: {} }, model = null, groups = new Set(), selHw = null, rows = [], calc = null;
 // Settings storage: localStorage; if unavailable in the sandboxed frame, a private per-user record in the artifact db (see prefs below)
 const LS_OK = (() => { try { localStorage.setItem('aihw:t', '1'); return localStorage.getItem('aihw:t') === '1'; } catch { return false; } })();
 const MEM = {};
@@ -47,7 +47,7 @@ const CALCS = [
   ['Tato kalkulačka', '#vysledek', 'Web', 'Typy vrstev z configu (full / sliding / lineární / MLA / komprese DeepSeek V4), skutečné velikosti kvantizací, rychlost kalibrovaná na benchmarcích, ceny Apple CZ, Hetzner, GCP, API, software', 'Pevný katalog, jiné modely přes vložený config.json']
 ];
 $('calcs').tBodies[0].innerHTML = CALCS.map(c => `<tr><td><a href="${esc(c[1])}">${esc(c[0])}</a></td><td>${esc(c[2])}</td><td>${esc(c[3])}</td><td>${esc(c[4])}</td></tr>`).join('');
-$('tabs').innerHTML = GROUPS.map(([k, n]) => `<button type="button" class="ghost" data-g="${k}" aria-pressed="${k === group}">${n}</button>`).join('');
+$('tabs').innerHTML = GROUPS.map(([k, n]) => `<button type="button" class="ghost" data-g="${k}" aria-pressed="${k === 'all'}">${n}</button>`).join('');
 
 const scen = () => ({
   ctx: +$('ctx').value, users: Math.max(1, +$('users').value || 1), kvBytes: +$('kv').value,
@@ -329,7 +329,7 @@ function draw() {
   $('recs').innerHTML = recs.map(([k, r]) => `<div class="rec${r.h.id === selHw ? ' sel' : ''}" data-id="${esc(r.h.id)}" tabindex="0" role="button"><div class="k">${k}</div><div class="n">${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}</div><div class="sub">${esc(r.h.sub || '')}</div><div class="p">${kc(r.month)} / měs.</div><div class="sub">${r.api ? 'při zadaném objemu tokenů' : `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, 0)} tok/s</span> pro 1 uživatele${fast(r) ? '' : ` (požadavek ${nf(tpsMin(), 0)})`} · ${fitTxt(r)}`}</div>${r.api ? '' : meter(r.p.tps1)}</div>`).join('') || '<p>Model se nevejde na žádný hardware v číselníku.</p>';
 
   const col = COLS.find(c => c[0] === sortK) || COLS.find(c => c[0] === 'month');
-  const shown = rows.filter(r => (group === 'all' || r.h.group === group) && geoMatch(r) && (!$('onlyfit').checked || runs(r)) && (!$('onlyfast').checked || r.api || fast(r)))
+  const shown = rows.filter(r => (!groups.size || groups.has(r.h.group)) && geoMatch(r) && (!$('onlyfit').checked || runs(r)) && (!$('onlyfast').checked || r.api || fast(r)))
     .map(r => [col[3](r), r]).sort(([x, a], [y, b]) => (x < y ? -1 : x > y ? 1 : 0) * sortDir || a.month - b.month).map(([, r]) => r);
   $('hwt').tHead.rows[0].innerHTML = COLS.map(([k, n, cl]) => `<th class="${cl}" aria-sort="${k === sortK ? (sortDir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="th" data-k="${k}">${n}</button></th>`).join('');
   const L = COLS.map(c => esc(c[1]));
@@ -453,8 +453,18 @@ const selectHw = id => { selHw = id; store.set('selHw', id); draw(); };
 $('hwt').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) selectHw(tr.dataset.id); });
 $('recs').addEventListener('click', e => { const d = e.target.closest('[data-id]'); if (d) { selectHw(d.dataset.id); $('software').scrollIntoView(); } });
 $('recs').addEventListener('keydown', e => { if (e.key === 'Enter') { const d = e.target.closest('[data-id]'); if (d) selectHw(d.dataset.id); } });
-const setGroup = g => { group = g; [...$('tabs').children].forEach(x => x.setAttribute('aria-pressed', x.dataset.g === group)); };
-$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { setGroup(b.dataset.g); store.set('group', group); draw(); } });
+// Group filter: groups combine (empty set = everything); "all" clears the selection
+const KNOWN_GROUPS = new Set(GROUPS.map(([k]) => k).filter(k => k !== 'all'));
+function setGroups(list) {
+  groups = new Set((Array.isArray(list) ? list : []).filter(g => KNOWN_GROUPS.has(g)));
+  [...$('tabs').children].forEach(x => x.setAttribute('aria-pressed', x.dataset.g === 'all' ? !groups.size : groups.has(x.dataset.g)));
+}
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-g]'); if (!b) return;
+  const g = b.dataset.g, next = new Set(groups);
+  if (g === 'all') next.clear(); else if (next.has(g)) next.delete(g); else next.add(g);
+  setGroups([...next]); store.set('groups', [...groups]); draw();
+});
 for (const f of FIELDS) $(f).addEventListener('input', () => {
   if (!model) return;
   if (f === 'geo') { compute(); return draw(); } // recommendations respect the region
@@ -738,7 +748,8 @@ function applyStored() {
   const old = store.get('f');
   if (old && typeof old === 'object') restoreInputs(Object.fromEntries(Object.entries(old).filter(([, v]) => v !== '' && v != null).map(([k, v]) => [k, typeof v === 'boolean' ? v : String(v)])));
   restoreInputs(store.get('inputs'));
-  const g = store.get('group'); if (GROUPS.some(([k]) => k === g)) setGroup(g);
+  const gs = store.get('groups'), g = store.get('group'); // 'group' = older single-choice key
+  setGroups(Array.isArray(gs) ? gs : g && g !== 'all' ? [g] : []);
   sortK = store.get('sortK') || sortK; sortDir = store.get('sortDir') || sortDir;
   msortK = store.get('msortK') || msortK; msortDir = store.get('msortDir') || msortDir;
 }
