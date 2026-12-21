@@ -39,7 +39,7 @@ def one(mid):
         return _one(mid)
     except Exception as e:
         print('chyba', mid, e)
-        return mid, {}
+        return mid, None  # chyba: ponechat původní data
 
 def _one(mid):
     org, name = mid.split('/')
@@ -67,9 +67,15 @@ def _one(mid):
     return mid, r
 
 if __name__ == '__main__':
-    ids = [json.load(open(f))['id'] for f in sorted(glob.glob(os.path.join(ROOT, 'data', 'cfg', '*.api.json')))]
+    import sys
+    out_path = os.path.join(ROOT, 'data', 'repos.json')
+    ids = sys.argv[1:] or [json.load(open(f))['id'] for f in sorted(glob.glob(os.path.join(ROOT, 'data', 'cfg', '*.api.json')))]
     with ThreadPoolExecutor(1) as ex:
         res = dict(ex.map(one, ids))
+    old = json.load(open(out_path)) if os.path.exists(out_path) else {}
+    # při chybě dotazu (None) zůstanou původní data; při úplném běhu se vynechají modely, které už v katalogu nejsou
+    keep = old if sys.argv[1:] else {k: v for k, v in old.items() if k in res}
+    res = {**keep, **{k: v for k, v in res.items() if v is not None}}
     # ruční doplnění repozitářů, které vyhledávání HF nevrátí mezi prvními 100 výsledky
     for mid, tag, repo in [('Qwen/Qwen4-35B-A3B', 'nvfp4', 'nvidia/Qwen4-35B-A3B-NVFP4'), ('Qwen/Qwen4-35B-A3B', 'mlx4', 'mlx-community/Qwen4-35B-A3B-4bit'), ('Qwen/Qwen4-35B-A3B', 'mlx8', 'mlx-community/Qwen4-35B-A3B-8bit')]:
         if mid in res and tag not in res[mid]:
@@ -78,6 +84,7 @@ if __name__ == '__main__':
                 res[mid][tag] = {'repo': repo, 'size': st.get('totalFileSize')}
             except Exception:
                 pass
-    json.dump(res, open(os.path.join(ROOT, 'data', 'repos.json'), 'w'), indent=0)
+    json.dump(res, open(out_path, 'w'), indent=0)
     for k, v in res.items():
+        if sys.argv[1:] and k not in sys.argv[1:]: continue
         print(k, {t: (x.get('sizes') or round((x.get('size') or 0) / 1e9, 1)) for t, x in v.items()})

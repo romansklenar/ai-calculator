@@ -1,5 +1,7 @@
 // Kalibrace výkonového modelu proti publikovaným benchmarkům (data/benchmarks.json).
-// Najde eff/lay pro třídy HW minimalizací log-chyby, vypíše porovnání a uloží site/benchmarks.json.
+// Ladí účinnost (eff) pro třídy HW minimalizací log-chyby; režii na vrstvu (lay) jen u GPU, kde jsou
+// měření s různě velkými modely (u Apple a unified paměti je lay pevná, viz FIXED_LAY).
+// Vypíše porovnání a uloží site/benchmarks.json. Pozor: jde o shodu na kalibračních datech, ne nezávislé ověření.
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const E = require(path.join(ROOT, 'site', 'engine.js'));
@@ -18,13 +20,17 @@ function predict(b) {
   const mem = E.memory(m, q, s);
   return E.perf(m, q, s, mem, h).tps1;
 }
+const FIXED_LAY = { apple: 0.1, unified: 0.05 };
 const err = () => B.reduce((a, b) => a + Math.log(predict(b) / b.tps) ** 2, 0);
 const before = B.map(predict);
 // souřadnicový sestup po mřížce pro každou třídu
 for (let it = 0; it < 4; it++) for (const k of ['gpu', 'unified', 'apple']) {
   if (!B.some(b => cls(HW.find(h => h.id === b.hw)) === k)) continue;
-  let best = [E.CAL[k].eff, E.CAL[k].lay, err()];
-  for (let eff = 0.4; eff <= 0.95; eff += 0.025) for (let lay = 0.0; lay <= 0.3; lay += 0.01) {
+  let best = [E.CAL[k].eff, E.CAL[k].lay, Infinity];
+  // Režii na vrstvu lze odhadnout jen z měření s různě velkými modely (dense 70B vs. MoE 3B).
+  // Tam, kde taková data chybí, zůstává pevná (apriorní) hodnota a ladí se jen účinnost.
+  const lays = FIXED_LAY[k] != null ? [FIXED_LAY[k]] : Array.from({ length: 31 }, (_, i) => i / 100);
+  for (let eff = 0.4; eff <= 0.95; eff += 0.025) for (const lay of lays) {
     E.CAL[k].eff = eff; E.CAL[k].lay = lay; const v = err(); if (v < best[2]) best = [eff, lay, v];
   }
   E.CAL[k].eff = +best[0].toFixed(3); E.CAL[k].lay = +best[1].toFixed(3);

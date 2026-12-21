@@ -31,6 +31,9 @@ def fetch(mid):
         meta = get(f'{API}/{mid}?{q}')
     except Exception as e:
         return f'skip ({e.__class__.__name__})'
+    c = json.loads(cfg); t = c.get('text_config') or c.get('llm_config') or c
+    if not isinstance(t.get('num_hidden_layers'), int) or not isinstance(t.get('hidden_size'), int):
+        return 'skip (config bez num_hidden_layers/hidden_size)'
     m = json.loads(meta)
     total = (m.get('safetensors') or {}).get('total', 0)
     if total < 4e8:

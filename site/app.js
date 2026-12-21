@@ -42,7 +42,8 @@ function scen() {
     prompt: Math.max(1, +$('prompt').value || 1), wired: $('wired').checked, fill: 0.5
   };
 }
-const rate = cur => cur === 'CZK' ? 1 : (+$(cur.toLowerCase())?.value || HW.rates[cur] || NaN);
+// pole kurzů jsou volitelné ruční hodnoty; prázdné = aktuální kurz ČNB (nebo z webové aktualizace)
+const rate = cur => cur === 'CZK' ? 1 : (+$(cur.toLowerCase())?.value > 0 ? +$(cur.toLowerCase()).value : HW.rates[cur]);
 const vatOn = () => $('vat').value === '1';
 // Ceny: Apple vč. DPH, Hetzner/GCP bez DPH
 const netKc = (amount, cur, incl) => { let x = amount * rate(cur); if (incl && !vatOn()) x /= 1.21; if (!incl && vatOn()) x *= 1.21; return x; };
@@ -88,7 +89,8 @@ $('q').addEventListener('keydown', e => {
   else if (e.key === 'Enter' && matches.length) { e.preventDefault(); pickModel(matches[Math.max(0, hi)]); close(); $('q').blur(); }
   else if (e.key === 'Escape') { close(); if (model) $('q').value = model.entry.id; }
 });
-$('list').addEventListener('pointerdown', e => { const li = e.target.closest('li[data-i]'); if (li) { e.preventDefault(); pickModel(matches[+li.dataset.i]); close(); $('q').blur(); } });
+$('list').addEventListener('mousedown', e => e.preventDefault()); // ponechá fokus v hledání
+$('list').addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) { pickModel(matches[+li.dataset.i]); close(); $('q').blur(); } });
 $('q').addEventListener('blur', () => setTimeout(() => { close(); if (model && !$('q').value) $('q').value = model.entry.id; }, 150));
 function close() { $('list').hidden = true; $('q').setAttribute('aria-expanded', 'false'); }
 
@@ -144,7 +146,8 @@ function evalHw(m, q, s, mem) {
   for (const h of HW.hw) {
     let best = null;
     for (let u = 1; u <= (h.maxUnits || 1); u++) {
-      const hh = u === 1 ? h : { ...h, mem: h.mem * u, ram: (h.ram || 0) * u, tf: h.tf * u, n: h.n * u };
+      // cluster = pipeline parallel: paměť se sčítá, výpočet promptu a propustnost zůstávají na úrovni jednoho stroje
+      const hh = u === 1 ? h : { ...h, mem: h.mem * u, ram: (h.ram || 0) * u };
       const p = perf(m, q, s, mem, hh);
       if (u > 1) { p.tps1 *= 0.8; p.tpsUser *= 0.8; p.tpsAgg *= 0.8; }
       if (p.fit === 'ok' || (u === 1 && p.fit === 'off')) { best = { h, u, p }; if (p.fit === 'ok') break; }
@@ -178,13 +181,13 @@ function render() {
   // Model
   const e = model.entry;
   $('mName').textContent = e.id;
-  const kinds = [m.full && `${m.full}× plná${m.mla ? ' (MLA)' : ''}`, m.slide && `${m.slide}× sliding (okno ${nf(m.win)})`, m.lin && `${m.lin}× lineární (${{ gdn: 'Gated DeltaNet', kda: 'KDA', mamba: 'Mamba', conv: 'konvoluce' }[m.linKind] || m.linKind})`].filter(Boolean).join(', ');
+  const kinds = [m.full && `${nf(m.full)}× plná${m.mla ? ' (MLA)' : ''}`, m.slide && `${nf(m.slide)}× sliding (okno ${nf(m.win)})`, m.lin && `${nf(m.lin)}× lineární (${{ gdn: 'Gated DeltaNet', kda: 'KDA', mamba: 'Mamba', conv: 'konvoluce' }[m.linKind] || esc(m.linKind)})`].filter(Boolean).join(', ');
   $('mSub').innerHTML = `${esc(m.type)}${m.vision ? ' · obraz' : ''}${m.audio ? ' · zvuk' : ''}${e.meta?.license ? ' · licence ' + esc(e.meta.license) : ''}${e.meta?.created ? ' · vydáno ' + esc(e.meta.created.split('-').reverse().join('. ')) : ''}${e.custom ? '' : ` · <a href="https://huggingface.co/${esc(e.id)}">Hugging Face</a>`}`;
   const F = [
     ['Parametry celkem', bn(m.total)],
     ['Aktivní na token', m.E ? bn(m.active) + ` (${esc(m.activeSrc)})` : 'vše (dense)'],
-    ['Architektura', m.E ? `MoE ${m.k} z ${m.E}${m.shared ? ' + ' + m.shared + ' sdílený' : ''}` : 'Dense'],
-    ['Vrstvy', `${m.L}: ${kinds}`],
+    ['Architektura', m.E ? `MoE ${nf(m.k)} z ${nf(m.E)}${m.shared ? ' + ' + nf(m.shared) + ' sdílený' : ''}` : 'Dense'],
+    ['Vrstvy', `${nf(m.L)}: ${kinds}`],
     ['Max. kontext', nf(m.maxCtx) + ' tok.'],
     ['KV cache na token', mem.kvPerTok ? nf(mem.kvPerTok / 1024, 1) + ' KB' : 'jen okno'],
     ['Nativní soubory', m.fileSize ? gb(m.fileSize) + ' · ' + esc(String(m.dtype)) : esc(String(m.dtype))],
@@ -222,10 +225,10 @@ function render() {
   $('hwt').tBodies[0].innerHTML = shown.map(r => {
     const h = r.h;
     const memTxt = r.api ? '–' : gb((h.mem * r.u) * 1e9);
-    const buy = r.buy ? kc(r.buy) : r.api ? '–' : (h.rent?.month ? nf(h.rent.month * r.u, 0) + ' €/měs.' : nf(h.rent.hour * r.u, 2) + ' $/h');
+    const buy = r.buy ? kc(r.buy) : r.api ? '–' : h.rent?.month ? kc(netKc(h.rent.month * r.u, h.rent.cur, false)) + '/měs.' : kc(netKc(h.rent.hour * r.u, h.rent.cur, false)) + '/h';
     return `<tr data-id="${esc(h.id)}" class="${h.id === selHw ? 'sel' : ''}"><td><b>${r.u > 1 ? r.u + '× ' : ''}${esc(h.name)}</b><div class="sub">${esc(h.sub || '')}</div></td><td class="r">${memTxt}</td><td>${fitBadge(r)}</td><td class="r">${usable(r) ? `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)}</span>` : '–'}</td><td class="r">${usable(r) ? nf(r.p.tpsAgg, 0) : '–'}</td><td class="r">${buy}</td><td class="r"><b>${kc(r.month)}</b></td><td class="r">${r.per1M == null ? '–' : kc(r.per1M)}</td></tr>`;
   }).join('') || '<tr><td colspan="8">V této skupině nic nevyhovuje. Zkuste nižší kvantizaci, kratší kontext nebo méně uživatelů.</td></tr>';
-  $('hwFoot').textContent = `Ceny ${vatOn() ? 's DPH' : 'bez DPH'} v Kč, kurz ČNB ${HW.rates.date}: 1 € = ${nf(+$('eur').value, 3)} Kč, 1 $ = ${nf(+$('usd').value, 3)} Kč. U API je Kč / 1M cena výstupních tokenů. Rychlosti jsou odhad pro dekódování, první token u promptu ${nf(s.prompt)} tokenů trvá na vybraném stroji ${ttftTxt()}.`;
+  $('hwFoot').textContent = `Ceny ${vatOn() ? 's DPH' : 'bez DPH'} v Kč, kurz ${HW.rates.date}: 1 € = ${nf(rate('EUR'), 3)} Kč, 1 $ = ${nf(rate('USD'), 3)} Kč. U API je Kč / 1M cena výstupních tokenů. Rychlosti jsou odhad pro dekódování, první token u promptu ${nf(s.prompt)} tokenů trvá na vybraném stroji ${ttftTxt()}.`;
   renderSw(m, q, s, mem);
 }
 
@@ -238,7 +241,7 @@ const COLS = [
   ['fit', 'Vejde se?', '', fitRank],
   ['tps1', 'tok/s · 1 uživ.', 'r', r => usable(r) ? r.p.tps1 : -1],
   ['tpsAgg', 'tok/s · celkem', 'r', r => usable(r) ? r.p.tpsAgg : -1],
-  ['buy', 'Pořízení', 'r', r => r.buy ?? -1],
+  ['buy', 'Pořízení / sazba', 'r', r => r.buy ?? (r.h.rent ? netKc(r.h.rent.month || r.h.rent.hour * 730, r.h.rent.cur, false) * r.u : -1)],
   ['month', 'Kč / měsíc', 'r', r => r.month],
   ['per1M', 'Kč / 1M tok.', 'r', r => r.per1M ?? Infinity]
 ];
@@ -271,7 +274,7 @@ function ttftTxt() {
 
 // Software
 function repoName(id) { return id.split('/').pop(); }
-const repoOf = (tag) => model.entry.r?.[tag] || null;
+const repoOf = tag => { const v = model.entry.r?.[tag]?.repo; return typeof v === 'string' && /^[\w.-]+\/[\w.-]+$/.test(v) ? v : null; };
 function renderSw(m, q, s, mem) {
   const r = rows.find(x => x.h.id === selHw);
   const id = model.entry.id, name = repoName(id);
@@ -319,7 +322,7 @@ function renderSw(m, q, s, mem) {
     if (h.id === 'own-dgxspark') req.push('DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s).');
     req.push(`Linux (Ubuntu 22.04/24.04), NVIDIA driver ${bw ? '≥ 570 a CUDA ≥ 12.8 (Blackwell)' : '≥ 550 a CUDA ≥ 12.4'}, Docker s NVIDIA Container Toolkit.`);
     if (r.p.fit === 'off') {
-      req.push(m.E ? `Model se nevejde do VRAM: použijte <b>llama.cpp</b> a odložte ${nf(r.p.off * 100, 0)} % vah (MoE expertů) do systémové RAM přes <code>--n-cpu-moe ${nCpuMoe}</code>. Rychlost pak určuje propustnost RAM.` : `Model se nevejde do VRAM: <b>llama.cpp</b> s částečným offloadem vrstev (<code>-ngl ${ngl}</code> z ${m.L}). U dense modelu je to výrazně pomalé.`);
+      req.push(m.E ? `Model se nevejde do VRAM: použijte <b>llama.cpp</b> a odložte ${nf(r.p.off * 100, 0)} % vah (MoE expertů) do systémové RAM přes <code>--n-cpu-moe ${nCpuMoe}</code>. Rychlost pak určuje propustnost RAM.` : `Model se nevejde do VRAM: <b>llama.cpp</b> s částečným offloadem vrstev (<code>-ngl ${nf(ngl)}</code> z ${nf(m.L)}). U dense modelu je to výrazně pomalé.`);
       req.push(`Systémová RAM: min. ${gb(mem.W * r.p.off + 16e9)}.`);
     } else {
       req.push(`Runtime: <b>vLLM</b> nebo <b>SGLang</b> (produkce, víc uživatelů), <b>llama.cpp</b> (jednoduchý provoz s GGUF).`);
@@ -346,7 +349,7 @@ function renderSw(m, q, s, mem) {
   else if (m.tv && !r.api) req.push(`Python 3.10–3.12, transformers ≥ ${esc(m.tv)} (podle config.json).`);
   if (!r.api && h.kind !== 'tpu') {
     const R = model.entry.r || {};
-    const list = Object.entries(R).map(([k, v]) => `<a href="https://huggingface.co/${esc(v)}">${esc(v)}</a>`).join(', ');
+    const list = Object.keys(R).map(repoOf).filter(Boolean).map(v => `<a href="https://huggingface.co/${esc(v)}">${esc(v)}</a>`).join(', ');
     req.push(list ? `Kvantizované verze na HF (nalezeno 21. 12. 2026): ${list}.` : `Kvantizované verze hledejte na <a href="https://huggingface.co/models?search=${encodeURIComponent(name)}">HF</a> (GGUF, MLX, FP8, AWQ).`);
   }
   $('req').innerHTML = req.map(x => `<li>${x}</li>`).join('');
@@ -394,7 +397,7 @@ addEventListener('claude:export', e => e.detail?.setRows?.('#hwt', rows.map(r =>
 let BASE = null, OVR = null;
 const withTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
 const useCap = name => withTimeout(Promise.resolve(window.claude?.use?.(name)).catch(() => null), 10000);
-const httpsUrl = u => typeof u === 'string' && /^https:\/\//.test(u) ? u : null;
+const httpsUrl = u => { try { return typeof u === 'string' && new URL(u).protocol === 'https:' ? u : null; } catch { return null; } };
 
 // Položky skupiny v podobě pro dotaz: co se aktualizuje a v jaké měně
 function refItems(g) {
@@ -406,6 +409,8 @@ function refItems(g) {
 }
 const fmtCur0 = (it, v = it.cur0) => it.field === 'api' ? `${nf(v.pin, 3)} / ${nf(v.pout, 3)} €` : `${nf(v, it.field === 'hour' ? 2 : 0)} ${it.cur === 'CZK' ? 'Kč' : it.cur === 'EUR' ? '€' : '$'}`;
 
+// sdílená data jsou nedůvěryhodná: cena musí být číslo v rozumném poměru k výchozí ceně
+const sane = (v, base) => v > 0 && base > 0 && v / base <= 2.5 && v / base >= 0.4;
 function applyOverrides(o) {
   if (!BASE) BASE = JSON.parse(JSON.stringify({ hw: HW.hw, api: HW.api, rates: HW.rates }));
   HW.hw = JSON.parse(JSON.stringify(BASE.hw)); HW.api = JSON.parse(JSON.stringify(BASE.api)); HW.rates = { ...BASE.rates };
@@ -413,20 +418,25 @@ function applyOverrides(o) {
   const items = OVR?.items || {};
   for (const [id, v] of Object.entries(items)) {
     if (!v || typeof v !== 'object') continue;
-    if (id.startsWith('api:')) { const a = HW.api.find(x => 'api:' + x.name === id); if (a && +v.pin > 0 && +v.pout > 0) { a.pin = +v.pin; a.pout = +v.pout; } continue; }
-    const x = HW.hw.find(h => h.id === id); if (!x || !(+v.value > 0)) continue;
+    if (id.startsWith('api:')) { const a = HW.api.find(x => 'api:' + x.name === id); if (a && sane(+v.pin, a.pin) && sane(+v.pout, a.pout)) { a.pin = +v.pin; a.pout = +v.pout; } continue; }
+    const x = HW.hw.find(h => h.id === id); if (!x) continue;
+    if (!sane(+v.value, v.field === 'buy' ? x.buy : v.field === 'month' ? x.rent?.month : x.rent?.hour)) continue;
     if (v.field === 'buy' && x.buy) x.buy = +v.value;
     else if (v.field === 'month' && x.rent?.month) x.rent.month = +v.value;
     else if (v.field === 'hour' && x.rent?.hour) x.rent.hour = +v.value;
   }
-  for (const c of ['EUR', 'USD', 'GBP']) if (+OVR?.rates?.[c] > 0) { const old = +$(c.toLowerCase()).value; HW.rates[c] = +OVR.rates[c]; if (!old || old === BASE.rates[c]) $(c.toLowerCase()).value = HW.rates[c]; }
+  for (const c of ['EUR', 'USD', 'GBP']) {
+    const v = +OVR?.rates?.[c];
+    if (v > 0 && Math.abs(v / BASE.rates[c] - 1) < 0.25) HW.rates[c] = v;
+    $(c.toLowerCase()).placeholder = nf(HW.rates[c], 3);
+  }
   if (OVR?.rates?.date) HW.rates.date = String(OVR.rates.date).slice(0, 20);
   $('refReset').hidden = !Object.keys(items).length && !OVR?.rates;
   $('refStatus').textContent = OVR?.updated ? `Ceny ${Object.keys(items).length ? '(' + Object.keys(items).length + ' položek) ' : ''}aktualizovány z webu ${String(OVR.updated).slice(0, 10).split('-').reverse().join('. ')}${OVR.shared ? ', uloženo pro všechny' : ', uloženo jen v tomto prohlížeči'}.` : '';
 }
 async function loadOverrides() {
   const db = await useCap('db');
-  if (db) { try { const s = await withTimeout(db.doc('prices/current').get(), 10000); if (s?.exists) return { ...s.data(), shared: true }; if (s) return null; } catch { } }
+  if (db) { try { const s = await withTimeout(db.doc('prices/current').get(), 10000); if (s?.exists) return { ...s.data(), shared: true }; } catch { } }
   return store.get('ovr');
 }
 async function saveOverrides(o) {
@@ -463,14 +473,14 @@ async function refresh() {
       const r = await sample.json(`You are updating a hardware price list. For each item below, search the web for its CURRENT price (${new Date().toLocaleDateString('cs-CZ')}). Use only prices you actually found on a page; skip items you cannot verify. Return only JSON: {"items":[{"id":"<id from list>","price":number,"pin":number,"pout":number,"currency":"CZK|EUR|USD","source_url":"https://..."}]} (use pin/pout only for API token prices, otherwise price).\nItems:\n` + chunk.map(it => `- id=${it.id}; ${it.label}; wanted: ${it.ask}; current value in list: ${fmtCur0(it)}; reference page: ${it.src || '-'}`).join('\n'), { webSearch: true });
       for (const x of (Array.isArray(r?.items) ? r.items : [])) {
         const it = chunk.find(c => c.id === x?.id); if (!it || found.some(f => f.it.id === it.id)) continue;
-        if (it.field === 'api') { const v = { pin: +x.pin, pout: +x.pout }; if (v.pin > 0 && v.pout > 0) found.push({ it, v, src: httpsUrl(x.source_url) }); continue; }
+        if (it.field === 'api') { const v = { pin: +x.pin, pout: +x.pout }; if (v.pin > 0 && v.pout > 0 && (!x.currency || x.currency === it.cur)) found.push({ it, v, src: httpsUrl(x.source_url), sus: !sane(v.pin, it.cur0.pin) || !sane(v.pout, it.cur0.pout), same: v.pin === it.cur0.pin && v.pout === it.cur0.pout }); continue; }
         const v = +x.price; if (!(v > 0) || (x.currency && x.currency !== it.cur)) continue;
-        found.push({ it, v, src: httpsUrl(x.source_url), sus: v / it.cur0 > 2.5 || v / it.cur0 < 0.4 });
+        found.push({ it, v, src: httpsUrl(x.source_url), sus: !sane(v, it.cur0), same: v === it.cur0 });
       }
     }
     if (!found.length) { st.textContent = 'Žádnou cenu se nepodařilo ověřit, nic jsem nezměnil.'; return; }
     pending = { g, found };
-    showPanel(found.map(f => ({ id: f.it.id, label: f.it.label, now: fmtCur0(f.it), next: fmtCur0(f.it, f.v), src: f.src, ok: !f.sus && f.v !== f.it.cur0, sus: f.sus })));
+    showPanel(found.map(f => ({ id: f.it.id, label: f.it.label, now: fmtCur0(f.it), next: fmtCur0(f.it, f.v), src: f.src, ok: !f.sus && !f.same, sus: f.sus })));
     st.textContent = `Nalezeno ${found.length} z ${items.length} cen. Zkontrolujte je a potvrďte.`;
   } catch (e) {
     st.textContent = e?.code === 'rate_limited' ? 'Překročen limit dotazů, zkuste to později.' : e?.code === 'not_granted' ? 'Bez povolení nelze ceny vyhledat.' : 'Vyhledání se nezdařilo: ' + (e?.message || e);
@@ -498,7 +508,7 @@ $('refReset').addEventListener('click', async () => { await saveOverrides({ item
 function renderBench(B) {
   if (!Array.isArray(B) || !B.length) return;
   const mape = B.reduce((s, b) => s + Math.abs(b.pred / b.tps - 1), 0) / B.length;
-  $('benchLead').textContent = `Rychlost generování pro 1 uživatele při krátkém kontextu. Průměrná odchylka odhadu od měření: ${nf(mape * 100, 0)} % (${B.length} měření, llama.cpp a MLX).`;
+  $('benchLead').textContent = `Rychlost generování pro 1 uživatele při krátkém kontextu. Průměrná odchylka odhadu od měření: ${nf(mape * 100, 0)} % (${B.length} měření, llama.cpp a MLX). Jsou to stejná data, na kterých je model kalibrovaný.`;
   const name = id => HW.hw.find(h => h.id === id)?.name || id;
   $('bench').tBodies[0].innerHTML = B.map(b => `<tr><td>${esc(name(b.hw))}</td><td>${esc(b.model)} · ${esc(b.q)}<div class="sub">${esc(b.note)}</div></td><td class="r">${nf(b.tps, 0)}</td><td class="r">${nf(b.pred, 0)}</td><td class="r">${nf((b.pred / b.tps - 1) * 100, 0)} %</td><td>${httpsUrl(b.src) ? `<a href="${esc(b.src)}">${esc(new URL(b.src).hostname)}</a>` : ''}</td></tr>`).join('');
 }
@@ -509,8 +519,6 @@ async function boot() {
   CAT = c; HW = h;
   applyOverrides(store.get('ovr'));
   const f = store.get('f'); if (f) for (const k of FIELDS) if (f[k] != null && f[k] !== '' && $(k)) { if ($(k).type === 'checkbox') $(k).checked = f[k]; else $(k).value = f[k]; }
-  // kurzy: prázdné nebo neplatné pole nahradí aktuální kurz ČNB
-  for (const c of ['EUR', 'USD', 'GBP']) if (!(+$(c.toLowerCase()).value > 0)) $(c.toLowerCase()).value = HW.rates[c];
   const g = store.get('group'); if (g) { group = g; [...$('tabs').children].forEach(x => x.setAttribute('aria-pressed', x.dataset.g === group)); }
   sources();
   const saved = store.get('model');

@@ -1,6 +1,13 @@
 // Výpočetní jádro kalkulačky: normalizace HF config.json + odhad paměti a rychlosti.
-const KEEP = ['model_type','architectures','num_hidden_layers','n_layer','num_layers','hidden_size','d_model','num_attention_heads','num_key_value_heads','head_dim','qk_head_dim','global_head_dim','num_global_key_value_heads','kv_lora_rank','qk_rope_head_dim','qk_nope_head_dim','v_head_dim','sliding_window','use_sliding_window','layer_types','linear_attn_config','hybrid_override_pattern','num_kv_shared_layers','num_experts','n_routed_experts','num_local_experts','num_experts_per_tok','num_experts_per_token','top_k_experts','moe_topk','n_shared_experts','num_shared_experts','shared_expert_intermediate_size','moe_intermediate_size','intermediate_size','routed_expert_hidden_size','moe_layer_freq','mlp_layer_types','first_k_dense_replace','num_nextn_predict_layers','mtp_num_hidden_layers','max_position_embeddings','vocab_size','torch_dtype','dtype','quantization_config','compress_ratios','index_topk','index_head_dim','linear_num_value_heads','linear_num_key_heads','linear_key_head_dim','linear_value_head_dim','linear_conv_kernel_dim','mamba_num_heads','mamba_head_dim','ssm_state_size','enable_moe_block','full_attention_interval','sliding_window_pattern','attention_chunk_size','no_rope_layers','transformers_version','vision_config','audio_config'];
+const KEEP = ['model_type','architectures','num_hidden_layers','n_layer','num_layers','hidden_size','d_model','num_attention_heads','num_key_value_heads','head_dim','qk_head_dim','global_head_dim','num_global_key_value_heads','kv_lora_rank','qk_rope_head_dim','qk_nope_head_dim','v_head_dim','sliding_window','use_sliding_window','layer_types','linear_attn_config','hybrid_override_pattern','num_kv_shared_layers','num_experts','n_routed_experts','num_local_experts','num_experts_per_tok','num_experts_per_token','top_k_experts','moe_topk','n_shared_experts','num_shared_experts','shared_expert_intermediate_size','moe_intermediate_size','intermediate_size','routed_expert_hidden_size','moe_latent_size','moe_shared_expert_intermediate_size','mlp_hidden_act','moe_layer_freq','mlp_layer_types','first_k_dense_replace','num_nextn_predict_layers','mtp_num_hidden_layers','max_position_embeddings','vocab_size','torch_dtype','dtype','quantization_config','compress_ratios','index_topk','index_head_dim','linear_num_value_heads','linear_num_key_heads','linear_key_head_dim','linear_value_head_dim','linear_conv_kernel_dim','mamba_num_heads','mamba_head_dim','ssm_state_size','enable_moe_block','full_attention_interval','sliding_window_pattern','attention_chunk_size','no_rope_layers','transformers_version','vision_config','audio_config'];
 
+const num = x => (typeof x === 'number' && isFinite(x) ? x : null);
+const STR = new Set(['mlp_hidden_act', 'model_type', 'torch_dtype', 'dtype', 'transformers_version', 'hybrid_override_pattern']);
+const BOOL = new Set(['use_sliding_window', 'enable_moe_block']);
+const ARR = new Set(['architectures', 'layer_types', 'mlp_layer_types', 'moe_layer_freq', 'compress_ratios', 'no_rope_layers']);
+const str = v => typeof v === 'string' ? v.slice(0, 200) : null;
+
+// Vybere a typově vyčistí pole configu: config může pocházet od kohokoli (vložený config.json, HF repozitář).
 function trimConfig(cfg) {
   const T = cfg.text_config || cfg.llm_config || cfg.language_config || cfg.thinker_config?.text_config || cfg;
   const out = {};
@@ -8,17 +15,20 @@ function trimConfig(cfg) {
     let v = T[k] ?? cfg[k];
     if (v == null) continue;
     if (k === 'vision_config' || k === 'audio_config') v = true;
-    if (k === 'quantization_config') v = { quant_method: v.quant_method, fmt: v.fmt, bits: v.bits };
-    if (k === 'linear_attn_config') v = { full_attn_layers: v.full_attn_layers, num_heads: v.num_heads, head_dim: v.head_dim };
-    out[k] = v;
+    else if (k === 'quantization_config') v = typeof v === 'object' ? { quant_method: str(v.quant_method), fmt: str(v.fmt), bits: num(v.bits) } : null;
+    else if (k === 'linear_attn_config') v = typeof v === 'object' ? { full_attn_layers: Array.isArray(v.full_attn_layers) ? v.full_attn_layers.filter(x => num(x) != null) : null, num_heads: num(v.num_heads), head_dim: num(v.head_dim) } : null;
+    else if (STR.has(k)) v = str(v);
+    else if (BOOL.has(k)) v = typeof v === 'boolean' ? v : null;
+    else if (ARR.has(k)) v = Array.isArray(v) ? v.filter(x => num(x) != null || typeof x === 'string' || typeof x === 'boolean').map(x => typeof x === 'string' ? x.slice(0, 60) : x) : null;
+    else v = num(v);
+    if (v != null) out[k] = v;
   }
   return out;
 }
 
-const num = x => (typeof x === 'number' && isFinite(x) ? x : null);
-
 function normalize(c, st, id, ov) {
-  const g = (...ks) => { for (const k of ks) if (c[k] != null) return c[k]; return null; };
+  // jen konečná čísla: config může pocházet od kohokoli (vložený config.json, HF repozitář)
+  const g = (...ks) => { for (const k of ks) if (num(c[k]) != null) return c[k]; return null; };
   const L = g('num_hidden_layers', 'n_layer', 'num_layers') || 0;
   const h = g('hidden_size', 'd_model') || 0;
   const nH = g('num_attention_heads') || 1;
@@ -29,7 +39,8 @@ function normalize(c, st, id, ov) {
   const k = E ? (g('num_experts_per_tok', 'num_experts_per_token', 'top_k_experts', 'moe_topk') || 0) : 0;
   const shared = E ? (g('n_shared_experts', 'num_shared_experts') ?? (c.shared_expert_intermediate_size ? 1 : 0)) : 0;
   const mi = E ? (g('moe_intermediate_size') || g('intermediate_size') || 0) : 0;
-  const eh = g('routed_expert_hidden_size') || h;
+  const eh = g('routed_expert_hidden_size', 'moe_latent_size') || h; // latentní MoE: experti v menší dimenzi
+  const mats = /relu2/.test(c.mlp_hidden_act || '') ? 2 : 3; // ReLU² MLP má 2 matice, SwiGLU 3
   const mtp = g('num_nextn_predict_layers', 'mtp_num_hidden_layers') || 0;
   let moeL = 0;
   if (E) {
@@ -93,8 +104,8 @@ function normalize(c, st, id, ov) {
   if (lin) {
     let per;
     if (linKind === 'gdn' && c.linear_num_value_heads) {
-      per = c.linear_num_value_heads * c.linear_key_head_dim * c.linear_value_head_dim * 4
-        + (2 * c.linear_num_key_heads * c.linear_key_head_dim + c.linear_num_value_heads * c.linear_value_head_dim) * ((c.linear_conv_kernel_dim || 4) - 1) * 2;
+      const vH = c.linear_num_value_heads, kH = c.linear_num_key_heads || 16, kd = c.linear_key_head_dim || 128, vd = c.linear_value_head_dim || 128;
+      per = vH * kd * vd * 4 + (2 * kH * kd + vH * vd) * ((c.linear_conv_kernel_dim || 4) - 1) * 2;
     } else if (linKind === 'kda' && lac) {
       per = (lac.num_heads || nH) * (lac.head_dim || 128) ** 2 * 4;
     } else if (linKind === 'mamba') {
@@ -114,9 +125,9 @@ function normalize(c, st, id, ov) {
   const ma = name.match(/[-_]A(\d+(?:\.\d+)?)B(?![a-z])/i) || name.match(/(\d+(?:\.\d+)?)B-\d+E\b/i);
   if (ma) { active = parseFloat(ma[1]) * 1e9; activeSrc = 'název'; }
   if (ov?.active) { active = ov.active * 1e9; activeSrc = ov.src || 'model card'; }
-  if (!total) { total = estimateTotal({ L, h, nH, nKV, hd, E, k, shared, mi, eh, moeL, c }); notes.push('Počet parametrů odhadnut z configu'); }
+  if (!total) { total = estimateTotal({ L, h, nH, nKV, hd, E, shared, mi, eh, mats, moeL: moeL - mtp, full, slide, lin, linKind, c }); notes.push('Počet parametrů odhadnut z configu'); }
   if (active == null) {
-    if (E && k && mi) active = Math.max(total * 0.02, total - moeL * (E - k) * 3 * eh * mi);
+    if (E && k && mi) active = Math.max(total * 0.02, total - moeL * (E - k) * mats * eh * mi);
     else active = total;
   }
   const maxCtx = g('max_position_embeddings') || 32768;
@@ -129,13 +140,19 @@ function normalize(c, st, id, ov) {
   };
 }
 
-function estimateTotal({ L, h, nH, nKV, hd, E, k, shared, mi, eh, moeL, c }) {
+// Hrubý odhad počtu parametrů z configu (jen když chybí metadata safetensors). moeL je bez MTP vrstev.
+function estimateTotal({ L, h, nH, nKV, hd, E, shared, mi, eh, mats, moeL, full, slide, lin, linKind, c }) {
   const V = c.vocab_size || 32000;
   const attn = c.kv_lora_rank ? h * (nH * ((c.qk_nope_head_dim || 128) + (c.qk_rope_head_dim || 64))) + h * (c.kv_lora_rank + (c.qk_rope_head_dim || 64)) + c.kv_lora_rank * nH * ((c.qk_nope_head_dim || 128) + (c.v_head_dim || 128)) + nH * (c.v_head_dim || 128) * h
     : h * nH * hd * 2 + h * nKV * hd * 2;
-  const dense = 3 * h * (c.intermediate_size || 4 * h);
-  const moe = E ? 3 * eh * mi * (E + shared) : 0;
-  return L * attn + (L - moeL) * dense + moeL * moe + 2 * V * h;
+  const dense = mats * h * (c.intermediate_size || 4 * h);
+  const moe = E ? mats * eh * mi * E + mats * h * (c.moe_shared_expert_intermediate_size || mi) * shared : 0;
+  const p = typeof c.hybrid_override_pattern === 'string' ? [...c.hybrid_override_pattern] : null;
+  // Nemotron-H: '*' attention, 'M' Mamba, 'E' MoE, '-' dense MLP – každý znak je samostatná vrstva
+  const nDense = p ? p.filter(x => x === '-').length : Math.max(0, L - moeL - (linKind === 'mamba' ? lin : 0));
+  const nAttn = full + slide + (linKind === 'gdn' || linKind === 'kda' ? lin : 0);
+  const nMamba = linKind === 'mamba' ? lin : 0;
+  return nAttn * attn + nMamba * 6 * h * h + nDense * dense + moeL * moe + 2 * V * h;
 }
 
 // Kvantizace: efektivní bity na váhu
@@ -178,17 +195,18 @@ function memory(m, q, s) {
 // Kalibrace (eff = využitelná část propustnosti paměti, lay = režie na vrstvu a krok v ms).
 // Hodnoty nastaví scripts/calibrate.js podle publikovaných benchmarků llama.cpp/MLX.
 const CAL = {
-  gpu: { eff: 0.875, lay: 0.07 }, unified: { eff: 0.725, lay: 0.01 }, apple: { eff: 0.875, lay: 0.14 }, tpu: { eff: 0.6, lay: 0.1 },
+  gpu: { eff: 0.875, lay: 0.07 }, unified: { eff: 0.8, lay: 0.05 }, apple: { eff: 0.675, lay: 0.1 }, tpu: { eff: 0.6, lay: 0.1 },
   tpEff: 0.85, tpLay: 0.04, cpuEff: 0.55, flEff: 0.45
 };
 const hwClass = hw => hw.kind === 'apple' ? 'apple' : hw.kind === 'tpu' ? 'tpu' : hw.unified ? 'unified' : 'gpu';
 
 // Výkon na konkrétním HW (s.fill = průměrné zaplnění kontextu při generování, 0–1)
 function perf(m, q, s, mem, hw) {
-  const usable = hw.mem * (hw.kind === 'apple' ? (s.wired ? 0.9 : 0.75) : 0.94);
+  const usable = hw.mem * (hw.kind === 'apple' ? (s.wired ? 0.9 : 0.75) : 0.92);
   const sys = hw.ram || 0;
   let fit = 'ok', off = 0;
-  if (mem.need > usable * 1e9) {
+  if (!isFinite(mem.need)) fit = 'no';
+  else if (mem.need > usable * 1e9) {
     const spare = Math.max(0, sys - (hw.kind === 'apple' ? hw.mem : 0)) * 0.85e9;
     if (hw.kind !== 'apple' && mem.need <= usable * 1e9 + spare && hw.offload !== false) {
       fit = 'off'; off = Math.min(0.97, (mem.need - usable * 1e9) / mem.W);

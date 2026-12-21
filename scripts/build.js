@@ -17,6 +17,20 @@ const OV = {
   'Aleph-Alpha/Bienenelfe-1': { active: 3.46 }, 'Aleph-Alpha/Bienenelfe-Mini': { active: 0.65 }
 };
 const repos = read(D('repos.json'), {});
+// Kontrola věrohodnosti velikostí z HF: součty GGUF souborů bývají chybné (vedlejší soubory, duplicitní dělené soubory).
+const GQ = { Q8_0: 'q8', Q6_K: 'q6', Q5_K_M: 'q5', Q4_K_M: 'q4', Q3_K_M: 'q3', Q2_K: 'q2' };
+function cleanRepos(r, m, dropped) {
+  const out = JSON.parse(JSON.stringify(r || {}));
+  const bits = id => E.QUANTS.find(q => q.id === id)?.bits;
+  const ratio = (bytes, id) => bytes * 8 / m.total / bits(id);
+  const nativeQuant = m.fileSize && m.fileSize < m.total * 1.5; // model je už nativně kvantizovaný (např. MXFP4)
+  const ok = (bytes, id, lo, hi) => (ratio(bytes, id) >= lo && ratio(bytes, id) <= hi) || (nativeQuant && Math.abs(bytes / m.fileSize - 1) < 0.15);
+  if (out.gguf?.sizes) for (const [k, v] of Object.entries(out.gguf.sizes)) if (!ok(v, GQ[k], 0.7, 1.35)) { delete out.gguf.sizes[k]; dropped.push(`${m.id} ${k}`); }
+  for (const [t, id] of [['mlx4', 'q4'], ['mlx8', 'q8'], ['fp8', 'fp8'], ['awq', 'awq'], ['nvfp4', 'nvfp4']])
+    if (out[t]?.size && !ok(out[t].size, id, 0.5, 2)) { delete out[t].size; dropped.push(`${m.id} ${t}`); }
+  return out;
+}
+const dropped = [];
 const popular = read(D('popular.json'), []);
 const cat = [];
 for (const f of fs.readdirSync(D('cfg')).filter(f => f.endsWith('.config.json'))) {
@@ -29,10 +43,12 @@ for (const f of fs.readdirSync(D('cfg')).filter(f => f.endsWith('.config.json'))
   };
   const m = E.normalize(e.c, e.st, e.id, e.ov);
   if (!m.L || !m.h) { console.warn('přeskočeno (neznámý config):', a.id); continue; }
+  e.r = cleanRepos(e.r, m, dropped);
   cat.push(e);
 }
 cat.sort((x, y) => (x.meta.pop || 999) - (y.meta.pop || 999) || y.meta.likes - x.meta.likes);
 fs.writeFileSync(path.join(ROOT, 'site', 'catalog.json'), JSON.stringify(cat));
 const hw = read(D('hardware.base.json')); hw.rates = read(D('rates.json')); hw.built = new Date().toISOString().slice(0, 10);
 fs.writeFileSync(path.join(ROOT, 'site', 'hardware.json'), JSON.stringify(hw));
+console.log('vyřazené nevěrohodné velikosti:', dropped.length, dropped.slice(0, 12).join(', '));
 console.log('modelů:', cat.length, '· hardware:', hw.hw.length, '· kurzy:', hw.rates.date);
