@@ -218,6 +218,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
   <h2>Hardware a ceny</h2>
   <p class="lead">Řazení změníte kliknutím na záhlaví sloupce. Kliknutím na řádek zobrazíte software a příkazy pro daný stroj.</p>
   <div class="grid ctl">
+    <div><label for="maxBuy">Max. pořizovací cena (Kč)</label><input id="maxBuy" type="number" min="0" step="1000" placeholder="bez omezení"></div>
     <div><label for="hours">Provoz</label><select id="hours"><option value="730">Nonstop (730 h/měs.)</option><option value="352">16 h denně (352 h)</option><option value="176">Pracovní doba (176 h)</option><option value="40">Občasně (40 h)</option></select></div>
     <div><label for="util">Vytížení v provozu (%)</label><input id="util" type="number" min="1" max="100" value="30"></div>
     <div><label for="amort">Odpis HW (měsíce)</label><input id="amort" type="number" min="1" value="36"></div>

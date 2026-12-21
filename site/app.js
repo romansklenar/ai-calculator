@@ -13,7 +13,7 @@ const VAT = 1.21, CURS = ['EUR', 'USD', 'GBP'];
 const CTX = [4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576];
 const GROUPS = [['all', 'Vše'], ['apple', 'Apple Mac'], ['own', 'Vlastní PC / GPU'], ['hetzner', 'Hetzner'], ['gcp', 'Google Cloud'], ['aws', 'AWS'], ['azure', 'Azure'], ['do', 'DigitalOcean'], ['api', 'Hostované API']];
 const OWNED = ['apple', 'own'], RENTED = ['hetzner', 'gcp', 'aws', 'azure', 'do'];
-const FIELDS = ['quant', 'ctx', 'users', 'kv', 'prompt', 'tpsMin', 'onlyfast', 'hours', 'util', 'amort', 'kwh', 'vat', 'eur', 'usd', 'gbp', 'tin', 'tout', 'wired', 'onlyfit'];
+const FIELDS = ['quant', 'ctx', 'users', 'kv', 'prompt', 'tpsMin', 'onlyfast', 'maxBuy', 'hours', 'util', 'amort', 'kwh', 'vat', 'eur', 'usd', 'gbp', 'tin', 'tout', 'wired', 'onlyfit'];
 const SCEN_FIELDS = new Set(['quant', 'ctx', 'users', 'kv', 'prompt', 'wired']);
 const DRAW_ONLY = new Set(['onlyfit', 'onlyfast']);
 
@@ -141,12 +141,16 @@ function fmtSupported(q, h) {
   if (h.kind === 'apple' || (h.vendor === 'amd' && !h.rocm)) return !q.vllm || q.id === 'native' || q.id === 'bf16';
   return q.need !== 'fp4' || !!h.fp4;
 }
+// Strop pořizovací ceny (Kč, podle volby s DPH / bez DPH); prázdné = bez omezení. Pronájmu a API se netýká.
+const maxBuy = () => +$('maxBuy').value > 0 ? +$('maxBuy').value : Infinity;
 function evalHw(m, q, s, mem, cs) {
-  const out = [];
+  const out = [], cap = maxBuy();
   for (const h of HW.hw) {
+    if (h.buy && netKc(cs, h.buy, 'CZK', h.buyVat) > cap) continue; // ani jako jeden stroj se nevejde do rozpočtu
     let best = null;
     for (let u = 1; u <= (h.maxUnits || 1); u++) {
       const p = perf(m, q, s, mem, h, u);
+      if (h.buy && netKc(cs, h.buy * u, 'CZK', h.buyVat) > cap) break; // cluster přes rozpočet
       if (p.fit === 'ok') { best = { h, u, p }; break; }
       if (u === 1) best = { h, u, p }; // offload nebo nevejde se: ponechat jeden stroj, pokud cluster nepomůže
     }
@@ -274,7 +278,8 @@ function draw() {
     ];
     return `<tr data-id="${esc(h.id)}" class="${h.id === selHw ? 'sel' : ''}">${cells.map((c, i) => `<td class="${COLS[i][2]}" data-l="${L[i]}">${c}</td>`).join('')}</tr>`;
   }).join('') || '<tr><td colspan="9">V této skupině nic nevyhovuje. Zkuste nižší kvantizaci, kratší kontext nebo méně uživatelů.</td></tr>';
-  $('hwFoot').textContent = `Ceny ${cs.vat ? 's DPH' : 'bez DPH'} v Kč, kurz ${HW.rates.date}: 1 € = ${nf(cs.rate.EUR, 3)} Kč, 1 $ = ${nf(cs.rate.USD, 3)} Kč. U API je Kč / 1M cena výstupních tokenů. Rychlosti jsou odhad pro generování; „1. token“ je čas zpracování promptu o ${nf(s.prompt)} tokenech.`;
+  const capTxt = isFinite(maxBuy()) ? `Vlastní HW dražší než ${kc(maxBuy())} je skrytý (${HW.hw.filter(h => h.buy && netKc(cs, h.buy, 'CZK', h.buyVat) > maxBuy()).length} položek). ` : '';
+  $('hwFoot').textContent = capTxt + `Ceny ${cs.vat ? 's DPH' : 'bez DPH'} v Kč, kurz ${HW.rates.date}: 1 € = ${nf(cs.rate.EUR, 3)} Kč, 1 $ = ${nf(cs.rate.USD, 3)} Kč. U API je Kč / 1M cena výstupních tokenů. Rychlosti jsou odhad pro generování; „1. token“ je čas zpracování promptu o ${nf(s.prompt)} tokenech.`;
   renderSw();
 }
 
