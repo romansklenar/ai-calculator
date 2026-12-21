@@ -54,13 +54,16 @@ check:
 	$(PY) -m py_compile scripts/common.py scripts/fetch_models.py scripts/fetch_repos.py scripts/fetch_rates.py
 	@rm -rf scripts/__pycache__
 
-# Publikace přes Claude Code v neinteraktivním režimu; povolené jsou jen nástroje pro čtení a nahrání artifactu.
+# Publikace přes Claude Code v neinteraktivním režimu. Omezení: --restricted (bez nástrojů spouštějících kód,
+# bez uživatelských nastavení), --tools "" (žádné vestavěné nástroje), povolené jen 2 nástroje artifactu,
+# cokoli dalšího se bez dotazu zamítne (--permission-prompts none).
 publish: check
 	claude -p "Aktualizuj artifact se slugem $(ARTIFACT) soubory ze složky $(CURDIR)/site: $(SITE_FILES). \
 	Postup: get_artifact (zjisti version a read), pak publish_files se slugem, base_version a shared_live podle read \
 	(vynech, je-li owner), každý soubor jako {as: název, path: absolutní cesta}. Nic jiného neměň. \
 	Na konci vypiš jen novou verzi nebo chybu." \
-	  --allowedTools "mcp__claude-artifacts__get_artifact mcp__claude-artifacts__list_files mcp__claude-artifacts__publish_files"
+	  --restricted --tools "" --permission-prompts none \
+	  --allowedTools "mcp__claude-artifacts__get_artifact mcp__claude-artifacts__publish_files"
 
 schedule:
 	sed 's|__DIR__|$(CURDIR)|' scripts/launchd/ai-hw-kalkulacka.weekly.plist > $(PLIST)
