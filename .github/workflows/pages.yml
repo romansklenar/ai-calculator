@@ -13,31 +13,31 @@ on:
         type: boolean
         default: true
 
-permissions:
-  contents: write
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    # main only: other branches must not write to main or deploy
-    if: github.ref == 'refs/heads/main'
+  # Refreshes data (optionally), commits it and builds the Pages artifact. Can write repository contents only.
+  build:
+    if: github.ref == 'refs/heads/main'   # main only: other branches must not write to main or deploy
     runs-on: ubuntu-latest
     timeout-minutes: 40   # cap on GitHub Actions minutes; nothing is deployed when exceeded
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: write
+    env:
+      REFRESH: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh) }}
     steps:
       - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2   # installs Python and Node from mise.toml / mise.lock
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01   # v5.6.2; installs Python and Node from mise.toml / mise.lock
+        with:
+          version: 2026.12.14
 
       - name: Refresh data
+        if: env.REFRESH == 'true'
         timeout-minutes: 30   # HF downloads; may be slow without HF_TOKEN due to rate limits
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh)
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}   # optional: higher Hugging Face API rate limits
         run: make refresh
@@ -46,7 +46,7 @@ jobs:
         run: make check
 
       - name: Commit refreshed data
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh)
+        if: env.REFRESH == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -58,9 +58,21 @@ jobs:
           git rebase origin/main || { git rebase --abort; echo "::warning::Conflict with newer changes, data is deployed without being committed."; exit 0; }
           git push origin HEAD:main
 
-      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+
+  # Publishes the artifact. Runs no repository code and holds only the Pages permissions.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4

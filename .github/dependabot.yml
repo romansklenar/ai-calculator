@@ -1,0 +1,9 @@
+# Keeps pinned GitHub Actions (including commit SHAs of third-party actions) up to date.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
