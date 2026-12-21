@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kalkulačka AI hardwaru</title>
-<meta name="claude:search" content="Kalkulačka hardwaru pro provoz jazykových modelů z Hugging Face. Vyberete model, kvantizaci, délku kontextu a počet uživatelů a stránka spočítá potřebnou paměť (váhy, KV cache), odhad rychlosti, vhodný hardware s cenami (Apple Mac, Hetzner GPU servery, Google Cloud GPU/TPU, hostované API) a potřebný software. Obsahuje i srovnání existujících VRAM kalkulaček.">
+<meta name="claude:search" content="Kalkulačka hardwaru pro provoz jazykových modelů z Hugging Face. Vyberete model, kvantizaci, kontext, počet uživatelů a požadovanou rychlost a stránka spočítá potřebnou paměť, odhad rychlosti s barevným indikátorem a ceny vlastního HW (Apple Mac, NVIDIA, AMD) i pronájmu (Hetzner, Google Cloud, AWS, Azure, DigitalOcean) a hostovaných API, včetně potřebného softwaru. Obsahuje i srovnání existujících VRAM kalkulaček.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -39,9 +39,14 @@ th.r button.th{justify-content:flex-end}
 .upd{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:18px}
 .upd>div{min-width:200px}
 .sp{font-weight:800}.s1{color:var(--bad)}.s2{color:var(--warn)}.s3{color:var(--ok)}
-.s4{color:var(--w2)}
 details.speed{margin-top:22px;border-top:1px solid var(--line);padding-top:8px}
 details.speed summary{cursor:pointer;font-weight:800;font-size:18px;min-height:44px;display:flex;align-items:center}
+.chks{display:flex;flex-wrap:wrap;gap:0 24px}
+.mt{display:block;position:relative;height:6px;border-radius:3px;background:var(--line);margin-top:5px;min-width:64px}
+.mt i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.mt b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);left:66.67%}
+.mt.s1 i{background:var(--bad)}.mt.s2 i{background:var(--warn)}.mt.s4 i{background:var(--ok)}
+.s4{color:var(--ok)}
 .scale>div{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 #refPanel{border:1.5px solid var(--ink);border-radius:14px;padding:16px;margin:12px 0;background:var(--bg)}
 #refPanel .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
@@ -121,7 +126,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
 <header class="band top">
 <div class="wrap">
   <h1>Kalkulačka AI hardwaru</h1>
-  <p class="lead">Vyberte model z Hugging Face a zátěž. Kalkulačka spočítá paměť, rychlost a měsíční cenu provozu na Macu, GPU serveru Hetzner, Google Cloudu nebo přes hostované API a doporučí potřebný software.</p>
+  <p class="lead">Vyberte model z Hugging Face a zátěž. Kalkulačka spočítá paměť, rychlost a měsíční cenu provozu na Macu, vlastním GPU, v cloudu (Hetzner, Google Cloud, AWS, Azure, DigitalOcean) nebo přes hostované API a doporučí potřebný software.</p>
   <div class="pick">
     <label for="q">Model z Hugging Face</label>
     <input id="q" type="search" autocomplete="off" placeholder="Hledat model, např. qwen4, gpt-oss, gemma" role="combobox" aria-expanded="false" aria-controls="list">
@@ -157,6 +162,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
     <div><label for="users">Souběžní uživatelé</label><input id="users" type="number" min="1" max="512" value="4"></div>
     <div><label for="kv">Přesnost KV cache</label><select id="kv"><option value="2">FP16 / BF16</option><option value="1">FP8 / Q8</option><option value="0.5625">Q4</option></select></div>
     <div><label for="prompt">Délka promptu (tokeny)</label><input id="prompt" type="number" min="1" value="4000"></div>
+    <div><label for="tpsMin">Požadovaná rychlost (tok/s)</label><input id="tpsMin" type="number" min="1" value="60"></div>
   </div>
   <div class="hero">
     <div class="fig" aria-live="polite">
@@ -194,14 +200,14 @@ code{overflow-wrap:anywhere;font-size:.92em}
     <div><label for="tout">API výstup (mil. tokenů/měs.)</label><input id="tout" type="number" min="0" value="20"></div>
   </div>
   <div class="upd">
-    <div><label for="refGroup">Aktualizovat ceny z webu</label><select id="refGroup"><option value="rates">Kurzy ČNB</option><option value="apple">Apple Mac</option><option value="own">Vlastní PC / GPU</option><option value="hetzner">Hetzner</option><option value="gcp">Google Cloud</option><option value="api">Hostované API</option></select></div>
+    <div><label for="refGroup">Aktualizovat ceny z webu</label><select id="refGroup"><option value="rates">Kurzy ČNB</option><option value="apple">Apple Mac</option><option value="own">Vlastní PC / GPU</option><option value="hetzner">Hetzner</option><option value="gcp">Google Cloud</option><option value="aws">AWS</option><option value="azure">Azure</option><option value="do">DigitalOcean</option><option value="api">Hostované API</option></select></div>
     <button id="refresh" type="button">Vyhledat aktuální ceny</button>
     <button id="refReset" type="button" class="ghost" hidden>Vrátit výchozí ceny</button>
   </div>
   <p class="small" id="refStatus" role="status"></p>
   <div id="refPanel" hidden></div>
   <div class="tabs" role="group" aria-label="Filtr skupin" id="tabs"></div>
-  <label class="chk"><input type="checkbox" id="onlyfit" checked> Jen hardware, na kterém model poběží (i jako cluster)</label>
+  <div class="chks"><label class="chk"><input type="checkbox" id="onlyfit" checked> Jen hardware, na kterém model poběží (i jako cluster)</label><label class="chk"><input type="checkbox" id="onlyfast"> Jen s požadovanou rychlostí</label></div>
   <div class="scroll"><table class="stack" id="hwt"><thead><tr></tr></thead><tbody></tbody></table></div>
   <p class="small" id="hwFoot"></p>
   <details class="speed" open>
@@ -215,9 +221,9 @@ code{overflow-wrap:anywhere;font-size:.92em}
       <div class="scale">
         <div><span class="sp s1">&lt; 10</span> <span><b>Pomalé.</b> Pomalejší než čtení, hodí se jen pro dávkové úlohy na pozadí.</span></div>
         <div><span class="sp s2">10–25</span> <span><b>Použitelné pro chat.</b> Stíháte číst, ale dlouhé odpovědi a reasoning modely zdržují.</span></div>
-        <div><span class="sp s3">25–60</span> <span><b>Plynulá práce.</b> Chat, sumarizace, kratší kód bez čekání.</span></div>
-        <div><span class="sp s4">60+</span> <span><b>Rychlé.</b> Reasoning modely, kódovací agenti, interaktivní nástroje.</span></div>
-        <p class="small">Pro srovnání: hostované API velkých poskytovatelů obvykle generují 50–150 tok/s.</p>
+        <div><span class="sp s2">25–60</span> <span><b>Plynulá práce.</b> Chat, sumarizace, kratší kód bez čekání.</span></div>
+        <div><span class="sp s4">60+</span> <span><b>Optimum.</b> Reasoning modely, kódovací agenti, interaktivní nástroje.</span></div>
+        <p class="small">Za optimum kalkulačka považuje rychlost od hodnoty v poli <b>Požadovaná rychlost</b> (výchozí 60 tok/s). V tabulce ji ukazuje proužek: zelený = splňuje, oranžový = aspoň 40 % požadavku, červený = méně. Svislá čárka v proužku je požadovaná rychlost. Pro srovnání: hostovaná API velkých poskytovatelů obvykle generují 50–150 tok/s.</p>
       </div>
     </div>
   </details>

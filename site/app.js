@@ -11,10 +11,11 @@ const srcLink = u => httpsUrl(u) ? `<a href="${esc(u)}">${esc(new URL(u).hostnam
 const VAT = 1.21, CURS = ['EUR', 'USD', 'GBP'];
 
 const CTX = [4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576];
-const GROUPS = [['all', 'Vše'], ['apple', 'Apple Mac'], ['own', 'Vlastní PC / GPU'], ['hetzner', 'Hetzner'], ['gcp', 'Google Cloud'], ['api', 'Hostované API']];
-const OWNED = ['apple', 'own'], RENTED = ['hetzner', 'gcp'];
-const FIELDS = ['quant', 'ctx', 'users', 'kv', 'prompt', 'hours', 'util', 'amort', 'kwh', 'vat', 'eur', 'usd', 'gbp', 'tin', 'tout', 'wired', 'onlyfit'];
+const GROUPS = [['all', 'Vše'], ['apple', 'Apple Mac'], ['own', 'Vlastní PC / GPU'], ['hetzner', 'Hetzner'], ['gcp', 'Google Cloud'], ['aws', 'AWS'], ['azure', 'Azure'], ['do', 'DigitalOcean'], ['api', 'Hostované API']];
+const OWNED = ['apple', 'own'], RENTED = ['hetzner', 'gcp', 'aws', 'azure', 'do'];
+const FIELDS = ['quant', 'ctx', 'users', 'kv', 'prompt', 'tpsMin', 'onlyfast', 'hours', 'util', 'amort', 'kwh', 'vat', 'eur', 'usd', 'gbp', 'tin', 'tout', 'wired', 'onlyfit'];
 const SCEN_FIELDS = new Set(['quant', 'ctx', 'users', 'kv', 'prompt', 'wired']);
+const DRAW_ONLY = new Set(['onlyfit', 'onlyfast']);
 
 // Statické volby hned při načtení, aby šly obnovit uložené hodnoty
 $('quant').innerHTML = QUANTS.map(q => `<option value="${q.id}">${esc(q.name)}</option>`).join('');
@@ -46,6 +47,7 @@ const scen = () => ({
   ctx: +$('ctx').value, users: Math.max(1, +$('users').value || 1), kvBytes: +$('kv').value,
   prompt: Math.max(1, +$('prompt').value || 1), wired: $('wired').checked, fill: 0.5
 });
+const tpsMin = () => Math.max(1, +$('tpsMin').value || 60);
 // Nákladové vstupy se čtou jednou za výpočet. Pole kurzů jsou volitelná: prázdné = aktuální kurz (ČNB nebo webová aktualizace).
 function costs() {
   const rate = Object.fromEntries(CURS.map(c => [c, +$(c.toLowerCase()).value > 0 ? +$(c.toLowerCase()).value : HW.rates[c]]));
@@ -135,7 +137,8 @@ function monthly(cs, h, units) {
 // Lze danou kvantizaci na daném HW reálně provozovat?
 function fmtSupported(q, h) {
   if (h.kind === 'tpu') return q.id === 'native' || q.id === 'bf16' || (q.id === 'fp8' && h.fp8);
-  if (h.kind === 'apple' || h.vendor === 'amd') return !q.vllm || q.id === 'native' || q.id === 'bf16';
+  if (h.kind === 'npu') return q.id === 'native' || q.id === 'bf16';
+  if (h.kind === 'apple' || (h.vendor === 'amd' && !h.rocm)) return !q.vllm || q.id === 'native' || q.id === 'bf16';
   return q.need !== 'fp4' || !!h.fp4;
 }
 function evalHw(m, q, s, mem, cs) {
@@ -153,7 +156,7 @@ function evalHw(m, q, s, mem, cs) {
   for (const a of HW.api) {
     if (a.model !== model.entry.id) continue;
     out.push({
-      api: a, h: { id: 'api-' + a.name, group: 'api', name: a.provider, sub: `${a.name} · ${nf(a.pin, 3)} € vstup / ${nf(a.pout, 2)} € výstup za 1M`, src: a.src },
+      api: a, h: { id: 'api-' + a.provider + '-' + a.name, group: 'api', name: a.provider, sub: `${a.name} · ${nf(a.pin, 3)} / ${nf(a.pout, 2)} ${curSym(a.cur)} za 1M vstup / výstup`, src: a.src },
       u: 1, p: { fit: 'ok' }, fmtOk: true, month: netKc(cs, cs.tin * a.pin + cs.tout * a.pout, a.cur, false), per1M: netKc(cs, a.pout, a.cur, false)
     });
   }
@@ -165,7 +168,12 @@ const runs = r => r.p.fit !== 'no' && r.fmtOk;            // poběží (i s offl
 const fitsVram = r => r.p.fit === 'ok' && r.fmtOk;        // vejde se celý do (V)RAM, i jako cluster
 const usable = r => !r.api && runs(r);                     // má smysl ukazovat rychlost
 const fitRank = r => r.api ? 0 : !r.fmtOk ? 3 : r.p.fit === 'ok' ? (r.u > 1 ? 1 : 0) : r.p.fit === 'off' ? 2 : 4;
-const speedCls = t => t >= 60 ? 's4' : t >= 25 ? 's3' : t >= 10 ? 's2' : 's1';
+// rychlost vůči požadavku uživatele: s4 = splňuje (optimum), s2 = aspoň 40 %, s1 = méně
+const speedCls = t => t >= tpsMin() ? 's4' : t >= tpsMin() * 0.4 ? 's2' : 's1';
+const fast = r => usable(r) && r.p.tps1 >= tpsMin();
+// proužek: plná šířka = 1,5× požadavku, čárka = požadavek
+const meter = t => `<span class="mt ${speedCls(t)}" title="${nf(t, 0)} z požadovaných ${nf(tpsMin(), 0)} tok/s"><i style="width:${Math.min(100, t / tpsMin() / 1.5 * 100).toFixed(1)}%"></i><b></b></span>`;
+const ttftTxt = t => t == null || !isFinite(t) ? '–' : t < 1 ? nf(t * 1000, 0) + ' ms' : nf(t, 1) + ' s';
 const fitTxt = r => r.p.fit === 'ok' ? (r.u > 1 ? `cluster ${r.u} strojů` : 'vejde se') : r.p.fit === 'off' ? `offload ${nf(r.p.off * 100, 0)} % do RAM` : 'nevejde se';
 function fitBadge(r) {
   if (r.api) return '<span class="b ok">API</span>';
@@ -179,6 +187,7 @@ const COLS = [
   ['mem', 'Paměť', 'r', r => r.api ? -1 : r.h.mem * r.u],
   ['fit', 'Vejde se?', '', fitRank],
   ['tps1', 'tok/s · 1 uživ.', 'r', r => usable(r) ? r.p.tps1 : -1],
+  ['ttft', '1. token', 'r', r => usable(r) ? r.p.ttft : Infinity],
   ['tpsAgg', 'tok/s · celkem', 'r', r => usable(r) ? r.p.tpsAgg : -1],
   ['buy', 'Pořízení / sazba', 'r', r => r.buy ?? (r.h.rent ? rentRate(calc.cs, r.h, r.u).v * (r.h.rent.month ? 1 : calc.cs.hours) : -1)],
   ['month', 'Kč / měsíc', 'r', r => r.month],
@@ -198,7 +207,8 @@ function compute() {
   const m = model.m, q = QUANTS.find(x => x.id === $('quant').value) || QUANTS[6], s = scen(), mem = memory(m, q, s), cs = costs();
   rows = evalHw(m, q, s, mem, cs).sort((a, b) => fitRank(a) - fitRank(b) || a.month - b.month);
   const cheapest = (g, test) => rows.filter(r => g.includes(r.h.group) && test(r)).sort((a, b) => a.month - b.month)[0];
-  const bestOf = g => cheapest(g, r => fitsVram(r) && r.u === 1) || cheapest(g, fitsVram) || cheapest(g, runs);
+  // přednost má hardware s požadovanou rychlostí, pak jeden stroj před clusterem
+  const bestOf = g => cheapest(g, r => fast(r) && fitsVram(r) && r.u === 1) || cheapest(g, r => fast(r) && fitsVram(r)) || cheapest(g, r => fitsVram(r) && r.u === 1) || cheapest(g, fitsVram) || cheapest(g, runs);
   const recs = [
     ['Nejlevnější vlastní', bestOf(OWNED)],
     ['Nejlevnější pronájem', bestOf(RENTED)],
@@ -242,10 +252,10 @@ function draw() {
   if (!calc) return;
   const { recs, cs, s } = calc;
   if (!selHw || !selectedRow()) selHw = recs[0]?.[1].h.id || rows[0]?.h.id;
-  $('recs').innerHTML = recs.map(([k, r]) => `<div class="rec${r.h.id === selHw ? ' sel' : ''}" data-id="${esc(r.h.id)}" tabindex="0" role="button"><div class="k">${k}</div><div class="n">${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}</div><div class="sub">${esc(r.h.sub || '')}</div><div class="p">${kc(r.month)} / měs.</div><div class="sub">${r.api ? 'při zadaném objemu tokenů' : `${nf(r.p.tps1, 0)} tok/s pro 1 uživatele · ${fitTxt(r)}`}</div></div>`).join('') || '<p>Model se nevejde na žádný hardware v číselníku.</p>';
+  $('recs').innerHTML = recs.map(([k, r]) => `<div class="rec${r.h.id === selHw ? ' sel' : ''}" data-id="${esc(r.h.id)}" tabindex="0" role="button"><div class="k">${k}</div><div class="n">${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}</div><div class="sub">${esc(r.h.sub || '')}</div><div class="p">${kc(r.month)} / měs.</div><div class="sub">${r.api ? 'při zadaném objemu tokenů' : `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, 0)} tok/s</span> pro 1 uživatele${fast(r) ? '' : ` (požadavek ${nf(tpsMin(), 0)})`} · ${fitTxt(r)}`}</div>${r.api ? '' : meter(r.p.tps1)}</div>`).join('') || '<p>Model se nevejde na žádný hardware v číselníku.</p>';
 
-  const col = COLS.find(c => c[0] === sortK) || COLS[6];
-  const shown = rows.filter(r => (group === 'all' || r.h.group === group) && (!$('onlyfit').checked || runs(r)))
+  const col = COLS.find(c => c[0] === sortK) || COLS.find(c => c[0] === 'month');
+  const shown = rows.filter(r => (group === 'all' || r.h.group === group) && (!$('onlyfit').checked || runs(r)) && (!$('onlyfast').checked || r.api || fast(r)))
     .map(r => [col[3](r), r]).sort(([x, a], [y, b]) => (x < y ? -1 : x > y ? 1 : 0) * sortDir || a.month - b.month).map(([, r]) => r);
   $('hwt').tHead.rows[0].innerHTML = COLS.map(([k, n, cl]) => `<th class="${cl}" aria-sort="${k === sortK ? (sortDir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="th" data-k="${k}">${n}</button></th>`).join('');
   const L = COLS.map(c => esc(c[1]));
@@ -255,16 +265,16 @@ function draw() {
       `<b>${r.u > 1 ? r.u + '× ' : ''}${esc(h.name)}</b><div class="sub">${esc(h.sub || '')}</div>`,
       r.api ? '–' : gb(h.mem * r.u * 1e9),
       fitBadge(r),
-      usable(r) ? `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)}</span>` : '–',
+      usable(r) ? `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)}</span>${meter(r.p.tps1)}` : '–',
+      usable(r) ? ttftTxt(r.p.ttft) : '–',
       usable(r) ? nf(r.p.tpsAgg, 0) : '–',
       r.buy ? kc(r.buy) : rr ? kc(rr.v) + rr.unit : '–',
       `<b>${kc(r.month)}</b>`,
       r.per1M == null ? '–' : kc(r.per1M)
     ];
     return `<tr data-id="${esc(h.id)}" class="${h.id === selHw ? 'sel' : ''}">${cells.map((c, i) => `<td class="${COLS[i][2]}" data-l="${L[i]}">${c}</td>`).join('')}</tr>`;
-  }).join('') || '<tr><td colspan="8">V této skupině nic nevyhovuje. Zkuste nižší kvantizaci, kratší kontext nebo méně uživatelů.</td></tr>';
-  const sel = selectedRow(), t = sel && !sel.api ? sel.p.ttft : null;
-  $('hwFoot').textContent = `Ceny ${cs.vat ? 's DPH' : 'bez DPH'} v Kč, kurz ${HW.rates.date}: 1 € = ${nf(cs.rate.EUR, 3)} Kč, 1 $ = ${nf(cs.rate.USD, 3)} Kč. U API je Kč / 1M cena výstupních tokenů. Rychlosti jsou odhad pro generování, první token u promptu ${nf(s.prompt)} tokenů trvá na vybraném stroji ${t ? (t < 1 ? nf(t * 1000, 0) + ' ms' : nf(t, 1) + ' s') : '–'}.`;
+  }).join('') || '<tr><td colspan="9">V této skupině nic nevyhovuje. Zkuste nižší kvantizaci, kratší kontext nebo méně uživatelů.</td></tr>';
+  $('hwFoot').textContent = `Ceny ${cs.vat ? 's DPH' : 'bez DPH'} v Kč, kurz ${HW.rates.date}: 1 € = ${nf(cs.rate.EUR, 3)} Kč, 1 $ = ${nf(cs.rate.USD, 3)} Kč. U API je Kč / 1M cena výstupních tokenů. Rychlosti jsou odhad pro generování; „1. token“ je čas zpracování promptu o ${nf(s.prompt)} tokenech.`;
   renderSw();
 }
 
@@ -291,8 +301,8 @@ function renderSw() {
   if (r.api) {
     const a = r.api;
     req.push(...(a.notes || []).map(esc));
-    cmds.push(['curl', `curl ${a.endpoint}/chat/completions \\\n  -H "Authorization: Bearer $API_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model": "…", "messages": [{"role": "user", "content": "Ahoj"}]}'`]);
-    cmds.push(['Python (OpenAI SDK)', `from openai import OpenAI\nclient = OpenAI(base_url="${a.endpoint}", api_key="…")\nr = client.chat.completions.create(model="…", messages=[{"role": "user", "content": "Ahoj"}])`]);
+    if (a.endpoint) cmds.push(['curl', `curl ${a.endpoint}/chat/completions \\\n  -H "Authorization: Bearer $API_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model": "…", "messages": [{"role": "user", "content": "Ahoj"}]}'`]);
+    if (a.endpoint) cmds.push(['Python (OpenAI SDK)', `from openai import OpenAI\nclient = OpenAI(base_url="${a.endpoint}", api_key="…")\nr = client.chat.completions.create(model="…", messages=[{"role": "user", "content": "Ahoj"}])`]);
   } else if (h.kind === 'apple') {
     const bits = q.mlx || 8, mlx = repoOf('mlx' + bits) || repoOf('mlx4') || repoOf('mlx8');
     req.push(`macOS 26 (Tahoe) nebo novější, čip ${esc(h.chip || 'Apple Silicon')}.`);
@@ -309,13 +319,19 @@ function renderSw() {
     req.push('Váhy BF16 nebo FP8 (TPU7x). GGUF, AWQ a NVFP4 na TPU nefungují.');
     if (fresh) req.push(`Model je nový (${esc(csDate(model.entry.meta.created))}), ověřte podporu architektury <code>${esc(m.type)}</code> ve vLLM TPU.`);
     cmds.push(['vLLM na TPU', `docker run --privileged --net host --shm-size=16G vllm/vllm-tpu:latest \\\n  vllm serve ${id} --tensor-parallel-size ${h.n * r.u} --max-model-len ${ctx} --max-num-seqs ${s.users}`]);
-  } else if (h.vendor === 'amd') {
+  } else if (h.kind === 'npu') {
+    req.push('AWS Neuron SDK (Inferentia2) a vLLM s backendem Neuron (Deep Learning AMI / kontejner Neuron DLC). Model se předem kompiluje pro Neuron, podporované jsou hlavně rozšířené architektury.');
+    req.push('Váhy BF16. GGUF, AWQ, FP8 a NVFP4 na Inferentii nefungují.');
+    if (fresh) req.push(`Model je nový (${esc(csDate(model.entry.meta.created))}), ověřte podporu architektury <code>${esc(m.type)}</code> v Neuron SDK.`);
+    cmds.push(['vLLM na Inferentii (Neuron)', `vllm serve ${id} --device neuron --tensor-parallel-size ${h.n * 2} --max-model-len ${ctx} --max-num-seqs ${s.users}`]);
+  } else if (h.vendor === 'amd' && !h.rocm) {
     req.push(`Runtime: <b>llama.cpp</b> s backendem Vulkan (nejspolehlivější) nebo ROCm, případně <b>LM Studio</b> / <b>Ollama</b>. Formát GGUF ${ggufQ}. vLLM a FP8/NVFP4 tu nemají smysl.`);
     if (r.u > 1) req.push('Dva stroje: llama.cpp RPC (<code>rpc-server</code>) přes 5–10 GbE / USB4, rychlost klesne.');
     req.push(disk);
     cmds.push(['llama.cpp (Vulkan)', `cmake -B build -DGGML_VULKAN=ON && cmake --build build -j\n${llama('./build/bin/llama-server')}`], ollama);
   } else {
-    req.push(`Linux (Ubuntu 22.04/24.04), NVIDIA driver ${h.blackwell || h.fp4 ? '≥ 570 a CUDA ≥ 12.8 (Blackwell)' : '≥ 550 a CUDA ≥ 12.4'}, Docker s NVIDIA Container Toolkit.`);
+    req.push(h.rocm ? 'Linux (Ubuntu 22.04/24.04), AMD ROCm ≥ 6.4 (MI300X/MI325X) nebo ≥ 7 (MI350X), Docker s přístupem k /dev/kfd a /dev/dri.'
+      : `Linux (Ubuntu 22.04/24.04), NVIDIA driver ${h.blackwell || h.fp4 ? '≥ 570 a CUDA ≥ 12.8 (Blackwell)' : '≥ 550 a CUDA ≥ 12.4'}, Docker s NVIDIA Container Toolkit.`);
     if (r.p.fit === 'off') {
       req.push(m.E ? `Model se nevejde do VRAM: použijte <b>llama.cpp</b> a odložte ${nf(r.p.off * 100, 0)} % vah (MoE expertů) do systémové RAM přes <code>--n-cpu-moe ${nCpuMoe}</code>. Rychlost pak určuje propustnost RAM.` : `Model se nevejde do VRAM: <b>llama.cpp</b> s částečným offloadem vrstev (<code>-ngl ${nf(ngl)}</code> z ${nf(m.L)}). U dense modelu je to výrazně pomalé.`);
       req.push(`Systémová RAM: min. ${gb(mem.W * r.p.off + 16e9)}.`);
@@ -335,7 +351,8 @@ function renderSw() {
     if (q.vllm && r.p.fit !== 'off') {
       const repo = q.repo ? (repoOf(q.repo) || (q.id === 'fp8' ? id : `<${q.repo.toUpperCase()} repo pro ${name}>`)) : id;
       const qArg = q.id === 'fp8' && !repoOf('fp8') ? ' \\\n  --quantization fp8' : '';
-      cmds.push(['vLLM (OpenAI API na portu 8000)', `docker run --gpus all --ipc=host -p 8000:8000 \\\n  -v ~/.cache/huggingface:/root/.cache/huggingface \\\n  vllm/vllm-openai:latest \\\n  --model ${repo} \\\n  --tensor-parallel-size ${h.n} ${r.u > 1 ? `--pipeline-parallel-size ${r.u} ` : ''}--max-model-len ${ctx} --max-num-seqs ${s.users} \\\n  --gpu-memory-utilization 0.92${s.kvBytes <= 1 ? ' --kv-cache-dtype fp8' : ''}${qArg}`]);
+      const docker = h.rocm ? 'docker run --device /dev/kfd --device /dev/dri --group-add video --ipc=host -p 8000:8000 \\\n  -v ~/.cache/huggingface:/root/.cache/huggingface \\\n  rocm/vllm:latest vllm serve \\\n' : 'docker run --gpus all --ipc=host -p 8000:8000 \\\n  -v ~/.cache/huggingface:/root/.cache/huggingface \\\n  vllm/vllm-openai:latest \\\n';
+      cmds.push([h.rocm ? 'vLLM na ROCm (OpenAI API na portu 8000)' : 'vLLM (OpenAI API na portu 8000)', `${docker}  --model ${repo} \\\n  --tensor-parallel-size ${h.n} ${r.u > 1 ? `--pipeline-parallel-size ${r.u} ` : ''}--max-model-len ${ctx} --max-num-seqs ${s.users} \\\n  --gpu-memory-utilization 0.92${s.kvBytes <= 1 ? ' --kv-cache-dtype fp8' : ''}${qArg}`]);
     }
     cmds.push([q.gguf ? 'llama.cpp' : `llama.cpp (alternativa s GGUF ${ggufQ})`, llama()]);
   }
@@ -365,7 +382,7 @@ $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-g]'
 for (const f of FIELDS) $(f).addEventListener('input', () => {
   store.set('f', Object.fromEntries(FIELDS.map(k => [k, $(k).type === 'checkbox' ? $(k).checked : $(k).value])));
   if (!model) return;
-  if (f === 'onlyfit') return draw();
+  if (DRAW_ONLY.has(f)) return draw();
   compute(); if (SCEN_FIELDS.has(f)) drawModel(); draw();
 });
 midEl.addEventListener('input', e => { if (!e.isTrusted && model && midEl.value !== model.entry.id) { const x = CAT.find(c => c.id === midEl.value); if (x) pickModel(x); } });
@@ -380,11 +397,17 @@ function sources() {
     ['Google Cloud GPU VM, on-demand USD/h (europe-west4 přes gcloud-compute.com, H200/B200 us-central1)', 'https://cloud.google.com/products/compute/pricing/accelerator-optimized'],
     ['Google Cloud TPU, USD za čip-hodinu', 'https://cloud.google.com/tpu/pricing'],
     ['Google AI Hypercomputer, návody pro inference na GKE', 'https://docs.cloud.google.com/ai-hypercomputer/docs/tutorials'],
+    [`AWS EC2 on-demand USD/h (eu-central-1, H200/B200/B300 us-east-1), ${d}`, 'https://aws.amazon.com/ec2/pricing/on-demand/'],
+    ['Amazon Bedrock, USD za 1M tokenů (Standard on-demand)', 'https://aws.amazon.com/bedrock/pricing/'],
+    [`Microsoft Azure VM pay-as-you-go USD/h (Germany West Central, ND H100 v5 West Europe; Azure Retail Prices API), ${d}`, 'https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/'],
+    ['Microsoft Foundry Models, USD za 1M tokenů (Global Standard; Retail Prices API)', 'https://azure.microsoft.com/en-us/pricing/details/ai-foundry-models/'],
+    [`DigitalOcean GPU Droplets USD/h (bez DPH, převážně USA; H100 i AMS3), ${d}`, 'https://www.digitalocean.com/pricing/gpu-droplets'],
+    ['DigitalOcean Serverless Inference, USD za 1M tokenů', 'https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/'],
     ['Specifikace NVIDIA (datasheety, whitepaper Blackwell) a Google TPU', 'https://www.nvidia.com/en-us/data-center/h100/'],
     [`Kurzy ČNB ${HW.rates.date}`, HW.rates.src || 'https://www.cnb.cz']
   ];
   $('srcs').innerHTML = L.map(([t, u]) => `<li><a href="${esc(u)}">${esc(t)}</a></li>`).join('') +
-    '<li>Propustnost a výpočetní výkon: NVIDIA a Google z datasheetů (dense BF16/FP16; GeForce s FP32 akumulací). RTX PRO 5000/4000 a DGX Spark mají BF16 odvozené z udaných FP4 TOPS. Apple výkon nepublikuje: použité hodnoty vycházejí z nezávislých měření (M5 ≈ 14, M5 Max ≈ 64 TFLOPS) a jsou přepočtené na počet GPU jader. Výpočetní výkon ovlivňuje jen čas do prvního tokenu a strop při mnoha uživatelích.</li>' +
+    '<li>Propustnost a výpočetní výkon: NVIDIA a Google z datasheetů (dense BF16/FP16; GeForce s FP32 akumulací). U L40S, RTX PRO 4500, H100 NVL, B300, GB200, AMD Instinct, RTX Ada, A10 a Inferentia2 jde o obecně známé hodnoty, neověřené. RTX PRO 5000/4000 a DGX Spark mají BF16 odvozené z udaných FP4 TOPS. Apple výkon nepublikuje: použité hodnoty vycházejí z nezávislých měření (M5 ≈ 14, M5 Max ≈ 64 TFLOPS) a jsou přepočtené na počet GPU jader. Výpočetní výkon ovlivňuje jen čas do prvního tokenu a strop při mnoha uživatelích.</li>' +
     `<li>Ceny NVIDIA/AMD: snímek agregátoru Zboží.cz (nejnižší nabídky, ${d}), kolísají kvůli nedostatku pamětí. Cena hostitelského PC u samostatných GPU je odhad 45 000 Kč, spotřeba pod zátěží je odhad.</li>` +
     '<li>Aktivní parametry MoE: z názvu modelu (…-A3B), jinak z configu (vše kromě neaktivních expertů, MTP vrstev a vstupních embeddingů). U modelů s n-gramovými embeddingy (Qwen3.8-Flash-Next, DeepSeek V4.x) a u GLM-4.5-Air a MiniMax-M3 z model cards. DeepSeek-V4.1-Flash je odhad.</li>';
 }
@@ -406,14 +429,14 @@ const fieldOf = x => x.buy ? 'buy' : x.rent?.month ? 'month' : 'hour';
 const ASK = {
   buy: x => 'retail price in the Czech Republic in CZK incl. VAT' + (x.group === 'own' ? ' of the GPU card or complete system named (cheapest common offer, e.g. zbozi.cz, alza.cz)' : ' on apple.com/cz'),
   month: () => 'monthly price in EUR excl. VAT on hetzner.com',
-  hour: () => 'on-demand price of the whole VM in USD per hour, region as given (GPU + vCPU + RAM)'
+  hour: x => `on-demand (pay-as-you-go) Linux price of the whole instance/VM in USD per hour on ${({ gcp: 'Google Cloud', aws: 'AWS EC2', azure: 'Microsoft Azure', do: 'DigitalOcean' })[x.group] || 'the provider'}, region as given (GPU + vCPU + RAM)`
 };
 function refItems(g) {
-  if (g === 'api') return HW.api.map(a => ({ id: 'api:' + a.name, label: `${a.provider}: ${a.name}`, field: 'api', cur: a.cur, cur0: { pin: a.pin, pout: a.pout }, src: a.src, ask: 'price per 1M input tokens and per 1M output tokens, EUR excl. VAT' }));
+  if (g === 'api') return HW.api.map(a => ({ id: 'api:' + a.provider + ':' + a.name, label: `${a.provider}: ${a.name}`, field: 'api', cur: a.cur, cur0: { pin: a.pin, pout: a.pout }, src: a.src, ask: `price per 1M input tokens and per 1M output tokens, ${a.cur} excl. VAT, ${a.name}` }));
   return HW.hw.filter(x => x.group === g).map(x => { const f = fieldOf(x); return { id: x.id, label: `${x.name} (${x.sub})`, field: f, cur: f === 'buy' ? 'CZK' : x.rent.cur, cur0: PRICE[f].get(x), src: x.src, ask: ASK[f](x) }; });
 }
 const curSym = c => ({ CZK: 'Kč', EUR: '€', USD: '$' }[c] || c);
-const fmtCur0 = (it, v = it.cur0) => it.field === 'api' ? `${nf(v.pin, 3)} / ${nf(v.pout, 3)} €` : `${nf(v, it.field === 'hour' ? 2 : 0)} ${curSym(it.cur)}`;
+const fmtCur0 = (it, v = it.cur0) => it.field === 'api' ? `${nf(v.pin, 3)} / ${nf(v.pout, 3)} ${curSym(it.cur)}` : `${nf(v, it.field === 'hour' ? 2 : 0)} ${curSym(it.cur)}`;
 
 // sdílená data jsou nedůvěryhodná: cena musí být číslo v rozumném poměru k výchozí ceně
 const sane = (v, base) => v > 0 && base > 0 && v / base <= 2.5 && v / base >= 0.4;
@@ -424,7 +447,7 @@ function applyOverrides(o) {
   const items = OVR?.items && typeof OVR.items === 'object' ? OVR.items : {};
   for (const [id, v] of Object.entries(items)) {
     if (!v || typeof v !== 'object') continue;
-    if (id.startsWith('api:')) { const a = HW.api.find(x => 'api:' + x.name === id); if (a && sane(+v.pin, a.pin) && sane(+v.pout, a.pout)) { a.pin = +v.pin; a.pout = +v.pout; } continue; }
+    if (id.startsWith('api:')) { const a = HW.api.find(x => 'api:' + x.provider + ':' + x.name === id); if (a && sane(+v.pin, a.pin) && sane(+v.pout, a.pout)) { a.pin = +v.pin; a.pout = +v.pout; } continue; }
     const x = HW.hw.find(h => h.id === id), p = PRICE[v.field];
     if (x && p && sane(+v.value, p.get(x))) p.set(x, +v.value);
   }

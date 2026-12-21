@@ -220,7 +220,7 @@ const CAL = {
   tpEff: 0.85, tpLay: 0.04, ppEff: 0.8, cpuEff: 0.55, flEff: 0.45
 };
 function setCal(c) { for (const [k, v] of Object.entries(c || {})) if (k in CAL) CAL[k] = typeof v === 'object' ? { ...CAL[k], ...v } : v; }
-const hwClass = hw => hw.kind === 'apple' ? 'apple' : hw.kind === 'tpu' ? 'tpu' : hw.unified ? 'unified' : 'gpu';
+const hwClass = hw => hw.kind === 'apple' ? 'apple' : hw.kind === 'tpu' || hw.kind === 'npu' ? 'tpu' : hw.unified ? 'unified' : 'gpu';
 
 // Výkon na konkrétním HW (s.fill = průměrné zaplnění kontextu při generování, 0–1).
 // units > 1 = cluster stejných strojů (pipeline parallel): paměť se sčítá, rychlost zůstává na úrovni jednoho stroje.

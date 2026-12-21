@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Týdenní obnova dat kalkulačky: každé pondělí v 6:17 spustí `make weekly`. Instalace: make schedule -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>local.ai-hw-kalkulacka.weekly</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string><string>-lc</string>
+    <string>cd "__DIR__" &amp;&amp; mkdir -p log &amp;&amp; { date; make weekly; } &gt;&gt; log/weekly.log 2&gt;&amp;1</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>6</integer><key>Minute</key><integer>17</integer></dict>
+  <key>RunAtLoad</key><false/>
+</dict>
+</plist>
