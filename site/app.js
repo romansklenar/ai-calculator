@@ -342,7 +342,8 @@ function draw() {
       usable(r) ? `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)}</span>${meter(r.p.tps1)}` : '–',
       usable(r) ? ttftTxt(r.p.ttft) : '–',
       usable(r) ? nf(r.p.tpsAgg, 0) : '–',
-      r.buy ? kc(r.buy) : rr ? kc(rr.v) + rr.unit : '–',
+      // cluster: show the total and the per-machine breakdown so the multiplication is visible
+      r.buy ? kc(r.buy) + (r.u > 1 ? `<div class="sub">${r.u}× ${kc(r.buy / r.u)}</div>` : '') : rr ? kc(rr.v) + rr.unit + (r.u > 1 ? `<div class="sub">${r.u}× ${kc(rr.v / r.u)}${rr.unit}</div>` : '') : '–',
       `<b>${kc(r.month)}</b>`,
       r.per1M == null ? '–' : kc(r.per1M)
     ];
