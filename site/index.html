@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalkulačka AI hardwaru</title>
+<meta name="claude:search" content="Kalkulačka hardwaru pro provoz jazykových modelů z Hugging Face. Vyberete model, kvantizaci, délku kontextu a počet uživatelů a stránka spočítá potřebnou paměť (váhy, KV cache), odhad rychlosti, vhodný hardware s cenami (Apple Mac, Hetzner GPU servery, Google Cloud GPU/TPU, hostované API) a potřebný software. Obsahuje i srovnání existujících VRAM kalkulaček.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#e9edf1);--mute:light-dark(#566170,#9aa6b2);--line:light-dark(#dfe3e8,#2a323b);--panel:light-dark(#f4f6f8,#171d23);--y:#ffd84a;--yi:#101418;--ok:light-dark(#0f7a3d,#4fd18b);--warn:light-dark(#9a5a00,#f2b25c);--bad:light-dark(#b3261e,#ff8a80);--w:#3a5a8c;--kv:#d9822b;--st:#7a4bb5;--ov:#8a949e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.5vw,48px);line-height:1.05;margin:0 0 8px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3vw,34px);line-height:1.1;margin:0 0 6px;font-weight:800;letter-spacing:-.01em}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+a{color:inherit;text-underline-offset:3px}
+.lead{color:var(--mute);font-size:17px}
+.small{font-size:13px;color:var(--mute)}
+label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:4px}
+input,select,textarea,button{font:inherit;font-size:16px;color:var(--ink)}
+input,select,textarea{width:100%;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;background-color:var(--bg);line-height:1.3}
+input,select{height:44px}
+select{appearance:none;-webkit-appearance:none;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238a949e' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.ctl>div{display:flex;flex-direction:column;justify-content:flex-end}
+th button.th{all:unset;cursor:pointer;display:inline-flex;gap:4px;align-items:center;min-height:32px}
+th button.th:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+th button.th::after{content:'↕';opacity:.35;font-size:12px}
+th[aria-sort=ascending] button.th::after{content:'↑';opacity:1}
+th[aria-sort=descending] button.th::after{content:'↓';opacity:1}
+th.r button.th{justify-content:flex-end}
+.upd{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:18px}
+.upd>div{min-width:200px}
+.sp{font-weight:800}.s1{color:var(--bad)}.s2{color:var(--warn)}.s3{color:var(--ok)}
+:root{--w2:light-dark(#2f5fb3,#8fb4ff)}.s4{color:var(--w2)}
+details.speed{margin-top:22px;border-top:1px solid var(--line);padding-top:8px}
+details.speed summary{cursor:pointer;font-weight:800;font-size:18px;min-height:44px;display:flex;align-items:center}
+.scale>div{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+#refPanel{border:1.5px solid var(--ink);border-radius:14px;padding:16px;margin:12px 0;background:var(--bg)}
+#refPanel .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+textarea{min-height:110px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+button{min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px;color:var(--ink);font-weight:500}
+.chk input{width:22px;min-height:22px;height:22px}
+.grid{display:grid;gap:14px}
+.ctl{grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr))}
+.pick{position:relative;max-width:760px}
+#list{position:absolute;z-index:5;left:0;right:0;top:100%;margin:4px 0 0;padding:6px;list-style:none;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;max-height:360px;overflow:auto;box-shadow:0 12px 32px rgba(0,0,0,.18)}
+#list li{padding:10px 12px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:12px}
+#list li[aria-selected=true],#list li:hover{background:var(--panel)}
+#list .m{color:var(--mute);font-size:13px;white-space:nowrap}
+.top{border-bottom:1px solid var(--line)}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.fig{background:var(--y);color:var(--yi);border-radius:16px;padding:clamp(18px,2.5vw,28px)}
+.fig .big{font-size:clamp(48px,7vw,84px);font-weight:800;line-height:1;letter-spacing:-.03em}
+.fig .cap{font-weight:600;margin-top:6px}
+.bar{display:flex;height:34px;border-radius:8px;overflow:hidden;margin:18px 0 8px;background:rgba(16,20,24,.12)}
+.bar span{display:block;height:100%}
+.keys{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;font-weight:600}
+.keys i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+dl.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:12px 18px;margin:18px 0 0}
+dl.facts dt{font-size:13px;color:var(--mute);font-weight:600}
+dl.facts dd{margin:0;font-weight:700;font-size:17px}
+.recs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;margin-top:18px}
+.rec{border:1.5px solid var(--line);border-radius:14px;padding:16px;cursor:pointer;background:var(--bg)}
+.rec.sel{border-color:var(--ink)}
+.rec .k{font-size:13px;font-weight:700;color:var(--mute)}
+.rec .n{font-size:18px;font-weight:800;margin:4px 0}
+.rec .p{font-size:24px;font-weight:800}
+.panel{background:var(--panel)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:700;white-space:nowrap}
+td.r,th.r{text-align:right;white-space:nowrap}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--panel)}
+tbody tr.sel{outline:2px solid var(--ink);outline-offset:-2px}
+.panel tbody tr:hover{background:var(--bg)}
+.b{display:inline-block;padding:2px 8px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}
+.b.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.b.off{color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent)}
+.b.no{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.b.cl{color:var(--w);background:color-mix(in srgb,var(--w) 14%,transparent)}
+.sub{color:var(--mute);font-size:13px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+ul.req{padding-left:18px;margin:8px 0}
+ul.req li{margin:6px 0}
+pre{background:#101418;color:#e9edf1;padding:14px;border-radius:12px;overflow-x:auto;font-size:13px;line-height:1.5;margin:6px 0 4px;white-space:pre}
+.cmd{margin:14px 0}
+.cmd .h{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.cmd button{min-height:36px;padding:4px 12px;font-size:14px}
+details.cust{margin-top:12px;max-width:760px}
+details.cust summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.cg{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.note{border-left:4px solid var(--y);padding:4px 12px;margin:10px 0;color:var(--ink)}
+.nav{display:flex;gap:18px;flex-wrap:nowrap;font-weight:700;font-size:15px;margin-top:14px}
+.nav a{flex:none;text-decoration:none;border-bottom:2px solid transparent;padding:6px 0}
+.nav a:hover{border-color:var(--ink)}
+code{overflow-wrap:anywhere;font-size:.92em}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td.r{text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:600}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.bar span{transition:width .25s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top">
+<div class="wrap">
+  <h1>Kalkulačka AI hardwaru</h1>
+  <p class="lead">Vyberte model z Hugging Face a zátěž. Kalkulačka spočítá paměť, rychlost a měsíční cenu provozu na Macu, GPU serveru Hetzner, Google Cloudu nebo přes hostované API a doporučí potřebný software.</p>
+  <div class="pick">
+    <label for="q">Model z Hugging Face</label>
+    <input id="q" type="search" autocomplete="off" placeholder="Hledat model, např. qwen4, gpt-oss, gemma" role="combobox" aria-expanded="false" aria-controls="list">
+    <ul id="list" role="listbox" hidden></ul>
+  </div>
+  <details class="cust" id="custWrap">
+    <summary>Model, který v seznamu není: načíst config.json z Hugging Face</summary>
+    <p class="small">Stránka běží v izolovaném rámci a nemůže sama volat API Hugging Face. Zadejte ID modelu, otevřete oba odkazy a obsah vložte níže. Stačí i jen config.json, počet parametrů se pak odhadne.</p>
+    <div class="grid cg">
+      <div><label for="hfid">ID modelu (org/název)</label><input id="hfid" placeholder="např. Qwen/Qwen3.5-27B"></div>
+      <div class="small" id="hflinks" style="align-self:end">Odkazy se objeví po zadání ID.</div>
+    </div>
+    <div class="grid cg" style="margin-top:12px">
+      <div><label for="pcfg">Obsah config.json</label><textarea id="pcfg" placeholder='{"model_type": "...", "num_hidden_layers": ...}'></textarea></div>
+      <div><label for="papi">Volitelně: odpověď API (safetensors, přesný počet parametrů)</label><textarea id="papi" placeholder='{"safetensors": {"total": ...}}'></textarea></div>
+    </div>
+    <div class="grid ctl" style="margin-top:12px">
+      <div><label for="ptot">Celkem parametrů (mld., volitelné)</label><input id="ptot" type="number" min="0" step="0.1"></div>
+      <div><label for="pact">Aktivních parametrů (mld., volitelné)</label><input id="pact" type="number" min="0" step="0.1"></div>
+      <div style="align-self:end"><button id="pload" type="button">Načíst model</button></div>
+    </div>
+    <p class="small" id="perr" role="status"></p>
+  </details>
+  <nav class="nav scroll" aria-label="Sekce"><a href="#vysledek">Výsledek</a><a href="#hardware">Hardware a ceny</a><a href="#software">Software</a><a href="#kalkulacky">Existující kalkulačky</a><a href="#metodika">Metodika a zdroje</a></nav>
+</div>
+</header>
+
+<section class="band" id="vysledek">
+<div class="wrap">
+  <div class="grid ctl" style="margin-bottom:22px">
+    <div><label for="quant">Kvantizace vah</label><select id="quant"></select></div>
+    <div><label for="ctx">Kontext na uživatele</label><select id="ctx"></select></div>
+    <div><label for="users">Souběžní uživatelé</label><input id="users" type="number" min="1" max="512" value="4"></div>
+    <div><label for="kv">Přesnost KV cache</label><select id="kv"><option value="2">FP16 / BF16</option><option value="1">FP8 / Q8</option><option value="0.5625">Q4</option></select></div>
+    <div><label for="prompt">Délka promptu (tokeny)</label><input id="prompt" type="number" min="1" value="4000"></div>
+  </div>
+  <div class="hero">
+    <div class="fig" aria-live="polite">
+      <div class="cap" id="figTitle">Potřebná paměť (VRAM / unified)</div>
+      <div class="big" id="need">–</div>
+      <div class="cap" id="figSub"></div>
+      <div class="bar" id="bar"></div>
+      <div class="keys" id="keys"></div>
+    </div>
+    <div>
+      <h2 id="mName">–</h2>
+      <div class="sub" id="mSub"></div>
+      <dl class="facts" id="facts"></dl>
+      <p class="small" id="mNotes" style="margin-top:12px"></p>
+    </div>
+  </div>
+  <div class="recs" id="recs"></div>
+</div>
+</section>
+
+<section class="band panel" id="hardware">
+<div class="wrap">
+  <h2>Hardware a ceny</h2>
+  <p class="lead" id="hwLead">Řazení změníte kliknutím na záhlaví sloupce. Kliknutím na řádek zobrazíte software a příkazy pro daný stroj.</p>
+  <div class="grid ctl">
+    <div><label for="hours">Provoz</label><select id="hours"><option value="730">Nonstop (730 h/měs.)</option><option value="352">16 h denně (352 h)</option><option value="176">Pracovní doba (176 h)</option><option value="40">Občasně (40 h)</option></select></div>
+    <div><label for="util">Vytížení v provozu (%)</label><input id="util" type="number" min="1" max="100" value="30"></div>
+    <div><label for="amort">Odpis HW (měsíce)</label><input id="amort" type="number" min="1" value="36"></div>
+    <div><label for="kwh">Elektřina (Kč/kWh)</label><input id="kwh" type="number" min="0" step="0.1" value="6"></div>
+    <div><label for="vat">Ceny</label><select id="vat"><option value="0">Bez DPH</option><option value="1">S DPH 21 %</option></select></div>
+    <div><label for="eur">Kurz EUR (Kč)</label><input id="eur" type="number" step="0.001"></div>
+    <div><label for="usd">Kurz USD (Kč)</label><input id="usd" type="number" step="0.001"></div>
+    <div><label for="gbp">Kurz GBP (Kč)</label><input id="gbp" type="number" step="0.001"></div>
+    <div><label for="tin">API vstup (mil. tokenů/měs.)</label><input id="tin" type="number" min="0" value="200"></div>
+    <div><label for="tout">API výstup (mil. tokenů/měs.)</label><input id="tout" type="number" min="0" value="20"></div>
+  </div>
+  <div class="upd">
+    <div><label for="refGroup">Aktualizovat ceny z webu</label><select id="refGroup"><option value="rates">Kurzy ČNB</option><option value="apple">Apple Mac</option><option value="own">Vlastní PC / GPU</option><option value="hetzner">Hetzner</option><option value="gcp">Google Cloud</option><option value="api">Hostované API</option></select></div>
+    <button id="refresh" type="button">Vyhledat aktuální ceny</button>
+    <button id="refReset" type="button" class="ghost" hidden>Vrátit výchozí ceny</button>
+  </div>
+  <p class="small" id="refStatus" role="status"></p>
+  <div id="refPanel" hidden></div>
+  <div class="tabs" role="group" aria-label="Filtr skupin" id="tabs"></div>
+  <label class="chk"><input type="checkbox" id="onlyfit" checked> Jen hardware, na kterém model poběží (i jako cluster)</label>
+  <div class="scroll"><table class="stack" id="hwt"><thead><tr></tr></thead><tbody></tbody></table></div>
+  <p class="small" id="hwFoot"></p>
+  <details class="speed" open>
+    <summary>Jak číst rychlost tok/s</summary>
+    <div class="two">
+      <div>
+        <p><b>tok/s · 1 uživ.</b> je rychlost, jakou model píše odpověď jednomu člověku. Token je kousek slova: anglicky zhruba ¾ slova, česky obvykle 2–3 tokeny na slovo, protože tokenizéry jsou trénované hlavně na angličtině. <b>tok/s · celkem</b> je součet pro všechny souběžné uživatele, tedy propustnost serveru.</p>
+        <p>Člověk čte zhruba 4–5 slov za sekundu, česky tedy asi 10–12 tok/s. Odpověď o 500 tokenech trvá při 20 tok/s 25 s, při 80 tok/s 6 s. Reasoning modely a kódovací agenti před odpovědí „přemýšlí“ tisíce tokenů, takže potřebují mnohem víc.</p>
+        <p>Druhá důležitá veličina je <b>čas do prvního tokenu</b> (zpracování promptu). U dlouhých dokumentů, RAG a agentů s velkým kontextem bývá rozhodující: viz poznámka pod tabulkou.</p>
+      </div>
+      <div class="scale">
+        <div><span class="sp s1">&lt; 10</span> <b>Pomalé.</b> Pomalejší než čtení, hodí se jen pro dávkové úlohy na pozadí.</div>
+        <div><span class="sp s2">10–25</span> <b>Použitelné pro chat.</b> Stíháte číst, ale dlouhé odpovědi a reasoning modely zdržují.</div>
+        <div><span class="sp s3">25–60</span> <b>Plynulá práce.</b> Chat, sumarizace, kratší kód bez čekání.</div>
+        <div><span class="sp s4">60+</span> <b>Rychlé.</b> Reasoning modely, kódovací agenti, interaktivní nástroje.</div>
+        <p class="small">Pro srovnání: hostované API velkých poskytovatelů obvykle generují 50–150 tok/s.</p>
+      </div>
+    </div>
+  </details>
+  <details class="speed">
+    <summary>Ověření odhadu proti publikovaným benchmarkům</summary>
+    <p class="small" id="benchLead"></p>
+    <div class="scroll"><table class="stack" id="bench"><thead><tr><th>Hardware</th><th>Model</th><th class="r">Měřeno</th><th class="r">Odhad</th><th class="r">Odchylka</th><th>Zdroj</th></tr></thead><tbody></tbody></table></div>
+  </details>
+</div>
+</section>
+
+<section class="band" id="software">
+<div class="wrap">
+  <h2 id="swTitle">Software</h2>
+  <p class="lead" id="swLead"></p>
+  <div class="two">
+    <div><h3>Požadavky</h3><ul class="req" id="req"></ul></div>
+    <div id="cmds"></div>
+  </div>
+</div>
+</section>
+
+<section class="band panel" id="kalkulacky">
+<div class="wrap">
+  <h2>Existující kalkulačky a co jim chybí</h2>
+  <p class="lead">Většina veřejných kalkulaček počítá váhy podle počtu parametrů a KV cache, jako by šlo o klasický transformer. U MoE a hybridní attention proto výrazně přeceňují paměť pro dlouhý kontext a nepočítají cenu.</p>
+  <div class="scroll"><table class="stack" id="calcs"><thead><tr><th>Nástroj</th><th>Typ</th><th>Co umí</th><th>Omezení</th></tr></thead><tbody></tbody></table></div>
+</div>
+</section>
+
+<section class="band" id="metodika">
+<div class="wrap">
+  <h2>Metodika a zdroje</h2>
+  <div class="two">
+    <div>
+      <h3>Jak se počítá paměť</h3>
+      <ul class="req">
+        <li><b>Váhy</b> = skutečná velikost souborů dané kvantizace na Hugging Face (GGUF, MLX, FP8, AWQ, NVFP4), kde existuje. Jinak všechny parametry × bity na váhu ÷ 8. U MoE se načítají všichni experti, nejen aktivní.</li>
+        <li><b>KV cache</b> = tokeny kontextu × uživatelé × bajty na token. Bajty na token se počítají jen z vrstev s plnou attention. Sliding-window vrstvy drží jen okno, lineární vrstvy (Gated DeltaNet, KDA, Mamba) mají místo cache konstantní stav. U MLA (DeepSeek, Kimi, GLM) se ukládá komprimovaný latentní vektor (kv_lora_rank + rope).</li>
+        <li><b>Rezerva runtime</b> = 1 GB + 6 % vah: CUDA/Metal kontext, aktivace, buffery.</li>
+        <li><b>Použitelná paměť</b>: GPU 94 % VRAM (gpu-memory-utilization). Mac 75 % unified paměti, po zvýšení limitu <code>iogpu.wired_limit_mb</code> 90 %.</li>
+      </ul>
+      <label class="chk"><input type="checkbox" id="wired"> Na Macu počítat se zvýšeným limitem GPU paměti (90 %)</label>
+      <h3 style="margin-top:16px">Jak se počítá rychlost a cena</h3>
+      <ul class="req">
+        <li><b>Generování</b> je omezené propustností paměti: čas kroku = (čtené váhy + KV cache) ÷ (propustnost × účinnost) + režie na vrstvu. Účinnost a režie jsou kalibrované na publikovaných benchmarcích llama.cpp a MLX (viz ověření u tabulky). U MoE se čtou jen aktivní experti, s více uživateli se podíl dotčených expertů zvyšuje. Strop výpočtu = 2 × aktivní parametry × uživatelé ÷ (TFLOPS × 0,45).</li>
+        <li><b>Offload</b> (llama.cpp <code>--n-cpu-moe</code>): část vah v systémové RAM se čte rychlostí RAM.</li>
+        <li><b>Cluster</b>: když se model nevejde na jeden stroj, kalkulačka zkusí 2–4 stejné (pipeline parallel, ztráta 20 %).</li>
+        <li><b>Kč / měsíc</b>: vlastní HW = cena ÷ odpis + elektřina, pronájem = hodinová sazba × hodiny (Hetzner měsíční paušál + setup ÷ odpis), API = tokeny × cena.</li>
+        <li><b>Kč / 1M tokenů</b> = měsíční náklad ÷ (celková propustnost × hodiny × vytížení).</li>
+      </ul>
+      <p class="note">Rychlost generování odpovídá benchmarkům v průměru na ±10 %, paměť na ±10 %. Rychlost zpracování promptu a provoz s mnoha uživateli jsou hrubší odhad. Před nákupem ověřte na cílovém HW a s konkrétním runtime.</p>
+    </div>
+    <div>
+      <h3>Zdroje dat</h3>
+      <ul class="req" id="srcs"></ul>
+    </div>
+  </div>
+</div>
+</section>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
