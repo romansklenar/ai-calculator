@@ -1393,7 +1393,6 @@
 }
 }
 },
-"llava-hf/llava-1.5-7b-hf": {},
 "microsoft/phi-4": {
 "gguf": {
 "repo": "unsloth/phi-4-GGUF",
@@ -1973,6 +1972,18 @@
 "nvfp4": {
 "repo": "nvidia/Muse-Glimmer-30B-NVFP4",
 "size": 24669833304
+}
+},
+"thinkingmachines/Inkling-2-Mini": {
+"gguf": {
+"repo": "unsloth/Inkling-2-Mini-GGUF",
+"sizes": {
+"Q8_0": 503889952
+}
+},
+"mlx4": {
+"repo": "mlx-community/Inkling-2-Mini-4bit",
+"size": 17308486976
 }
 }
 }
