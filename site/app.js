@@ -68,7 +68,7 @@ function pickModel(entry) {
   const maxIdx = Math.max(1, CTX.filter(c => c <= model.m.maxCtx).length);
   [...$('ctx').options].forEach((o, i) => o.disabled = i >= maxIdx);
   if (+$('ctx').value > model.m.maxCtx) $('ctx').value = String(CTX[maxIdx - 1]);
-  selHw = null; render();
+  selHw = null; render(); renderModels();
 }
 
 // Vyhledávání: popisky položek se počítají jednou
@@ -404,6 +404,8 @@ function sources() {
     [`DigitalOcean GPU Droplets USD/h (bez DPH, převážně USA; H100 i AMS3), ${d}`, 'https://www.digitalocean.com/pricing/gpu-droplets'],
     ['DigitalOcean Serverless Inference, USD za 1M tokenů', 'https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/'],
     ['Specifikace NVIDIA (datasheety, whitepaper Blackwell) a Google TPU', 'https://www.nvidia.com/en-us/data-center/h100/'],
+    ['Epoch AI: Epoch Capabilities Index (CC-BY 4.0)', 'https://epoch.ai/benchmarks'],
+    ['LMArena: leaderboard dataset (CC-BY 4.0)', 'https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset'],
     [`Kurzy ČNB ${HW.rates.date}`, HW.rates.src || 'https://www.cnb.cz']
   ];
   $('srcs').innerHTML = L.map(([t, u]) => `<li><a href="${esc(u)}">${esc(t)}</a></li>`).join('') +
@@ -542,6 +544,75 @@ function renderBench(B) {
   const name = id => HW.hw.find(h => h.id === id)?.name || id;
   $('bench').tBodies[0].innerHTML = B.map(b => `<tr><td>${esc(name(b.hw))}</td><td>${esc(b.model)} · ${esc(b.q)}<div class="sub">${esc(b.note)}</div></td><td class="r">${nf(b.tps, 0)}</td><td class="r">${nf(b.pred, 0)}</td><td class="r">${nf((b.pred / b.tps - 1) * 100, 0)} %</td><td>${srcLink(b.src)}</td></tr>`).join('');
 }
+
+// ---- Výběr modelu podle potřeb ----
+// Údaje pro tabulku se počítají jednou na položku: paměť pro Q4 a 8k kontext, 1 uživatel
+const MSCEN = { ctx: 8192, users: 1, kvBytes: 2, prompt: 1000, wired: false, fill: 0.5 };
+const minfo = e => e._mi ??= (() => {
+  const m = modelFromEntry(e), q = QUANTS.find(x => x.id === 'q4');
+  return { m, need: memory(m, q, MSCEN).need, lic: String(e.meta?.license || '').toLowerCase() };
+})();
+const OPEN_LIC = /^(apache-2\.0|mit|bsd|openrail)/;
+let msortK = store.get('msortK') || 'eci', msortDir = store.get('msortDir') || -1;
+const benchDefs = () => Array.isArray(HW.bench) ? HW.bench : [];
+const bval = (e, k) => { const v = e.b?.[k]; return typeof v === 'number' && isFinite(v) ? v : null; };
+function mcols() {
+  return [
+    ['name', 'Model', '', e => e.id.toLowerCase()],
+    ['pop', 'Popularita', 'r', e => e.meta?.pop || 999 - Math.log10((e.meta?.likes || 0) + 1)],
+    ...benchDefs().map(b => [b.key, b.name, 'r', e => bval(e, b.key) ?? -Infinity]),
+    ['params', 'Parametry', 'r', e => minfo(e).m.total],
+    ['ctx', 'Kontext', 'r', e => minfo(e).m.maxCtx],
+    ['caps', 'Umí', '', e => (minfo(e).m.vision ? 4 : 0) + (e.meta?.tools ? 2 : 0) + (e.meta?.thinking ? 1 : 0)],
+    ['need', 'Paměť (Q4)', 'r', e => minfo(e).need],
+    ['created', 'Vydáno', 'r', e => e.meta?.created || '']
+  ];
+}
+function modelRows() {
+  const q = $('fq').value.trim().toLowerCase(), ctx = +$('fctx').value, mem = +$('fmem').value, size = $('fsize').value;
+  return CAT.filter(e => !e.custom).filter(e => {
+    const { m, need, lic } = minfo(e), p = m.total / 1e9;
+    return (!q || e.id.toLowerCase().includes(q)) && m.maxCtx >= ctx && (!mem || need <= mem * 1e9)
+      && (!size || (size === 's' ? p < 15 : size === 'm' ? p >= 15 && p < 80 : size === 'l' ? p >= 80 && p < 400 : p >= 400))
+      && (!$('fvis').checked || m.vision) && (!$('ftools').checked || e.meta?.tools) && (!$('fthink').checked || e.meta?.thinking)
+      && (!$('fmoe').checked || m.E > 0) && (!$('flic').checked || OPEN_LIC.test(lic));
+  });
+}
+function renderModels() {
+  const cols = mcols(), col = cols.find(c => c[0] === msortK) || cols[1];
+  const list = modelRows().map(e => [col[3](e), e]).sort(([x, a], [y, b]) => (x < y ? -1 : x > y ? 1 : 0) * msortDir || a.id.localeCompare(b.id)).map(([, e]) => e);
+  $('mt').tHead.rows[0].innerHTML = cols.map(([k, n, cl]) => `<th class="${cl}" aria-sort="${k === msortK ? (msortDir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="th" data-k="${k}">${esc(n)}</button></th>`).join('');
+  const L = cols.map(c => esc(c[1])), defs = benchDefs();
+  $('mt').tBodies[0].innerHTML = list.map(e => {
+    const { m, need } = minfo(e);
+    const caps = [m.vision && 'obraz', m.audio && 'zvuk', e.meta?.tools && 'nástroje', e.meta?.thinking && 'reasoning', m.E && 'MoE'].filter(Boolean);
+    const cells = [
+      `<b>${esc(e.id)}</b><div class="sub">${esc(e.meta?.license || 'licence neuvedena')}</div>`,
+      e.meta?.pop ? `#${nf(e.meta.pop)}` : `♥ ${nf(e.meta?.likes || 0)}`,
+      ...defs.map(b => { const v = bval(e, b.key), note = e.bn?.[b.key]; return v == null ? '–' : `<span class="bs"${note ? ` title="${esc(note)}"` : ''}>${nf(v, b.dec ?? 1)}${b.unit ? `<small> ${esc(b.unit)}</small>` : ''}${/jiný checkpoint/.test(note || '') ? '<small> ≈</small>' : ''}</span>`; }),
+      `${bn(m.total)}${m.E ? `<div class="sub">aktivní ${bn(m.active)}</div>` : ''}`,
+      m.maxCtx >= 1048576 ? nf(m.maxCtx / 1048576, 0) + 'M' : nf(Math.round(m.maxCtx / 1024)) + 'k',
+      `<span class="cap2">${caps.map(c => `<span class="tag">${c}</span>`).join('') || '<span class="sub">text</span>'}</span>`,
+      gb(need),
+      esc(csDate(e.meta?.created))
+    ];
+    return `<tr data-id="${esc(e.id)}" class="${model?.entry.id === e.id ? 'sel' : ''}">${cells.map((c, i) => `<td class="${cols[i][2]}" data-l="${L[i]}">${c}</td>`).join('')}</tr>`;
+  }).join('') || `<tr><td colspan="${cols.length}">Žádný model nesplňuje filtry.</td></tr>`;
+  $('mtFoot').textContent = `${list.length} z ${CAT.filter(e => !e.custom).length} modelů. Paměť je odhad pro kvantizaci Q4 a kontext 8k pro 1 uživatele. ` +
+    defs.map(b => b.desc).join(' ') + ' Benchmarky platí pro plnou přesnost modelu, kvantizace je mírně snižuje. „≈“ = hodnota jiného checkpointu téhož modelu, „–“ = model v žebříčku není. Schopnosti „nástroje“ a „reasoning“ jsou odvozené z chat šablony modelu.';
+}
+$('mt').tHead.addEventListener('click', e => {
+  const b = e.target.closest('[data-k]'); if (!b) return;
+  const k = b.dataset.k, numeric = !['name', 'pop'].includes(k);
+  msortDir = k === msortK ? -msortDir : (numeric && k !== 'need' ? -1 : 1); msortK = k;
+  store.set('msortK', msortK); store.set('msortDir', msortDir); renderModels();
+});
+$('mt').tBodies[0].addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+  const x = CAT.find(c => c.id === tr.dataset.id); if (!x) return;
+  pickModel(x); $('vysledek').scrollIntoView();
+});
+for (const id of ['fq', 'fctx', 'fmem', 'fsize', 'fvis', 'ftools', 'fthink', 'fmoe', 'flic']) $(id).addEventListener('input', renderModels);
 
 async function boot() {
   const [c, h, b] = await Promise.all(['catalog.json', 'hardware.json', 'benchmarks.json'].map(f => fetch(f).then(r => r.json()).catch(() => null)));

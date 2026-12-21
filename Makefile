@@ -3,7 +3,7 @@
 PY   ?= python3
 NODE ?= node
 
-.PHONY: help weekly refresh data models repos rates build calibrate check publish schedule unschedule
+.PHONY: help weekly refresh data models repos meta bench rates build calibrate check publish schedule unschedule
 
 # artifact na claude.ai, do kterého se publikuje stránka
 ARTIFACT ?= 1d8f8528-a307-4d42-8242-3834d33e812f
@@ -16,6 +16,8 @@ help:
 	@echo "make data       jen stažení: models + repos + rates"
 	@echo "make models     50 nejpopulárnějších modelů z HF + scripts/curated.txt -> data/cfg/"
 	@echo "make repos      kvantizované repozitáře a velikosti souborů -> data/repos.json"
+	@echo "make meta       benchmarky (HF evalResults) a schopnosti z chat šablon -> data/meta.json"
+	@echo "make bench      Epoch Capabilities Index a LMArena Elo -> data/bench_ext.json"
 	@echo "make rates      kurzy ČNB -> data/rates.json"
 	@echo "make build      data/ -> site/catalog.json, site/hardware.json"
 	@echo "make calibrate  kalibrace rychlosti na benchmarcích -> data/calibration.json, site/benchmarks.json"
@@ -27,13 +29,19 @@ weekly: refresh check publish
 
 refresh: data calibrate
 
-data: models repos rates
+data: models repos meta bench rates
 
 models:
 	$(PY) scripts/fetch_models.py
 
 repos: models
 	$(PY) scripts/fetch_repos.py
+
+meta: models
+	$(PY) scripts/fetch_meta.py
+
+bench: models
+	$(PY) scripts/fetch_bench.py
 
 rates:
 	$(PY) scripts/fetch_rates.py
@@ -51,7 +59,7 @@ check:
 	$(NODE) --check site/app.js
 	$(NODE) --check scripts/build.js
 	$(NODE) --check scripts/calibrate.js
-	$(PY) -m py_compile scripts/common.py scripts/fetch_models.py scripts/fetch_repos.py scripts/fetch_rates.py
+	$(PY) -m py_compile scripts/common.py scripts/fetch_models.py scripts/fetch_repos.py scripts/fetch_meta.py scripts/fetch_bench.py scripts/fetch_rates.py
 	@rm -rf scripts/__pycache__
 
 # Publikace přes Claude Code v neinteraktivním režimu. Omezení: --restricted (bez nástrojů spouštějících kód,

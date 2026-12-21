@@ -36,6 +36,11 @@ th button.th::after{content:'↕';opacity:.35;font-size:12px}
 th[aria-sort=ascending] button.th::after{content:'↑';opacity:1}
 th[aria-sort=descending] button.th::after{content:'↓';opacity:1}
 th.r button.th{justify-content:flex-end}
+.cap2{display:flex;flex-wrap:wrap;gap:4px}
+.tag{display:inline-block;padding:1px 7px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--line);white-space:nowrap}
+.bs{display:block;font-weight:800}
+.bs small{font-weight:500;color:var(--mute)}
+#mt tbody tr.sel{outline:2px solid var(--ink);outline-offset:-2px}
 .upd{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:18px}
 .upd>div{min-width:200px}
 .sp{font-weight:800}.s1{color:var(--bad)}.s2{color:var(--warn)}.s3{color:var(--ok)}
@@ -150,9 +155,31 @@ code{overflow-wrap:anywhere;font-size:.92em}
     </div>
     <p class="small" id="perr" role="status"></p>
   </details>
-  <nav class="nav scroll" aria-label="Sekce"><a href="#vysledek">Výsledek</a><a href="#hardware">Hardware a ceny</a><a href="#software">Software</a><a href="#kalkulacky">Existující kalkulačky</a><a href="#metodika">Metodika a zdroje</a></nav>
+  <nav class="nav scroll" aria-label="Sekce"><a href="#vyber">Výběr modelu</a><a href="#vysledek">Výsledek</a><a href="#hardware">Hardware a ceny</a><a href="#software">Software</a><a href="#kalkulacky">Existující kalkulačky</a><a href="#metodika">Metodika a zdroje</a></nav>
 </div>
 </header>
+
+<section class="band panel" id="vyber">
+<div class="wrap">
+  <h2>Výběr modelu podle potřeb</h2>
+  <p class="lead">Zúžte katalog podle toho, co model musí umět, a seřaďte ho podle benchmarků, velikosti nebo paměti. Kliknutím na řádek model vyberete a kalkulačka spočítá hardware.</p>
+  <div class="grid ctl">
+    <div><label for="fq">Hledat</label><input id="fq" type="search" placeholder="název nebo autor"></div>
+    <div><label for="fctx">Kontext aspoň</label><select id="fctx"><option value="0">libovolný</option><option value="32768">32k</option><option value="131072">128k</option><option value="262144">256k</option><option value="1048576">1M</option></select></div>
+    <div><label for="fmem">Paměť nejvýš (GB, Q4, 8k kontext)</label><input id="fmem" type="number" min="0" placeholder="bez omezení"></div>
+    <div><label for="fsize">Velikost</label><select id="fsize"><option value="">vše</option><option value="s">malé (do 15 mld.)</option><option value="m">střední (15–80 mld.)</option><option value="l">velké (80–400 mld.)</option><option value="xl">obří (nad 400 mld.)</option></select></div>
+  </div>
+  <div class="chks">
+    <label class="chk"><input type="checkbox" id="fvis"> Rozumí obrázkům</label>
+    <label class="chk"><input type="checkbox" id="ftools"> Volání nástrojů (agenti)</label>
+    <label class="chk"><input type="checkbox" id="fthink"> Reasoning (přemýšlení)</label>
+    <label class="chk"><input type="checkbox" id="fmoe"> Jen MoE (rychlejší generování)</label>
+    <label class="chk"><input type="checkbox" id="flic"> Jen volná licence (Apache 2.0, MIT)</label>
+  </div>
+  <div class="scroll"><table class="stack" id="mt"><thead><tr></tr></thead><tbody></tbody></table></div>
+  <p class="small" id="mtFoot"></p>
+</div>
+</section>
 
 <section class="band" id="vysledek">
 <div class="wrap">

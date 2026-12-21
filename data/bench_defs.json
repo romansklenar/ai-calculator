@@ -1,0 +1,5 @@
+[
+ {"key":"eci","ext":true,"name":"ECI","dec":1,"desc":"ECI = Epoch Capabilities Index, souhrnný index schopností z asi 40 benchmarků (vědomosti, matematika, kód, agenti); vyšší je lepší, špička je kolem 170 (Epoch AI, CC-BY 4.0)."},
+ {"key":"arena","ext":true,"name":"Arena","dec":0,"desc":"Arena = LMArena Elo z hodnocení lidí v textových konverzacích (CC-BY 4.0)."},
+ {"key":"arena_web","ext":true,"name":"Arena kód","dec":0,"desc":"Arena kód = LMArena WebDev Elo, tvorba webových aplikací."}
+]
