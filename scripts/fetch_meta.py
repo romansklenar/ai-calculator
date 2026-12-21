@@ -1,5 +1,5 @@
-"""Doplňkové údaje o modelech pro výběr modelu: výsledky benchmarků z HF (evalResults) a schopnosti
-z chat šablony (volání nástrojů, reasoning). Výstup: data/meta.json. Spuštění: python3 scripts/fetch_meta.py [org/model ...]"""
+"""Extra model data for model selection: HF benchmark results (evalResults) and capabilities from the
+chat template (tool calling, reasoning). Output: data/meta.json. Usage: python3 scripts/fetch_meta.py [org/model ...]"""
 import glob, json, os, re, sys
 from common import DATA, HF_API, get, get_json
 
@@ -8,7 +8,7 @@ TEMPLATE_FILE = re.compile(r'(chat_template[^/]*\.(jinja|json)|(^|/)tokenizer_co
 
 
 def template(mid):
-    """Text chat šablony: tokenizer_config.json, chat_template.* (i v podsložkách) nebo kód kodéru (encoding_*.py)."""
+    """Chat template text: tokenizer_config.json, chat_template.* (also in subfolders) or encoder code (encoding_*.py)."""
     try:
         files = [s['rfilename'] for s in get_json(f'{HF_API}/{mid}').get('siblings', [])]
     except Exception:
@@ -46,7 +46,7 @@ if __name__ == '__main__':
     path = os.path.join(DATA, 'meta.json')
     ids = sys.argv[1:] or [json.load(open(f))['id'] for f in sorted(glob.glob(os.path.join(DATA, 'cfg', '*.api.json')))]
     res = json.load(open(path)) if os.path.exists(path) else {}
-    if '--missing' in ids:  # jen modely bez zjištěných schopností
+    if '--missing' in ids:  # only models without detected capabilities
         ids = [i for i in (json.load(open(f))['id'] for f in sorted(glob.glob(os.path.join(DATA, 'cfg', '*.api.json')))) if 'tools' not in res.get(i, {})]
     for mid in ids:
         res[mid] = one(mid)

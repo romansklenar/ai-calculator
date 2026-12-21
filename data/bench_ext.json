@@ -42,10 +42,11 @@
 },
 "Qwen/Qwen3-30B-A3B-Instruct-2507": {
 "eci": 134.1,
-"eci_name": "Qwen3-30B-A3B (jiný checkpoint)",
+"eci_name": "Qwen3-30B-A3B",
 "eci_lo": 131.5,
 "eci_hi": 136.5,
-"arena": 1317
+"arena": 1317,
+"eci_approx": true
 },
 "Qwen/Qwen3-30B-A3B": {
 "eci": 134.1,
@@ -162,11 +163,12 @@
 },
 "deepseek-ai/DeepSeek-V4-Flash-0731": {
 "eci": 146.7,
-"eci_name": "DeepSeek-V4-Flash (jiný checkpoint)",
+"eci_name": "DeepSeek-V4-Flash",
 "eci_lo": 143.4,
 "eci_hi": 150.1,
 "arena": 1432,
-"arena_web": 1582
+"arena_web": 1582,
+"eci_approx": true
 },
 "deepseek-ai/DeepSeek-V4-Pro": {
 "eci": 149.9,
@@ -178,11 +180,12 @@
 },
 "deepseek-ai/DeepSeek-V4.1-Flash-1214": {
 "eci": 158.8,
-"eci_name": "DeepSeek V4.1 Flash 1017 (jiný checkpoint)",
+"eci_name": "DeepSeek V4.1 Flash 1017",
 "eci_lo": 156.7,
 "eci_hi": 161.0,
 "arena_web": 1657,
-"arena_vis": 1278
+"arena_vis": 1278,
+"eci_approx": true
 },
 "google/gemma-4-26B-A4B-it": {
 "eci": 141.2,

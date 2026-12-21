@@ -1,13 +1,13 @@
-"""Srovnatelné ukazatele kvality modelů -> data/bench_ext.json:
+"""Comparable model quality indicators -> data/bench_ext.json:
 - Epoch Capabilities Index (ECI), https://epoch.ai/benchmarks (CC-BY 4.0)
 - LMArena Elo (text, webdev, vision), HF dataset lmarena-ai/leaderboard-dataset (CC-BY 4.0)
-Názvy se párují na HF repozitáře normalizací názvu; výjimky v ALIAS. Spuštění: python3 scripts/fetch_bench.py"""
+Names are matched to HF repositories by normalization; exceptions in ALIAS. Usage: python3 scripts/fetch_bench.py"""
 import csv, glob, io, json, os, re, urllib.parse
 from common import DATA, get, get_json
 
 ECI_URL = 'https://epoch.ai/data/eci_scores.csv'
 ARENA = 'https://datasets-server.huggingface.co/filter?'
-# HF repozitář -> název v ECI (None = model v ECI není); "≈" označí přibližné párování na jiný checkpoint
+# HF repository -> ECI name (None = not in ECI); "≈" marks an approximate match to a different checkpoint
 ALIAS = {
     'meta-models/Muse-Glimmer-1.5-30B': 'Muse Glimmer 1.5',
     'meta-models/Muse-Glimmer-30B': 'Muse Glimmer',
@@ -21,7 +21,7 @@ ALIAS = {
 def norm(s):
     s = re.sub(r'\([^)]*\)', '', s.split('/')[-1].lower()).strip().replace(' ', '-')
     s = re.sub(r'-(it|instruct|chat|gguf|fp8|bf16|hf)\b', '', s)
-    s = re.sub(r'-\d{8}$|-\d{4}$', '', s)  # datové přípony v Areně (-20261214, -2512)
+    s = re.sub(r'-\d{8}$|-\d{4}$', '', s)  # date suffixes in Arena names (-20261214, -2512)
     return re.sub(r'[^a-z0-9.]', '', s)
 
 
@@ -38,7 +38,7 @@ def arena(config):
         page = get_json(ARENA + q)
         for r in (x['row'] for x in page.get('rows', [])):
             k = norm(r['model_name'])
-            if k not in out or r.get('vote_count', 0) > out[k]['vote_count']:  # duplicity: řádek s nejvíce hlasy
+            if k not in out or r.get('vote_count', 0) > out[k]['vote_count']:  # duplicates: keep the row with the most votes
                 out[k] = {'rating': round(r['rating']), 'vote_count': r.get('vote_count', 0), 'name': r['model_name'], 'date': r.get('leaderboard_publish_date')}
         off += 100
         if off >= page.get('num_rows_total', 0):
@@ -61,7 +61,7 @@ if __name__ == '__main__':
         else:
             row = by_norm.get(norm(mid))
         if row:
-            r.update(eci=round(float(row['eci']), 1), eci_name=row['Model'] + (' (jiný checkpoint)' if approx else ''))
+            r.update(eci=round(float(row['eci']), 1), eci_name=row['Model'], eci_approx=approx)
             if row.get('eci_ci_low'):
                 r.update(eci_lo=round(float(row['eci_ci_low']), 1), eci_hi=round(float(row['eci_ci_high']), 1))
         for c, key in (('text', 'arena'), ('webdev', 'arena_web'), ('vision', 'arena_vis')):

@@ -1,5 +1,5 @@
-"""Stáhne 50 nejpopulárnějších LLM z Hugging Face (podle stažení za 30 dní) + kurátorovaný seznam (curated.txt).
-Uloží config.json a metadata do data/cfg/. Spuštění: python3 scripts/fetch_models.py"""
+"""Downloads the 50 most popular LLMs from Hugging Face (by 30-day downloads) plus a curated list (curated.txt).
+Saves config.json and metadata to data/cfg/. Usage: python3 scripts/fetch_models.py"""
 import json, os, re, urllib.parse
 from common import DATA, HF_API, get, get_json
 
@@ -11,7 +11,7 @@ CURATED = [l.strip() for l in open(os.path.join(os.path.dirname(__file__), 'cura
 
 
 def text_config(c):
-    """Stejná pravidla jako trimConfig v site/engine.js."""
+    """Same rules as trimConfig in site/engine.js."""
     return c.get('text_config') or c.get('llm_config') or c.get('language_config') or (c.get('thinker_config') or {}).get('text_config') or c
 
 
@@ -37,7 +37,7 @@ def fetch(mid):
         raw = get(f'https://huggingface.co/{mid}/raw/main/config.json')
         cfg = json.loads(raw)
         if not usable(cfg):
-            return 'skip (config bez počtu vrstev / hidden_size)'
+            return 'skip (config without layer count / hidden_size)'
         q = '&'.join(f'expand[]={e}' for e in EXPAND)
         meta = get(f'{HF_API}/{mid}?{q}')
     except Exception as e:

@@ -1,4 +1,4 @@
-"""Společné pomocné funkce pro stahovací skripty."""
+"""Shared helpers for the fetch scripts."""
 import json, os, time, urllib.error, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -7,10 +7,10 @@ DATA = os.path.join(ROOT, 'data')
 
 
 def get(url, tries=6, pause=0.6):
-    """Stáhne URL (bajty). Opakuje jen dočasné chyby (429, 5xx, síť); 404 apod. vyhodí hned."""
-    time.sleep(pause)  # šetrně k limitům anonymního API
+    """Fetches a URL (bytes). Retries only transient errors (429, 5xx, network); 404 and similar raise immediately."""
+    time.sleep(pause)  # be gentle with anonymous API rate limits
     req = urllib.request.Request(url)
-    if os.environ.get('HF_TOKEN') and '://huggingface.co/' in url:  # volitelně vyšší limity (GitHub Actions secret)
+    if os.environ.get('HF_TOKEN') and '://huggingface.co/' in url:  # optional higher rate limits (GitHub Actions secret)
         req.add_header('Authorization', 'Bearer ' + os.environ['HF_TOKEN'])
     for i in range(tries):
         try:

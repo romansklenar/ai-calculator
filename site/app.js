@@ -17,15 +17,15 @@ const FIELDS = ['quant', 'ctx', 'users', 'kv', 'prompt', 'tpsMin', 'onlyfast', '
 const SCEN_FIELDS = new Set(['quant', 'ctx', 'users', 'kv', 'prompt', 'wired']);
 const DRAW_ONLY = new Set(['onlyfit', 'onlyfast']);
 
-// Statické volby hned při načtení, aby šly obnovit uložené hodnoty
+// Static options right away so saved values can be restored
 $('quant').innerHTML = QUANTS.map(q => `<option value="${q.id}">${esc(q.name)}</option>`).join('');
 $('ctx').innerHTML = CTX.map(c => `<option value="${c}">${c >= 1048576 ? '1M' : (c / 1024) + 'k'} tokenů</option>`).join('');
 $('quant').value = 'q4'; $('ctx').value = '32768';
-const midEl = Object.assign(document.createElement('input'), { type: 'hidden', id: 'mid' }); // pro obnovu výběru po nové verzi stránky
+const midEl = Object.assign(document.createElement('input'), { type: 'hidden', id: 'mid' }); // restores the selection after a new page version
 document.body.append(midEl);
 
 let CAT = [], HW = { hw: [], api: [], rates: {} }, model = null, group = 'all', selHw = null, rows = [], calc = null;
-// Úložiště nastavení: localStorage, a když v izolovaném rámci nefunguje, soukromý záznam uživatele v db artifactu (viz prefs níže)
+// Settings storage: localStorage; if unavailable in the sandboxed frame, a private per-user record in the artifact db (see prefs below)
 const LS_OK = (() => { try { localStorage.setItem('aihw:t', '1'); return localStorage.getItem('aihw:t') === '1'; } catch { return false; } })();
 const MEM = {};
 const store = {
@@ -54,7 +54,7 @@ const scen = () => ({
   prompt: Math.max(1, +$('prompt').value || 1), wired: $('wired').checked, fill: 0.5
 });
 const tpsMin = () => Math.max(1, +$('tpsMin').value || 60);
-// Nákladové vstupy se čtou jednou za výpočet. Pole kurzů jsou volitelná: prázdné = aktuální kurz (ČNB nebo webová aktualizace).
+// Cost inputs are read once per computation. Rate fields are optional: empty = current rate (CNB or web refresh).
 function costs() {
   const rate = Object.fromEntries(CURS.map(c => [c, +$(c.toLowerCase()).value > 0 ? +$(c.toLowerCase()).value : HW.rates[c]]));
   return {
@@ -62,9 +62,9 @@ function costs() {
     amort: Math.max(1, +$('amort').value || 36), kwh: +$('kwh').value || 0, tin: +$('tin').value || 0, tout: +$('tout').value || 0
   };
 }
-// Převod na Kč s DPH nebo bez podle volby. incl = cena v datech je s DPH (Apple, obchody), jinak bez (Hetzner, GCP, API).
+// Convert to CZK with or without VAT as selected. incl = the data price includes VAT (Apple, shops), otherwise it excludes it (Hetzner, GCP, API).
 const netKc = (cs, amount, cur, incl) => amount * (cur === 'CZK' ? 1 : cs.rate[cur]) * (incl === cs.vat ? 1 : incl ? 1 / VAT : VAT);
-// Sazba pronájmu za měsíc nebo hodinu (Kč) pro sloupec i řazení
+// Rental rate per month or hour (CZK) for the column and sorting
 const rentRate = (cs, h, u) => h.rent.month ? { v: netKc(cs, h.rent.month * u, h.rent.cur, false), unit: '/měs.' } : { v: netKc(cs, h.rent.hour * u, h.rent.cur, false), unit: '/h' };
 
 function pickModel(entry) {
@@ -77,14 +77,14 @@ function pickModel(entry) {
   selHw = null; render(); renderModels();
 }
 
-// Vyhledávání: popisky položek se počítají jednou
+// Search: item labels are computed once
 const label = x => x._label ??= (() => { const m = normalize(x.c, x.st, x.id, x.ov); return `${bn(m.total)}${m.E ? ' · MoE ' + bn(m.active) : ''} · ♥ ${nf(x.meta?.likes || 0)}`; })();
 let hi = -1, matches = [], liveTimer = 0, liveSeq = 0;
 function search() {
   const s = $('q').value.trim().toLowerCase();
   matches = CAT.filter(x => !s || x.id.toLowerCase().includes(s)).slice(0, 60);
   drawList();
-  // mimo claude.ai: doplnit výsledky z celého Hugging Face
+  // outside claude.ai: add results from all of Hugging Face
   clearTimeout(liveTimer);
   if (LIVE && s.length >= 3) liveTimer = setTimeout(() => liveSearch(s), 300);
 }
@@ -93,7 +93,7 @@ function drawList() {
   $('list').hidden = false; $('q').setAttribute('aria-expanded', 'true');
 }
 
-// ---- Živé napojení na Hugging Face (jen mimo sandbox artifactu, kde stránka na HF dosáhne) ----
+// ---- Live Hugging Face access (only outside the artifact sandbox, where the page can reach HF) ----
 const HF = 'https://huggingface.co';
 const HF_ID = /^[\w.-]+\/[\w.-]+$/;
 let LIVE = false;
@@ -109,7 +109,7 @@ async function liveSearch(s) {
     if (extra.length) { matches = [...matches, ...extra].slice(0, 80); drawList(); }
   } catch { }
 }
-// Stáhne config.json a metadata modelu z HF a vytvoří položku katalogu
+// Fetches a model's config.json and metadata from HF and builds a catalog entry
 async function fetchHfEntry(id) {
   if (!HF_ID.test(id)) throw new Error('neplatné ID modelu');
   const [cfg, api] = await Promise.all([
@@ -126,7 +126,7 @@ async function chooseLive(id) {
   try { const e = await fetchHfEntry(id); CAT = [e, ...CAT.filter(x => x.id !== id)]; pickModel(e); }
   catch (err) { $('q').value = model?.entry.id || ''; $('perr').textContent = 'Model se nepodařilo načíst: ' + err.message; $('custWrap')?.setAttribute('open', ''); }
 }
-// Zjistí, zda stránka na HF dosáhne (v artifactu to blokuje sandbox); podle toho upraví nabídku
+// Detects whether the page can reach HF (blocked by the artifact sandbox) and adjusts the UI
 async function detectLive() {
   try { LIVE = (await withTimeout(fetch(`${HF}/api/models?limit=1`).then(r => r.ok), 5000)) === true; } catch { LIVE = false; }
   if (!LIVE) return;
@@ -145,11 +145,11 @@ $('q').addEventListener('keydown', e => {
   else if (e.key === 'Enter' && matches.length) { e.preventDefault(); choose(matches[Math.max(0, hi)]); }
   else if (e.key === 'Escape') { close(); if (model) $('q').value = model.entry.id; }
 });
-$('list').addEventListener('mousedown', e => e.preventDefault()); // ponechá fokus v hledání
+$('list').addEventListener('mousedown', e => e.preventDefault()); // keeps focus in the search field
 $('list').addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) choose(matches[+li.dataset.i]); });
 $('q').addEventListener('blur', () => setTimeout(() => { close(); if (model && !$('q').value) $('q').value = model.entry.id; }, 150));
 
-// Vlastní model
+// Custom model
 $('hfid').addEventListener('input', () => {
   const id = $('hfid').value.trim();
   $('hflinks').innerHTML = /^[\w.-]+\/[\w.-]+$/.test(id)
@@ -179,7 +179,7 @@ $('pload').addEventListener('click', () => {
   } catch (err) { $('perr').textContent = 'Nepodařilo se načíst: ' + err.message; }
 });
 
-// Ceny a náklady
+// Prices and costs
 function monthly(cs, h, units) {
   if (h.buy) {
     const buy = netKc(cs, h.buy, 'CZK', h.buyVat) * units;
@@ -192,25 +192,25 @@ function monthly(cs, h, units) {
   }
   return { month: netKc(cs, h.rent.hour * cs.hours * units, h.rent.cur, false) };
 }
-// Lze danou kvantizaci na daném HW reálně provozovat?
+// Can this quantization actually run on this hardware?
 function fmtSupported(q, h) {
   if (h.kind === 'tpu') return q.id === 'native' || q.id === 'bf16' || (q.id === 'fp8' && h.fp8);
   if (h.kind === 'npu') return q.id === 'native' || q.id === 'bf16';
   if (h.kind === 'apple' || (h.vendor === 'amd' && !h.rocm)) return !q.vllm || q.id === 'native' || q.id === 'bf16';
   return q.need !== 'fp4' || !!h.fp4;
 }
-// Strop pořizovací ceny (Kč, podle volby s DPH / bez DPH); prázdné = bez omezení. Pronájmu a API se netýká.
+// Purchase price cap (CZK, with/without VAT as selected); empty = no limit. Does not apply to rentals or APIs.
 const maxBuy = () => +$('maxBuy').value > 0 ? +$('maxBuy').value : Infinity;
 function evalHw(m, q, s, mem, cs) {
   const out = [], cap = maxBuy();
   for (const h of HW.hw) {
-    if (h.buy && netKc(cs, h.buy, 'CZK', h.buyVat) > cap) continue; // ani jako jeden stroj se nevejde do rozpočtu
+    if (h.buy && netKc(cs, h.buy, 'CZK', h.buyVat) > cap) continue; // a single machine already exceeds the budget
     let best = null;
     for (let u = 1; u <= (h.maxUnits || 1); u++) {
       const p = perf(m, q, s, mem, h, u);
-      if (h.buy && netKc(cs, h.buy * u, 'CZK', h.buyVat) > cap) break; // cluster přes rozpočet
+      if (h.buy && netKc(cs, h.buy * u, 'CZK', h.buyVat) > cap) break; // cluster exceeds the budget
       if (p.fit === 'ok') { best = { h, u, p }; break; }
-      if (u === 1) best = { h, u, p }; // offload nebo nevejde se: ponechat jeden stroj, pokud cluster nepomůže
+      if (u === 1) best = { h, u, p }; // offload or no fit: keep a single machine if a cluster does not help
     }
     const c = monthly(cs, h, best.u);
     out.push({ ...best, ...c, fmtOk: fmtSupported(q, h), per1M: best.p.fit === 'no' ? null : c.month / (best.p.tpsAgg * 3600 * cs.hours * cs.util / 1e6) });
@@ -225,7 +225,7 @@ function evalHw(m, q, s, mem, cs) {
   return out;
 }
 
-// Region provozu: vlajky a filtr (vlastní HW stojí u vás, ve filtru se počítá k EU)
+// Hosting region: flags and filter (owned hardware is on-premises and counts as EU in the filter)
 const GEO = { EU: ['🇪🇺', 'EU'], US: ['🇺🇸', 'USA'], CA: ['🇨🇦', 'Kanada'], UK: ['🇬🇧', 'Velká Británie (mimo EU)'], global: ['🌐', 'globální směrování, region nezaručen'], local: ['🏠', 'vlastní hardware u vás'], '?': ['❔', 'region neuveden'] };
 const geoOf = r => Array.isArray((r.api || r.h).geo) ? (r.api || r.h).geo : ['?'];
 const geoFlags = r => geoOf(r).map(g => GEO[g] || GEO['?']).map(([f, t]) => `<span class="flag" title="${esc(t)}" aria-label="${esc(t)}">${f}</span>`).join('');
@@ -237,15 +237,15 @@ function geoMatch(r) {
   return g.some(x => !['EU', 'US', 'local'].includes(x));
 }
 
-// Stav řádku
-const runs = r => r.p.fit !== 'no' && r.fmtOk;            // poběží (i s offloadem)
-const fitsVram = r => r.p.fit === 'ok' && r.fmtOk;        // vejde se celý do (V)RAM, i jako cluster
-const usable = r => !r.api && runs(r);                     // má smysl ukazovat rychlost
+// Row state
+const runs = r => r.p.fit !== 'no' && r.fmtOk;            // runs (possibly with offload)
+const fitsVram = r => r.p.fit === 'ok' && r.fmtOk;        // fits entirely in (V)RAM, possibly as a cluster
+const usable = r => !r.api && runs(r);                     // speed is meaningful to show
 const fitRank = r => r.api ? 0 : !r.fmtOk ? 3 : r.p.fit === 'ok' ? (r.u > 1 ? 1 : 0) : r.p.fit === 'off' ? 2 : 4;
-// rychlost vůči požadavku uživatele: s4 = splňuje (optimum), s2 = aspoň 40 %, s1 = méně
+// speed vs. the user's target: s4 = meets it (optimal), s2 = at least 40 %, s1 = less
 const speedCls = t => t >= tpsMin() ? 's4' : t >= tpsMin() * 0.4 ? 's2' : 's1';
 const fast = r => usable(r) && r.p.tps1 >= tpsMin();
-// proužek: plná šířka = 1,5× požadavku, čárka = požadavek
+// meter: full width = 1.5× the target, tick = the target
 const meter = t => `<span class="mt ${speedCls(t)}" title="${nf(t, 0)} z požadovaných ${nf(tpsMin(), 0)} tok/s"><i style="width:${Math.min(100, t / tpsMin() / 1.5 * 100).toFixed(1)}%"></i><b></b></span>`;
 const ttftTxt = t => t == null || !isFinite(t) ? '–' : t < 1 ? nf(t * 1000, 0) + ' ms' : nf(t, 1) + ' s';
 const fitTxt = r => r.p.fit === 'ok' ? (r.u > 1 ? `cluster ${r.u} strojů` : 'vejde se') : r.p.fit === 'off' ? `offload ${nf(r.p.off * 100, 0)} % do RAM` : 'nevejde se';
@@ -255,7 +255,7 @@ function fitBadge(r) {
   return r.p.fit === 'ok' ? (r.u > 1 ? `<span class="b cl">cluster ${r.u}×</span>` : '<span class="b ok">ano</span>') : r.p.fit === 'off' ? `<span class="b off">offload ${nf(r.p.off * 100, 0)} %</span>` : '<span class="b no">ne</span>';
 }
 
-// Řazení tabulky
+// Table sorting
 const COLS = [
   ['name', 'Hardware', '', r => (r.h.name || '').toLowerCase()],
   ['mem', 'Paměť', 'r', r => r.api ? -1 : r.h.mem * r.u],
@@ -271,17 +271,17 @@ let sortK = store.get('sortK') || 'month', sortDir = store.get('sortDir') || 1;
 $('hwt').tHead.addEventListener('click', e => {
   const b = e.target.closest('[data-k]'); if (!b) return;
   const k = b.dataset.k;
-  // první klik: výkon a paměť sestupně, ostatní vzestupně
+  // first click: performance and memory descending, others ascending
   sortDir = k === sortK ? -sortDir : (['tps1', 'tpsAgg', 'mem'].includes(k) ? -1 : 1); sortK = k;
   store.set('sortK', sortK); store.set('sortDir', sortDir); draw();
 });
 
-// Výpočet (jen při změně modelu nebo vstupů) a vykreslení (i při výběru řádku, skupiny, řazení)
+// Computation (only when the model or inputs change) and rendering (also on row, group or sort selection)
 function compute() {
   const m = model.m, q = QUANTS.find(x => x.id === $('quant').value) || QUANTS[6], s = scen(), mem = memory(m, q, s), cs = costs();
   rows = evalHw(m, q, s, mem, cs).sort((a, b) => fitRank(a) - fitRank(b) || a.month - b.month);
   const cheapest = (g, test) => rows.filter(r => g.includes(r.h.group) && geoMatch(r) && test(r)).sort((a, b) => a.month - b.month)[0];
-  // přednost má hardware s požadovanou rychlostí, pak jeden stroj před clusterem
+  // prefer hardware meeting the target speed, then a single machine over a cluster
   const bestOf = g => cheapest(g, r => fast(r) && fitsVram(r) && r.u === 1) || cheapest(g, r => fast(r) && fitsVram(r)) || cheapest(g, r => fitsVram(r) && r.u === 1) || cheapest(g, fitsVram) || cheapest(g, runs);
   const recs = [
     ['Nejlevnější vlastní', bestOf(OWNED)],
@@ -456,7 +456,7 @@ const setGroup = g => { group = g; [...$('tabs').children].forEach(x => x.setAtt
 $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { setGroup(b.dataset.g); store.set('group', group); draw(); } });
 for (const f of FIELDS) $(f).addEventListener('input', () => {
   if (!model) return;
-  if (f === 'geo') { compute(); return draw(); } // doporučení respektují region
+  if (f === 'geo') { compute(); return draw(); } // recommendations respect the region
   if (DRAW_ONLY.has(f)) return draw();
   compute(); if (SCEN_FIELDS.has(f)) drawModel(); draw();
 });
@@ -491,8 +491,8 @@ function sources() {
     '<li>Aktivní parametry MoE: z názvu modelu (…-A3B), jinak z configu (vše kromě neaktivních expertů, MTP vrstev a vstupních embeddingů). U modelů s n-gramovými embeddingy (Qwen3.8-Flash-Next, DeepSeek V4.x) a u GLM-4.5-Air a MiniMax-M3 z model cards. DeepSeek-V4.1-Flash je odhad.</li>';
 }
 
-// ---- Pamatování vstupů po obnovení stránky ----
-// Uloží se všechna pole s id kromě vyhledávání a vložených configů; odolné vůči změnám (neznámá id se ignorují).
+// ---- Remember inputs across page reloads ----
+// Saves every field with an id except search and pasted configs; tolerant to changes (unknown ids are ignored).
 const NO_PERSIST = new Set(['q', 'mid', 'pcfg', 'papi']);
 const persistable = () => [...document.querySelectorAll('input[id], select[id]')].filter(e => !NO_PERSIST.has(e.id) && !/hidden|file|password/.test(e.type));
 let restoring = false;
@@ -510,7 +510,7 @@ function restoreInputs(saved) {
 }
 addEventListener('input', e => { if (e.target?.id && !NO_PERSIST.has(e.target.id)) saveInputs(); }, true);
 
-// Záloha v db artifactu: soukromý dokument data/users/<id>/prefs (jen když localStorage nefunguje, typicky v claude.ai)
+// Fallback in the artifact db: private document data/users/<id>/prefs (only when localStorage is unavailable, typically on claude.ai)
 let prefsTimer = 0, prefsLoaded = false;
 function prefsDirty() { clearTimeout(prefsTimer); prefsTimer = setTimeout(savePrefs, 1500); }
 async function prefsDoc() {
@@ -521,7 +521,7 @@ async function prefsDoc() {
 async function savePrefs() { if (!prefsLoaded) return; try { await (await prefsDoc())?.set({ v: JSON.stringify(MEM), at: new Date().toISOString() }); } catch { } }
 async function loadPrefs() {
   if (LS_OK) return false;
-  setTimeout(() => { prefsLoaded = true; }, 12000); // i když db neodpoví, později už ukládat
+  setTimeout(() => { prefsLoaded = true; }, 12000); // start saving later even if the db never answers
   try {
     const s = await withTimeout((await prefsDoc())?.get(), 10000);
     if (!s?.exists) return false;
@@ -530,14 +530,14 @@ async function loadPrefs() {
   } catch { return false; } finally { prefsLoaded = true; }
 }
 
-// Export stránky do Markdownu: všechny řádky, ne jen zobrazené
+// Markdown export of the page: all rows, not only the visible ones
 addEventListener('claude:export', e => e.detail?.setRows?.('#hwt', rows.map(r => ({ Hardware: (r.u > 1 ? r.u + '× ' : '') + r.h.name, Popis: r.h.sub || '', Region: geoOf(r).map(g => (GEO[g] || GEO['?'])[1]).join(', '), 'Vejde se': r.api ? 'API' : fitTxt(r), 'tok/s 1 uživ.': r.api ? '' : nf(r.p.tps1, 1), 'Kč/měsíc': nf(r.month, 0), 'Kč/1M tok.': r.per1M == null ? '' : nf(r.per1M, 2), Zdroj: r.h.src || '' }))));
 
-// ---- Aktualizace cen z webu (Claude s vyhledáváním) a sdílené přepsání cen v db ----
+// ---- Web price refresh (Claude with web search) and shared price overrides in the db ----
 let BASE = null, OVR = null, pending = null;
 const withTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
 const useCap = name => withTimeout(Promise.resolve(window.claude?.use?.(name)).catch(() => null), 10000);
-// Která cena položky se aktualizuje: pole v datech, měna, s DPH/bez a co hledat
+// Which price of an item is refreshed: data field, currency, VAT and what to search for
 const PRICE = {
   buy: { get: x => x.buy, set: (x, v) => x.buy = v },
   month: { get: x => x.rent?.month, set: (x, v) => x.rent.month = v },
@@ -556,7 +556,7 @@ function refItems(g) {
 const curSym = c => ({ CZK: 'Kč', EUR: '€', USD: '$' }[c] || c);
 const fmtCur0 = (it, v = it.cur0) => it.field === 'api' ? `${nf(v.pin, 3)} / ${nf(v.pout, 3)} ${curSym(it.cur)}` : `${nf(v, it.field === 'hour' ? 2 : 0)} ${curSym(it.cur)}`;
 
-// sdílená data jsou nedůvěryhodná: cena musí být číslo v rozumném poměru k výchozí ceně
+// shared data is untrusted: a price must be a number within a sane ratio of the default price
 const sane = (v, base) => v > 0 && base > 0 && v / base <= 2.5 && v / base >= 0.4;
 function applyOverrides(o) {
   BASE ??= structuredClone({ hw: HW.hw, api: HW.api, rates: HW.rates });
@@ -584,7 +584,7 @@ async function loadOverrides() {
   if (db) { try { const s = await withTimeout(db.doc('prices/current').get(), 10000); if (s?.exists) return { ...s.data(), shared: true }; } catch { } }
   return store.get('ovr');
 }
-// Zápis do sdílené db smí jen vlastník a editoři (pravidla db); ostatním se uloží jen do prohlížeče.
+// Only the owner and editors may write the shared db (db rules); others save to their browser only.
 async function saveOverrides(o) {
   o.updated = new Date().toISOString();
   const db = await useCap('db');
@@ -661,8 +661,8 @@ function renderBench(B) {
   $('bench').tBodies[0].innerHTML = B.map(b => `<tr><td>${esc(name(b.hw))}</td><td>${esc(b.model)} · ${esc(b.q)}<div class="sub">${esc(b.note)}</div></td><td class="r">${nf(b.tps, 0)}</td><td class="r">${nf(b.pred, 0)}</td><td class="r">${nf((b.pred / b.tps - 1) * 100, 0)} %</td><td>${srcLink(b.src)}</td></tr>`).join('');
 }
 
-// ---- Výběr modelu podle potřeb ----
-// Údaje pro tabulku se počítají jednou na položku: paměť pro Q4 a 8k kontext, 1 uživatel
+// ---- Model selection by requirements ----
+// Table data is computed once per entry: memory for Q4 and 8k context, 1 user
 const MSCEN = { ctx: 8192, users: 1, kvBytes: 2, prompt: 1000, wired: false, fill: 0.5 };
 const minfo = e => e._mi ??= (() => {
   const m = modelFromEntry(e), q = QUANTS.find(x => x.id === 'q4');
@@ -694,6 +694,8 @@ function modelRows() {
       && (!$('fmoe').checked || m.E > 0) && (!$('flic').checked || OPEN_LIC.test(lic));
   });
 }
+// ECI tooltip: model name in Epoch, 90% confidence interval and whether it is a different checkpoint
+const eciNote = n => n?.eciName ? `${n.eciName}${n.eciApprox ? ' (jiný checkpoint)' : ''}${n.eciLo ? `, 90% interval ${nf(n.eciLo, 1)}–${nf(n.eciHi, 1)}` : ''}` : '';
 function renderModels() {
   const cols = mcols(), col = cols.find(c => c[0] === msortK) || cols[1];
   const list = modelRows().map(e => [col[3](e), e]).sort(([x, a], [y, b]) => (x < y ? -1 : x > y ? 1 : 0) * msortDir || a.id.localeCompare(b.id)).map(([, e]) => e);
@@ -705,7 +707,7 @@ function renderModels() {
     const cells = [
       `<b>${esc(e.id)}</b><div class="sub">${esc(e.meta?.license || 'licence neuvedena')}</div>`,
       e.meta?.pop ? `#${nf(e.meta.pop)}` : `♥ ${nf(e.meta?.likes || 0)}`,
-      ...defs.map(b => { const v = bval(e, b.key), note = e.bn?.[b.key]; return v == null ? '–' : `<span class="bs"${note ? ` title="${esc(note)}"` : ''}>${nf(v, b.dec ?? 1)}${b.unit ? `<small> ${esc(b.unit)}</small>` : ''}${/jiný checkpoint/.test(note || '') ? '<small> ≈</small>' : ''}</span>`; }),
+      ...defs.map(b => { const v = bval(e, b.key), note = b.key === 'eci' ? eciNote(e.bn) : ''; return v == null ? '–' : `<span class="bs"${note ? ` title="${esc(note)}"` : ''}>${nf(v, b.dec ?? 1)}${b.unit ? `<small> ${esc(b.unit)}</small>` : ''}${b.key === 'eci' && e.bn?.eciApprox ? '<small> ≈</small>' : ''}</span>`; }),
       `${bn(m.total)}${m.E ? `<div class="sub">aktivní ${bn(m.active)}</div>` : ''}`,
       m.maxCtx >= 1048576 ? nf(m.maxCtx / 1048576, 0) + 'M' : nf(Math.round(m.maxCtx / 1024)) + 'k',
       `<span class="cap2">${caps.map(c => `<span class="tag">${c}</span>`).join('') || '<span class="sub">text</span>'}</span>`,
@@ -730,7 +732,7 @@ $('mt').tBodies[0].addEventListener('click', e => {
 });
 for (const id of ['fq', 'fctx', 'fmem', 'fsize', 'fvis', 'ftools', 'fthink', 'fmoe', 'flic']) $(id).addEventListener('input', renderModels);
 
-// Obnoví uložená pole (nový klíč 'inputs', starší 'f' kvůli zpětné kompatibilitě), skupinu a řazení
+// Restores saved fields (new key 'inputs', older 'f' for backward compatibility), group and sorting
 function applyStored() {
   const old = store.get('f');
   if (old && typeof old === 'object') restoreInputs(Object.fromEntries(Object.entries(old).filter(([, v]) => v !== '' && v != null).map(([k, v]) => [k, typeof v === 'boolean' ? v : String(v)])));
@@ -745,7 +747,7 @@ async function boot() {
   if (!c || !h) throw new Error('chybí datové soubory');
   CAT = c; HW = h; setCal(h.cal);
   applyOverrides(store.get('ovr'));
-  await withTimeout(loadPrefs(), 10000); // bez localStorage: nastavení ze soukromého záznamu v db
+  await withTimeout(loadPrefs(), 10000); // without localStorage: settings from the private db record
   applyStored();
   sources();
   const saved = store.get('model');
@@ -756,7 +758,7 @@ async function boot() {
   const sh = store.get('selHw'); if (sh && rows.some(r => r.h.id === sh)) selectHw(sh);
   renderBench(b);
   detectLive();
-  // sdílené aktualizované ceny z db se načtou na pozadí (může trvat)
+  // shared refreshed prices from the db load in the background (may take a while)
   loadOverrides().then(o => { applyOverrides(o); render(); });
 }
 boot().catch(err => { $('mName').textContent = 'Data se nepodařilo načíst'; $('mSub').textContent = String(err); });

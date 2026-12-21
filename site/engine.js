@@ -1,4 +1,4 @@
-// Výpočetní jádro kalkulačky: normalizace HF config.json + odhad paměti a rychlosti.
+// Calculator core: normalizes HF config.json and estimates memory and speed.
 const KEEP = ['model_type','architectures','num_hidden_layers','n_layer','num_layers','hidden_size','d_model','num_attention_heads','num_key_value_heads','head_dim','qk_head_dim','global_head_dim','num_global_key_value_heads','kv_lora_rank','qk_rope_head_dim','qk_nope_head_dim','v_head_dim','sliding_window','use_sliding_window','layer_types','linear_attn_config','hybrid_override_pattern','num_kv_shared_layers','num_experts','n_routed_experts','num_local_experts','num_experts_per_tok','num_experts_per_token','top_k_experts','moe_topk','n_shared_experts','num_shared_experts','shared_expert_intermediate_size','moe_intermediate_size','intermediate_size','routed_expert_hidden_size','moe_latent_size','moe_shared_expert_intermediate_size','mlp_hidden_act','moe_layer_freq','mlp_layer_types','first_k_dense_replace','num_nextn_predict_layers','mtp_num_hidden_layers','max_position_embeddings','vocab_size','torch_dtype','dtype','quantization_config','compress_ratios','index_topk','index_head_dim','linear_num_value_heads','linear_num_key_heads','linear_key_head_dim','linear_value_head_dim','linear_conv_kernel_dim','mamba_num_heads','mamba_head_dim','ssm_state_size','enable_moe_block','full_attention_interval','sliding_window_pattern','attention_chunk_size','no_rope_layers','transformers_version','vision_config','audio_config'];
 
 const num = x => (typeof x === 'number' && isFinite(x) ? x : null);
@@ -7,7 +7,7 @@ const BOOL = new Set(['use_sliding_window', 'enable_moe_block']);
 const ARR = new Set(['architectures', 'layer_types', 'mlp_layer_types', 'moe_layer_freq', 'compress_ratios', 'no_rope_layers']);
 const str = v => typeof v === 'string' ? v.slice(0, 200) : null;
 
-// Vybere a typově vyčistí pole configu: config může pocházet od kohokoli (vložený config.json, HF repozitář).
+// Picks and type-sanitizes config fields: the config may come from anyone (pasted config.json, HF repository).
 function trimConfig(cfg) {
   const T = cfg.text_config || cfg.llm_config || cfg.language_config || cfg.thinker_config?.text_config || cfg;
   const out = {};
@@ -27,7 +27,7 @@ function trimConfig(cfg) {
 }
 
 function normalize(c, st, id, ov) {
-  // jen konečná čísla: config může pocházet od kohokoli (vložený config.json, HF repozitář)
+  // finite numbers only: the config may come from anyone (pasted config.json, HF repository)
   const g = (...ks) => { for (const k of ks) if (num(c[k]) != null) return c[k]; return null; };
   const L = g('num_hidden_layers', 'n_layer', 'num_layers') || 0;
   const h = g('hidden_size', 'd_model') || 0;
@@ -39,8 +39,8 @@ function normalize(c, st, id, ov) {
   const k = E ? (g('num_experts_per_tok', 'num_experts_per_token', 'top_k_experts', 'moe_topk') || 0) : 0;
   const shared = E ? (g('n_shared_experts', 'num_shared_experts') ?? (c.shared_expert_intermediate_size ? 1 : 0)) : 0;
   const mi = E ? (g('moe_intermediate_size') || g('intermediate_size') || 0) : 0;
-  const eh = g('routed_expert_hidden_size', 'moe_latent_size') || h; // latentní MoE: experti v menší dimenzi
-  const mats = /relu2/.test(c.mlp_hidden_act || '') ? 2 : 3; // ReLU² MLP má 2 matice, SwiGLU 3
+  const eh = g('routed_expert_hidden_size', 'moe_latent_size') || h; // latent MoE: experts operate in a smaller dimension
+  const mats = /relu2/.test(c.mlp_hidden_act || '') ? 2 : 3; // ReLU² MLP has 2 matrices, SwiGLU 3
   const mtp = g('num_nextn_predict_layers', 'mtp_num_hidden_layers') || 0;
   let moeL = 0;
   if (E) {
@@ -51,7 +51,7 @@ function normalize(c, st, id, ov) {
     moeL += mtp;
   }
 
-  // Typy vrstev
+  // Layer types
   let full = L, slide = 0, lin = 0, linKind = '', win = num(c.sliding_window) || 0, notes = [];
   const lac = c.linear_attn_config;
   if (lac && Array.isArray(lac.full_attn_layers)) {
@@ -78,7 +78,7 @@ function normalize(c, st, id, ov) {
     const f = (L - c.num_kv_shared_layers) / L; full = Math.round(full * f); slide = Math.round(slide * f);
   }
 
-  // KV cache: prvků na token na vrstvu
+  // KV cache: elements per token per layer
   const mla = num(c.kv_lora_rank) > 0;
   let kvFull, kvSlide;
   if (mla) {
@@ -90,7 +90,7 @@ function normalize(c, st, id, ov) {
   }
   let compress = null;
   if (Array.isArray(c.compress_ratios)) {
-    // DeepSeek V4: sdílený latentní KV (head_dim) komprimovaný poměrem r + okno sliding_window
+    // DeepSeek V4: shared latent KV (head_dim) compressed by ratio r plus a sliding_window
     const r = c.compress_ratios.slice(0, L);
     const big = r.every(x => x === 0 || x >= 4);
     const inv = big ? r.reduce((s, x) => s + (x ? 1 / x : 0), 0) / r.length : (1 / 4 + 1 / 128) / 2;
@@ -99,7 +99,7 @@ function normalize(c, st, id, ov) {
     notes.push(big ? 'KV cache komprimovaná (DeepSeek V4, poměry z configu)' : 'KV cache komprimovaná (DeepSeek V4.x) – poměr odhadnut');
   }
 
-  // Stav lineární attention na sekvenci (bajty, fp32)
+  // Linear-attention state per sequence (bytes, fp32)
   let linState = 0;
   if (lin) {
     let per;
@@ -116,7 +116,7 @@ function normalize(c, st, id, ov) {
     linState = per * lin;
   }
 
-  // Parametry
+  // Parameters
   let total = ov?.total ? ov.total * 1e9 : (st?.total || 0);
   const fileSize = st?.totalFileSize || 0;
   let active = null, activeSrc = 'config';
@@ -126,7 +126,7 @@ function normalize(c, st, id, ov) {
   if (ov?.active) { active = ov.active * 1e9; activeSrc = ov.src || 'model card'; }
   if (!total) { total = estimateTotal({ L, h, nH, nKV, hd, E, shared, mi, eh, mats, moeL: moeL - mtp, full, slide, lin, linKind, c }); notes.push('Počet parametrů odhadnut z configu'); }
   if (active == null) {
-    // aktivní = vše − neaktivní routovaní experti − MTP vrstvy (při generování se nepoužívají) − vstupní embeddingy (čte se jen 1 řádek)
+    // active = all − inactive routed experts − MTP layers (unused during generation) − input embeddings (only 1 row is read)
     const expert = mats * eh * mi, emb = (c.vocab_size || 0) * h;
     active = E && k && mi ? Math.max(total * 0.02, total - (moeL - mtp) * (E - k) * expert - mtp * (E + shared) * expert - emb) : total;
   }
@@ -140,7 +140,7 @@ function normalize(c, st, id, ov) {
   };
 }
 
-// Hrubý odhad počtu parametrů z configu (jen když chybí metadata safetensors). moeL je bez MTP vrstev.
+// Rough parameter count from config (only when safetensors metadata is missing). moeL excludes MTP layers.
 function estimateTotal({ L, h, nH, nKV, hd, E, shared, mi, eh, mats, moeL, full, slide, lin, linKind, c }) {
   const V = c.vocab_size || 32000;
   const attn = c.kv_lora_rank ? h * (nH * ((c.qk_nope_head_dim || 128) + (c.qk_rope_head_dim || 64))) + h * (c.kv_lora_rank + (c.qk_rope_head_dim || 64)) + c.kv_lora_rank * nH * ((c.qk_nope_head_dim || 128) + (c.v_head_dim || 128)) + nH * (c.v_head_dim || 128) * h
@@ -148,16 +148,16 @@ function estimateTotal({ L, h, nH, nKV, hd, E, shared, mi, eh, mats, moeL, full,
   const dense = mats * h * (c.intermediate_size || 4 * h);
   const moe = E ? mats * eh * mi * E + mats * h * (c.moe_shared_expert_intermediate_size || mi) * shared : 0;
   const p = typeof c.hybrid_override_pattern === 'string' ? [...c.hybrid_override_pattern] : null;
-  // Nemotron-H: '*' attention, 'M' Mamba, 'E' MoE, '-' dense MLP – každý znak je samostatná vrstva
+  // Nemotron-H: '*' attention, 'M' Mamba, 'E' MoE, '-' dense MLP – each character is one layer
   const nDense = p ? p.filter(x => x === '-').length : Math.max(0, L - moeL - (linKind === 'mamba' ? lin : 0));
   const nAttn = full + slide + (linKind === 'gdn' || linKind === 'kda' ? lin : 0);
   const nMamba = linKind === 'mamba' ? lin : 0;
   return nAttn * attn + nMamba * 6 * h * h + nDense * dense + moeL * moe + 2 * V * h;
 }
 
-// Kvantizace: efektivní bity na váhu
-// gguf = název kvantizace v llama.cpp, mlx = bity MLX varianty, repo = značka kvantizovaného repozitáře (data/repos.json),
-// vllm = formát použitelný ve vLLM/SGLang, need = potřebná HW podpora
+// Quantizations: effective bits per weight
+// gguf = llama.cpp quant name, mlx = bits of the MLX variant, repo = tag of the quantized repo (data/repos.json),
+// vllm = format usable in vLLM/SGLang, need = required hardware support
 const QUANTS = [
   { id: 'native', name: 'Nativní (soubory na HF)', bits: null, vllm: true },
   { id: 'bf16', name: 'BF16 / FP16', bits: 16, vllm: true },
@@ -172,7 +172,7 @@ const QUANTS = [
   { id: 'q2', name: 'Q2_K / IQ2 (nouzově)', bits: 2.8, gguf: 'Q2_K', mlx: 4 }
 ];
 
-// Skutečné velikosti souborů kvantizací z HF (data/repos.json) podle id kvantizace
+// Actual file sizes of quantizations on HF (data/repos.json), keyed by quant id
 function quantSizes(r = {}) {
   const s = {}, g = r.gguf?.sizes || {};
   for (const q of QUANTS) {
@@ -183,7 +183,7 @@ function quantSizes(r = {}) {
   if (!s.q8 && r.mlx8?.size) s.q8 = { b: r.mlx8.size };
   return s;
 }
-// Položka katalogu -> normalizovaný model včetně skutečných velikostí kvantizací
+// Catalog entry -> normalized model including actual quant file sizes
 function modelFromEntry(e) {
   const m = normalize(e.c, e.st, e.id, e.ov);
   m.qs = quantSizes(e.r);
@@ -192,15 +192,15 @@ function modelFromEntry(e) {
 const isUsableModel = m => m.L > 0 && m.h > 0;
 
 function weightBytes(m, q) {
-  if (m.qs?.[q.id]) return m.qs[q.id].b; // skutečná velikost souborů z HF
+  if (m.qs?.[q.id]) return m.qs[q.id].b; // actual file size on HF
   if (q.id === 'native') return m.fileSize || m.total * 2;
   return m.total * q.bits / 8;
 }
 
-// Paměťová potřeba pro daný scénář
+// Memory requirement for a scenario
 function memory(m, q, s) {
   const W = weightBytes(m, q);
-  const bpw = W / m.total; // bajty na parametr
+  const bpw = W / m.total; // bytes per parameter
   const kvB = s.kvBytes; // 2 fp16, 1 fp8, 0.56 q4
   const ctx = Math.min(s.ctx, m.maxCtx);
   let perSeq;
@@ -213,8 +213,8 @@ function memory(m, q, s) {
   return { W, bpw, kvTotal, perSeq, state, overhead, need: W + kvTotal + state + overhead, ctx, kvPerTok };
 }
 
-// Kalibrace (eff = využitelná část propustnosti paměti, lay = režie na vrstvu a krok v ms, pp = cluster pipeline parallel).
-// Výchozí hodnoty; skutečné nastaví scripts/calibrate.js do data/calibration.json a build je vloží do hardware.json (setCal).
+// Calibration (eff = usable share of memory bandwidth, lay = per-layer per-step overhead in ms, pp = pipeline-parallel cluster).
+// Defaults; scripts/calibrate.js writes fitted values to data/calibration.json and the build embeds them in hardware.json (setCal).
 const CAL = {
   gpu: { eff: 0.7, lay: 0.08 }, unified: { eff: 0.7, lay: 0.05 }, apple: { eff: 0.65, lay: 0.1 }, tpu: { eff: 0.6, lay: 0.1 },
   tpEff: 0.85, tpLay: 0.04, ppEff: 0.8, cpuEff: 0.55, flEff: 0.45
@@ -222,8 +222,8 @@ const CAL = {
 function setCal(c) { for (const [k, v] of Object.entries(c || {})) if (k in CAL) CAL[k] = typeof v === 'object' ? { ...CAL[k], ...v } : v; }
 const hwClass = hw => hw.kind === 'apple' ? 'apple' : hw.kind === 'tpu' || hw.kind === 'npu' ? 'tpu' : hw.unified ? 'unified' : 'gpu';
 
-// Výkon na konkrétním HW (s.fill = průměrné zaplnění kontextu při generování, 0–1).
-// units > 1 = cluster stejných strojů (pipeline parallel): paměť se sčítá, rychlost zůstává na úrovni jednoho stroje.
+// Performance on given hardware (s.fill = average context fill during generation, 0–1).
+// units > 1 = cluster of identical machines (pipeline parallel): memory adds up, speed stays at single-machine level.
 function perf(m, q, s, mem, hw, units = 1) {
   const usable = hw.mem * units * (hw.kind === 'apple' ? (s.wired ? 0.9 : 0.75) : 0.92);
   const sys = (hw.ram || 0) * units;
@@ -242,13 +242,13 @@ function perf(m, q, s, mem, hw, units = 1) {
   const activeB = m.active * mem.bpw;
   const moe = m.E > 0 && m.k > 0;
   const kr = moe ? m.k / m.E : 0;
-  const expertAll = moe ? Math.max(0, mem.W - activeB) : 0; // neaktivní experti (bajty)
-  // režie na vrstvu a krok: spouštění kernelů, synchronizace tensor parallel
+  const expertAll = moe ? Math.max(0, mem.W - activeB) : 0; // inactive experts (bytes)
+  // per-layer per-step overhead: kernel launches, tensor-parallel sync
   const lay = (m.L || 32) * (c.lay + (hw.n > 1 ? CAL.tpLay : 0)) / 1000;
   const step = (N) => {
     const touched = moe ? 1 - (1 - kr) ** N : 0;
     const wRead = activeB + (moe ? expertAll * Math.max(0, touched - kr) / (1 - kr) : 0);
-    const kvRead = N * (mem.perSeq * s.fill + m.linState); // průměrné zaplnění kontextu
+    const kvRead = N * (mem.perSeq * s.fill + m.linState); // average context fill
     let tMem;
     if (fit === 'off') tMem = (wRead * (1 - off) + kvRead) / bw + wRead * off / cbw;
     else tMem = (wRead + kvRead) / bw;
