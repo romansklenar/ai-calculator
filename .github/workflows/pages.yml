@@ -24,6 +24,8 @@ concurrency:
 
 jobs:
   deploy:
+    # jen z větve main: jiné větve nesmí zapisovat do main ani nasazovat
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 40   # strop spotřeby minut GitHub Actions; při překročení se nic nenasadí
     environment:
