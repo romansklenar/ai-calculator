@@ -50,6 +50,12 @@ for (const f of fs.readdirSync(D('cfg')).filter(f => f.endsWith('.config.json'))
   const e = { id: a.id, c: E.trimConfig(cfg), st, ov: OV[a.id], meta: { likes: a.likes, created: (a.createdAt || '').slice(0, 10), license: a.cardData?.license || null, pop: popular.indexOf(a.id) + 1 || null, tools: metaX[a.id]?.tools, thinking: metaX[a.id]?.thinking }, b: benchOf(a.id), bn: extBench[a.id]?.eci_name ? { eciName: extBench[a.id].eci_name, eciLo: extBench[a.id].eci_lo, eciHi: extBench[a.id].eci_hi, eciApprox: !!extBench[a.id].eci_approx } : undefined };
   const m = E.normalize(e.c, e.st, e.id, e.ov);
   if (!E.isUsableModel(m)) { console.warn('skipped (unknown config):', a.id); continue; }
+  // without safetensors metadata the parameter count is estimated from the config: check it against the size in the name
+  const nm = a.id.split('/').pop().match(/(?:^|-)(\d+(?:\.\d+)?)([BT])(?=-|$)/i);
+  if (!e.st?.total && !e.ov?.total && nm) {
+    const named = parseFloat(nm[1]) * (/t/i.test(nm[2]) ? 1e12 : 1e9);
+    if (Math.abs(m.total / named - 1) > 0.1) console.warn(`estimated ${(m.total / 1e9).toFixed(0)}B differs from name: ${a.id}`);
+  }
   e.r = cleanRepos(repos[a.id], m, dropped);
   cat.push(e);
 }

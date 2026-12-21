@@ -28,7 +28,7 @@ Pick a model from Hugging Face, set the quantization, context length, number of 
 
 | Step | Source |
 |---|---|
-| Model architecture | `config.json` from Hugging Face, sanitized and normalized in `site/engine.js` |
+| Model architecture | `config.json` from Hugging Face (or Mistral's native `params.json` when a repo has none), sanitized and normalized in `site/engine.js` |
 | Parameter counts, quantized file sizes | Hugging Face API (`safetensors` metadata, `base_model:quantized` repositories) |
 | Capabilities (tools, reasoning) | chat templates of each model |
 | Quality indicators | Epoch Capabilities Index and LMArena leaderboard (both CC-BY 4.0) |

@@ -1985,5 +1985,138 @@
 "repo": "mlx-community/Inkling-2-Mini-4bit",
 "size": 17308486976
 }
+},
+"mistralai/Devstral-2-123B-Instruct-2512": {
+"gguf": {
+"repo": "unsloth/Devstral-2-123B-Instruct-2512-GGUF",
+"sizes": {
+"Q2_K": 46591221984,
+"Q3_K_M": 60620382656,
+"Q4_K_M": 74897662400,
+"Q5_K_M": 88317338016,
+"Q6_K": 102575743552,
+"Q8_0": 132854948384
+}
+},
+"mlx4": {
+"repo": "mlx-community/Devstral-2-123B-Instruct-2512-4bit",
+"size": 70330654488
+},
+"mlx8": {
+"repo": "mlx-community/Devstral-2-123B-Instruct-2512-8bit",
+"size": 132842561589
+},
+"awq": {
+"repo": "cyankiwi/Devstral-2-123B-Instruct-2512-AWQ-4bit",
+"size": 74961177311
+}
+},
+"mistralai/Leanstral-1.5-119B-A6B": {},
+"mistralai/Ministral-3-14B-Instruct-2512": {
+"gguf": {
+"repo": "mistralai/Ministral-3-14B-Instruct-2512-GGUF",
+"sizes": {
+"Q4_K_M": 8239593024,
+"Q5_K_M": 9621091904,
+"Q8_0": 14359836224
+}
+},
+"mlx4": {
+"repo": "mlx-community/Ministral-3-14B-Instruct-2512-4bit",
+"size": null
+},
+"mlx8": {
+"repo": "mlx-community/Ministral-3-14B-Instruct-2512-8bit",
+"size": null
+},
+"fp8": {
+"repo": "RedHatAI/Ministral-3-14B-Instruct-2512-FP8-dynamic",
+"size": 17826859088
+},
+"awq": {
+"repo": "cyankiwi/Ministral-3-14B-Instruct-2512-AWQ-4bit",
+"size": 10405329451
+},
+"nvfp4": {
+"repo": "RedHatAI/Ministral-3-14B-Instruct-2512-NVFP4",
+"size": null
+}
+},
+"mistralai/Ministral-3-3B-Instruct-2512": {
+"gguf": {
+"repo": "mistralai/Ministral-3-3B-Instruct-2512-GGUF",
+"sizes": {
+"Q4_K_M": 2147023008,
+"Q5_K_M": 2474178720,
+"Q8_0": 3652204704
+}
+},
+"mlx4": {
+"repo": "mlx-community/Ministral-3-3B-Instruct-2512-4bit",
+"size": 2745210934
+},
+"mlx8": {
+"repo": "mlx-community/Ministral-3-3B-Instruct-2512-8bit",
+"size": 4468021687
+},
+"fp8": {
+"repo": "unsloth/Ministral-3-3B-Instruct-2512-FP8",
+"size": 4672099184
+},
+"awq": {
+"repo": "cyankiwi/Ministral-3-3B-Instruct-2512-AWQ-4bit",
+"size": 4153448192
+}
+},
+"mistralai/Mistral-Large-3-675B-Instruct-2512": {
+"gguf": {
+"repo": "unsloth/Mistral-Large-3-675B-Instruct-2512-GGUF",
+"sizes": {
+"Q2_K": 247110065152,
+"Q3_K_M": 321845570720,
+"Q4_K_M": 406989520384,
+"Q5_K_M": 477969661536,
+"Q6_K": 553317879616,
+"Q8_0": 715677646752
+}
+},
+"mlx4": {
+"repo": "mlx-community/Mistral-Large-3-675B-Instruct-2512-mlx-4bit",
+"size": 386730514384
+},
+"nvfp4": {
+"repo": "mistralai/Mistral-Large-3-675B-Instruct-2512-NVFP4",
+"size": null
+}
+},
+"mistralai/Mistral-Large-4-1T-A52B": {
+"gguf": {
+"repo": "unsloth/Mistral-Large-4-1T-A52B-GGUF",
+"sizes": {
+"Q8_0": 1115150340850
+}
+},
+"fp8": {
+"repo": "unsloth/Mistral-Large-4-1T-A52B-FP8",
+"size": null
+},
+"nvfp4": {
+"repo": "mistralai/Mistral-Large-4-1T-A52B-NVFP4",
+"size": null
+}
+},
+"mistralai/NemoChonk-Flash-422B-A24B-Preview": {
+"gguf": {
+"repo": "lmstudio-community/NemoChonk-Flash-422B-A24B-Preview-GGUF",
+"sizes": {}
+}
+},
+"mistralai/NemoChonk-Nano-95B-A7B-Preview": {
+"gguf": {
+"repo": "unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF",
+"sizes": {
+"Q8_0": 3530492736
+}
+}
 }
 }

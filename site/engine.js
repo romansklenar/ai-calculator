@@ -1,14 +1,36 @@
 // Calculator core: normalizes HF config.json and estimates memory and speed.
-const KEEP = ['model_type','architectures','num_hidden_layers','n_layer','num_layers','hidden_size','d_model','num_attention_heads','num_key_value_heads','head_dim','qk_head_dim','global_head_dim','num_global_key_value_heads','kv_lora_rank','qk_rope_head_dim','qk_nope_head_dim','v_head_dim','sliding_window','use_sliding_window','layer_types','linear_attn_config','hybrid_override_pattern','num_kv_shared_layers','num_experts','n_routed_experts','num_local_experts','num_experts_per_tok','num_experts_per_token','top_k_experts','moe_topk','n_shared_experts','num_shared_experts','shared_expert_intermediate_size','moe_intermediate_size','intermediate_size','routed_expert_hidden_size','moe_latent_size','moe_shared_expert_intermediate_size','mlp_hidden_act','moe_layer_freq','mlp_layer_types','first_k_dense_replace','num_nextn_predict_layers','mtp_num_hidden_layers','max_position_embeddings','vocab_size','torch_dtype','dtype','quantization_config','compress_ratios','index_topk','index_head_dim','linear_num_value_heads','linear_num_key_heads','linear_key_head_dim','linear_value_head_dim','linear_conv_kernel_dim','mamba_num_heads','mamba_head_dim','ssm_state_size','enable_moe_block','full_attention_interval','sliding_window_pattern','attention_chunk_size','no_rope_layers','transformers_version','vision_config','audio_config'];
+const KEEP = ['model_type','architectures','num_hidden_layers','n_layer','num_layers','hidden_size','d_model','num_attention_heads','num_key_value_heads','head_dim','qk_head_dim','global_head_dim','num_global_key_value_heads','kv_lora_rank','qk_rope_head_dim','qk_nope_head_dim','v_head_dim','sliding_window','use_sliding_window','layer_types','linear_attn_config','hybrid_override_pattern','num_kv_shared_layers','num_experts','n_routed_experts','num_local_experts','num_experts_per_tok','num_experts_per_token','top_k_experts','moe_topk','n_shared_experts','num_shared_experts','shared_expert_intermediate_size','moe_intermediate_size','intermediate_size','routed_expert_hidden_size','moe_latent_size','moe_shared_expert_intermediate_size','mlp_hidden_act','moe_layer_freq','mlp_layer_types','first_k_dense_replace','num_nextn_predict_layers','mtp_num_hidden_layers','max_position_embeddings','vocab_size','torch_dtype','dtype','quantization_config','compress_ratios','index_topk','index_head_dim','linear_num_value_heads','linear_num_key_heads','linear_key_head_dim','linear_value_head_dim','linear_conv_kernel_dim','mamba_num_heads','mamba_head_dim','ssm_state_size','enable_moe_block','full_attention_interval','sliding_window_pattern','attention_chunk_size','no_rope_layers','kv_source_layers','q_lora_rank','transformers_version','vision_config','audio_config'];
 
 const num = x => (typeof x === 'number' && isFinite(x) ? x : null);
 const STR = new Set(['mlp_hidden_act', 'model_type', 'torch_dtype', 'dtype', 'transformers_version', 'hybrid_override_pattern']);
 const BOOL = new Set(['use_sliding_window', 'enable_moe_block']);
-const ARR = new Set(['architectures', 'layer_types', 'mlp_layer_types', 'moe_layer_freq', 'compress_ratios', 'no_rope_layers']);
+const ARR = new Set(['architectures', 'layer_types', 'mlp_layer_types', 'moe_layer_freq', 'compress_ratios', 'no_rope_layers', 'kv_source_layers']);
 const str = v => typeof v === 'string' ? v.slice(0, 200) : null;
+
+// Mistral native params.json (repos without config.json) -> HF config keys; values are sanitized by trimConfig afterwards.
+function fromMistralParams(p) {
+  const o = x => (x && typeof x === 'object' ? x : {});
+  const moe = o(p.moe), dsa = o(p.dsa), gdp = o(p.gdp), q = o(p.quantization);
+  const list = v => typeof v === 'string' ? v.split(',').map(Number) : undefined;
+  return {
+    model_type: 'mistral (params.json)', hidden_size: p.dim, num_hidden_layers: p.n_layers, num_attention_heads: p.n_heads,
+    num_key_value_heads: p.n_kv_heads, head_dim: p.kv_lora_rank ? undefined : p.head_dim, intermediate_size: p.hidden_dim,
+    vocab_size: p.vocab_size, max_position_embeddings: p.max_position_embeddings,
+    kv_lora_rank: p.kv_lora_rank, q_lora_rank: p.q_lora_rank, qk_rope_head_dim: p.qk_rope_head_dim, qk_nope_head_dim: p.qk_nope_head_dim, v_head_dim: p.v_head_dim,
+    n_routed_experts: moe.num_experts, num_experts_per_tok: moe.num_experts_per_tok, n_shared_experts: moe.num_shared_experts,
+    moe_intermediate_size: moe.expert_hidden_dim, moe_latent_size: moe.expert_latent_dim, first_k_dense_replace: moe.first_k_dense_replace,
+    index_topk: dsa.topk, index_head_dim: dsa.head_dim,
+    hybrid_override_pattern: p.hybrid_layer_pattern, mlp_hidden_act: p.ffn_type === 'squared_relu' ? 'relu2' : undefined,
+    mamba_num_heads: gdp.n_v_heads, mamba_head_dim: gdp.v_head_dim, ssm_state_size: gdp.qk_head_dim,
+    kv_source_layers: list(o(p.kv_sharing).source_layers_str),
+    quantization_config: p.quantization_config || (q.qformat_weight ? { quant_method: String(q.qformat_weight).split('_')[0] } : undefined),
+    vision_config: p.vision_encoder
+  };
+}
 
 // Picks and type-sanitizes config fields: the config may come from anyone (pasted config.json, HF repository).
 function trimConfig(cfg) {
+  if (cfg && cfg.dim && cfg.n_layers && !cfg.hidden_size && !cfg.text_config) cfg = fromMistralParams(cfg);
   const T = cfg.text_config || cfg.llm_config || cfg.language_config || cfg.thinker_config?.text_config || cfg;
   const out = {};
   for (const k of KEEP) {
@@ -58,7 +80,7 @@ function normalize(c, st, id, ov) {
     full = Math.min(L, lac.full_attn_layers.length); lin = L - full; linKind = 'kda';
   } else if (Array.isArray(c.layer_types)) {
     const lt = c.layer_types;
-    full = lt.filter(x => /full|global|deepseek_sparse|^attention$/.test(x)).length;
+    full = lt.filter(x => /full|global|deepseek_sparse|indexed|^attention$/.test(x)).length;
     slide = lt.filter(x => /slid|local|chunk/.test(x)).length;
     lin = lt.length - full - slide;
     linKind = lt.some(x => x === 'conv') ? 'conv' : (lac ? 'kda' : 'gdn');
@@ -74,8 +96,10 @@ function normalize(c, st, id, ov) {
   } else if (win && c.use_sliding_window !== false && !Array.isArray(c.compress_ratios)) {
     full = 0; slide = L;
   }
-  if (num(c.num_kv_shared_layers) > 0 && L) {
-    const f = (L - c.num_kv_shared_layers) / L; full = Math.round(full * f); slide = Math.round(slide * f);
+  // layers reusing another layer's KV cache (Gemma 3n num_kv_shared_layers, Mistral Large 4 kv_source_layers)
+  const kvShared = num(c.num_kv_shared_layers) || (Array.isArray(c.kv_source_layers) ? c.kv_source_layers.filter((x, i) => x !== i).length : 0);
+  if (kvShared > 0 && L) {
+    const f = (L - kvShared) / L; full = Math.round(full * f); slide = Math.round(slide * f);
   }
 
   // KV cache: elements per token per layer
@@ -143,7 +167,8 @@ function normalize(c, st, id, ov) {
 // Rough parameter count from config (only when safetensors metadata is missing). moeL excludes MTP layers.
 function estimateTotal({ L, h, nH, nKV, hd, E, shared, mi, eh, mats, moeL, full, slide, lin, linKind, c }) {
   const V = c.vocab_size || 32000;
-  const attn = c.kv_lora_rank ? h * (nH * ((c.qk_nope_head_dim || 128) + (c.qk_rope_head_dim || 64))) + h * (c.kv_lora_rank + (c.qk_rope_head_dim || 64)) + c.kv_lora_rank * nH * ((c.qk_nope_head_dim || 128) + (c.v_head_dim || 128)) + nH * (c.v_head_dim || 128) * h
+  const qk = nH * ((c.qk_nope_head_dim || 128) + (c.qk_rope_head_dim || 64));
+  const attn = c.kv_lora_rank ? (c.q_lora_rank ? h * c.q_lora_rank + c.q_lora_rank * qk : h * qk) + h * (c.kv_lora_rank + (c.qk_rope_head_dim || 64)) + c.kv_lora_rank * nH * ((c.qk_nope_head_dim || 128) + (c.v_head_dim || 128)) + nH * (c.v_head_dim || 128) * h
     : h * nH * hd * 2 + h * nKV * hd * 2;
   const dense = mats * h * (c.intermediate_size || 4 * h);
   const moe = E ? mats * eh * mi * E + mats * h * (c.moe_shared_expert_intermediate_size || mi) * shared : 0;

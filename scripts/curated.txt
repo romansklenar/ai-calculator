@@ -15,6 +15,14 @@ microsoft/phi-4
 MiniMaxAI/MiniMax-M2.7
 MiniMaxAI/MiniMax-M3.1-Flash
 MiniMaxAI/MiniMax-M3
+mistralai/Devstral-2-123B-Instruct-2512
+mistralai/Leanstral-1.5-119B-A6B
+mistralai/Ministral-3-14B-Instruct-2512
+mistralai/Ministral-3-3B-Instruct-2512
+mistralai/Mistral-Large-3-675B-Instruct-2512
+mistralai/Mistral-Large-4-1T-A52B
+mistralai/NemoChonk-Flash-422B-A24B-Preview
+mistralai/NemoChonk-Nano-95B-A7B-Preview
 mistralai/Devstral-Small-2-24B-Instruct-2512
 mistralai/Magistral-Small-2509
 mistralai/Ministral-3-8B-Instruct-2512

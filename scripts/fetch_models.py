@@ -1,6 +1,7 @@
 """Downloads the 50 most popular LLMs from Hugging Face (by 30-day downloads) plus a curated list (curated.txt).
-Saves config.json and metadata to data/cfg/. Usage: python3 scripts/fetch_models.py"""
-import json, os, re, urllib.parse
+Saves config.json (or Mistral's native params.json when config.json is missing) and metadata to data/cfg/.
+Usage: python3 scripts/fetch_models.py [org/model ...]  (with arguments: only these models, popular.json untouched)"""
+import json, os, re, sys, urllib.error, urllib.parse
 from common import DATA, HF_API, get, get_json
 
 CFG = os.path.join(DATA, 'cfg')
@@ -17,8 +18,8 @@ def text_config(c):
 
 def usable(c):
     t = text_config(c)
-    layers = next((t[k] for k in ('num_hidden_layers', 'n_layer', 'num_layers') if isinstance(t.get(k), int)), 0)
-    hidden = next((t[k] for k in ('hidden_size', 'd_model') if isinstance(t.get(k), int)), 0)
+    layers = next((t[k] for k in ('num_hidden_layers', 'n_layer', 'num_layers', 'n_layers') if isinstance(t.get(k), int)), 0)
+    hidden = next((t[k] for k in ('hidden_size', 'd_model', 'dim') if isinstance(t.get(k), int)), 0)
     return layers > 0 and hidden > 0
 
 
@@ -32,26 +33,52 @@ def popular(n=50):
     return [i for i, _ in sorted(seen.items(), key=lambda x: -x[1])][:n * 2]
 
 
-def fetch(mid):
+def config(mid):
+    """config.json, or Mistral's params.json for repos without it (site/engine.js converts it)."""
     try:
-        raw = get(f'https://huggingface.co/{mid}/raw/main/config.json')
+        return get(f'https://huggingface.co/{mid}/raw/main/config.json')
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+        return get(f'https://huggingface.co/{mid}/raw/main/params.json')
+
+
+def file_size(mid):
+    """Weight size from the file list when HF has no safetensors metadata (Mistral consolidated files).
+    Repos may carry both consolidated and sharded copies: count one set only."""
+    files = [(f['rfilename'], f.get('size') or 0) for f in get_json(f'{HF_API}/{mid}?blobs=true').get('siblings', [])
+             if f['rfilename'].endswith('.safetensors') and '/' not in f['rfilename']]
+    cons = [s for n, s in files if n.startswith('consolidated')]
+    return sum(cons) or sum(s for n, s in files if not n.startswith('consolidated'))
+
+
+def fetch(mid, curated=False):
+    try:
+        raw = config(mid)
         cfg = json.loads(raw)
         if not usable(cfg):
             return 'skip (config without layer count / hidden_size)'
         q = '&'.join(f'expand[]={e}' for e in EXPAND)
-        meta = get(f'{HF_API}/{mid}?{q}')
+        meta = json.loads(get(f'{HF_API}/{mid}?{q}'))
+        st = meta.get('safetensors')
+        if not st and curated:
+            meta['safetensors'] = {'totalFileSize': file_size(mid)}  # parameter count is then estimated from the config
     except Exception as e:
         return f'skip ({e.__class__.__name__})'
-    if (json.loads(meta).get('safetensors') or {}).get('total', 0) < 4e8:
+    if not curated and (st or {}).get('total', 0) < 4e8:
         return 'skip (< 0.4B)'
     base = os.path.join(CFG, mid.replace('/', '_'))
     open(base + '.config.json', 'wb').write(raw)
-    open(base + '.api.json', 'wb').write(meta)
+    open(base + '.api.json', 'w').write(json.dumps(meta))
     return 'ok'
 
 
 if __name__ == '__main__':
     os.makedirs(CFG, exist_ok=True)
+    if sys.argv[1:]:
+        for mid in sys.argv[1:]:
+            print(mid, fetch(mid, curated=True))
+        sys.exit()
     pop = []
     for mid in popular():
         if len(pop) >= 50:
@@ -61,5 +88,5 @@ if __name__ == '__main__':
             pop.append(mid)
     for mid in CURATED:
         if mid not in pop:
-            print(mid, fetch(mid))
+            print(mid, fetch(mid, curated=True))
     json.dump(pop, open(os.path.join(DATA, 'popular.json'), 'w'))
