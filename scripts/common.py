@@ -6,10 +6,10 @@ HF_API = 'https://huggingface.co/api/models'
 DATA = os.path.join(ROOT, 'data')
 
 
-def get(url, tries=6, pause=0.6):
+def get(url, tries=6, pause=0.6, headers=None):
     """Fetches a URL (bytes). Retries only transient errors (429, 5xx, network); 404 and similar raise immediately."""
     time.sleep(pause)  # be gentle with anonymous API rate limits
-    req = urllib.request.Request(url)
+    req = urllib.request.Request(url, headers=headers or {})
     if os.environ.get('HF_TOKEN') and '://huggingface.co/' in url:  # optional higher rate limits (GitHub Actions secret)
         req.add_header('Authorization', 'Bearer ' + os.environ['HF_TOKEN'])
     for i in range(tries):

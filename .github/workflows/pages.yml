@@ -40,6 +40,7 @@ jobs:
         timeout-minutes: 30   # HF downloads; may be slow without HF_TOKEN due to rate limits
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}   # optional: higher Hugging Face API rate limits
+          APPLE_PRICELIST_URL: ${{ secrets.APPLE_PRICELIST_URL }}   # optional: shared reseller price list, retail prices only
         run: make refresh
 
       - name: Check
