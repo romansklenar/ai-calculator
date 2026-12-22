@@ -274,7 +274,7 @@ const maxUsers = (mem, hw, units = 1, wired = false) => Math.max(0, Math.floor((
 // Performance on given hardware. Scenario s: users, prompt (tokens), fill = average context fill during generation (0-1),
 // out = answer length (when given, throughput includes processing the prompts of the other users), cached = share of the prompt in cache (0-1).
 // units > 1 = cluster of identical machines (pipeline parallel): memory adds up, speed is that of a single machine minus the network overhead.
-// Returns tps1 (one user alone), tpsAgg (all users in steady load), ttft (single request), ttftMax (all users at once, the last one).
+// Returns fit (ok | queue = only `active` users fit at once | off = weights partly in RAM | no), tps1 (one user alone), tpsAgg (all users in steady load), ttft (single request), ttftMax (all users at once, the last one).
 function perf(m, q, s, mem, hw, units = 1) {
   const whole = perfSplit(m, q, s, mem, hw, units), n = hw.n || 1;
   // A model that fits on one GPU is better served by an independent copy on each of them (users divided among the copies)
@@ -288,8 +288,9 @@ function perf(m, q, s, mem, hw, units = 1) {
 // One model instance over all GPUs of the machine
 function perfSplit(m, q, s, mem, hw, units) {
   const usable = usableBytes(hw, units, s.wired);
-  let fit = 'ok', off = 0;
+  let fit = 'ok', off = 0, N = s.users; // N = users served at once
   if (!isFinite(mem.need)) fit = 'no';
+  else if (mem.need > usable && maxUsers(mem, hw, units, s.wired) > 0) { fit = 'queue'; N = maxUsers(mem, hw, units, s.wired); } // the rest waits
   else if (mem.need > usable) {
     const spare = hw.kind === 'apple' ? 0 : (hw.ram || 0) * units * GIB * 0.85; // on Macs system RAM is the same memory
     if (spare && mem.need <= usable + spare && hw.offload !== false) {
@@ -319,9 +320,11 @@ function perfSplit(m, q, s, mem, hw, units) {
   const prompt = Math.min(s.prompt, m.maxCtx);
   const perToken = 2 * m.active / (tf * c.fl * (moe ? c.moeF : 1)) + attnFlops(m, prompt / 2) / (tf * c.attE);
   const prefill = prompt * (1 - (s.cached || 0)) * perToken + (fit === 'off' ? mem.W * off / cbw : 0);
-  const N = s.users;
+  const tpsAgg = N / (step(N) + (s.out ? N * prefill / s.out : 0));
+  // last request of a burst: its own batch of prompts, plus the queue when not everybody fits at once
+  const ttftMax = N * prefill + (s.users > N ? (s.users - N) * (s.out || 500) / tpsAgg : 0);
   // tpsGen = generation only, tpsAgg includes the time spent on prompts of the other users
-  return { fit, off, engine, tps1: 1 / step(1), tpsGen: N / step(N), tpsAgg: N / (step(N) + (s.out ? N * prefill / s.out : 0)), ttft: prefill, ttftMax: N * prefill };
+  return { fit, off, engine, tps1: 1 / step(1), tpsGen: N / step(N), tpsAgg, ttft: prefill, ttftMax, active: N };
 }
 
 // ---- Prices and costs (cs = cost inputs: rate, vat, hours, util, amort, kwh) ----

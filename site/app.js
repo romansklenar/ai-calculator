@@ -229,21 +229,21 @@ function geoMatch(r) {
 const runs = r => r.p.fit !== 'no' && r.fmtOk;            // runs (possibly with offload)
 const fitsVram = r => r.p.fit === 'ok' && r.fmtOk;        // fits entirely in (V)RAM, possibly as a cluster
 const usable = r => !r.api && runs(r);                     // speed is meaningful to show
-const fitRank = r => r.api ? 0 : !r.fmtOk ? 3 : r.p.fit === 'ok' ? (r.u > 1 ? 1 : 0) : r.p.fit === 'off' ? 2 : 4;
+const fitRank = r => r.api ? 0 : !r.fmtOk ? 3 : r.p.fit === 'ok' ? (r.u > 1 ? 1 : 0) : r.p.fit === 'queue' ? 1.5 : r.p.fit === 'off' ? 2 : 4;
 // speed vs. the user's target: s4 = meets it (optimal), s2 = at least 40 %, s1 = less
 const speedCls = t => t >= tpsMin() ? 's4' : t >= tpsMin() * 0.4 ? 's2' : 's1';
 const fast = r => usable(r) && r.p.tps1 >= tpsMin();
 // meter: full width = 1.5× the target, tick = the target
 const meter = t => `<span class="mt ${speedCls(t)}" title="${nf(t, 0)} z požadovaných ${nf(tpsMin(), 0)} tok/s"><i style="width:${Math.min(100, t / tpsMin() / 1.5 * 100).toFixed(1)}%"></i><b></b></span>`;
 const ttftTxt = t => t == null || !isFinite(t) ? '–' : t < 1 ? nf(t * 1000, 0) + ' ms' : nf(t, 1) + ' s';
-const fitTxt = r => r.p.fit === 'ok' ? (r.u > 1 ? `cluster ${r.u} strojů` : 'vejde se') : r.p.fit === 'off' ? `offload ${nf(r.p.off * 100, 0)} % do RAM` : 'nevejde se';
+const fitTxt = r => r.p.fit === 'ok' ? (r.u > 1 ? `cluster ${r.u} strojů` : 'vejde se') : r.p.fit === 'queue' ? `naráz ${nf(r.p.active)} z ${nf(calc.s.users)} uživatelů` : r.p.fit === 'off' ? `offload ${nf(r.p.off * 100, 0)} % do RAM` : 'nevejde se';
 // Users served at once at the full context (more requests wait in a queue)
 const roomFor = r => r.p.copies ? maxUsers(calc.mem, { ...r.h, mem: r.h.mem / r.h.n }) * r.h.n : maxUsers(calc.mem, r.h, r.u, calc.s.wired);
 function fitBadge(r) {
   if (r.api) return '<span class="b ok">API</span>';
   if (!r.fmtOk) return '<span class="b no">formát nelze</span><div class="sub">zvolte jinou kvantizaci</div>';
   const max = roomFor(r), room = r.p.fit === 'no' && !max ? '' : `<div class="sub">naráz max ${nf(max)} uživ.</div>`;
-  return (r.p.fit === 'ok' ? (r.u > 1 ? `<span class="b cl">cluster ${r.u}×</span>` : '<span class="b ok">ano</span>') : r.p.fit === 'off' ? `<span class="b off">offload ${nf(r.p.off * 100, 0)} %</span>` : '<span class="b no">ne</span>') + room;
+  return (r.p.fit === 'ok' ? (r.u > 1 ? `<span class="b cl">cluster ${r.u}×</span>` : '<span class="b ok">ano</span>') : r.p.fit === 'queue' ? '<span class="b off">s frontou</span>' : r.p.fit === 'off' ? `<span class="b off">offload ${nf(r.p.off * 100, 0)} %</span>` : '<span class="b no">ne</span>') + room;
 }
 
 // Table sorting
@@ -349,7 +349,7 @@ function draw() {
       fitBadge(r),
       usable(r) ? `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)}</span>${meter(r.p.tps1)}` : '–',
       usable(r) ? ttftTxt(r.p.ttft) + (s.users > 1 ? `<div class="sub">nápor ${ttftTxt(r.p.ttftMax)}</div>` : '') : '–',
-      usable(r) ? nf(r.p.tpsAgg, 0) + (s.users > 1 ? `<div class="sub">${nf(r.p.tpsAgg / s.users, r.p.tpsAgg / s.users < 10 ? 1 : 0)} na uživ.</div>` : '') : '–',
+      usable(r) ? nf(r.p.tpsAgg, 0) + (s.users > 1 ? `<div class="sub">${nf(r.p.tpsAgg / (r.p.copies ? s.users : r.p.active), r.p.tpsAgg / (r.p.copies ? s.users : r.p.active) < 10 ? 1 : 0)} na uživ.</div>` : '') : '–',
       // cluster: show the total and the per-machine breakdown so the multiplication is visible
       r.buy ? kc(r.buy) + (r.u > 1 ? `<div class="sub">${r.u}× ${kc(r.buy / r.u)}</div>` : '') : rr ? kc(rr.v) + rr.unit + (r.u > 1 ? `<div class="sub">${r.u}× ${kc(rr.v / r.u)}${rr.unit}</div>` : '') : '–',
       `<b>${kc(r.month)}</b>`,
@@ -403,12 +403,12 @@ function renderSw() {
     req.push('Google Cloud TPU VM nebo GKE s TPU node poolem, image <code>vllm/vllm-tpu</code> (případně SGLang/JAX).');
     req.push('Váhy BF16 nebo FP8 (TPU7x). GGUF, AWQ a NVFP4 na TPU nefungují.');
     if (fresh) req.push(`Model je nový (${esc(csDate(model.entry.meta.created))}), ověřte podporu architektury <code>${esc(m.type)}</code> ve vLLM TPU.`);
-    cmds.push(['vLLM na TPU', `docker run --privileged --net host --shm-size=16G vllm/vllm-tpu:latest \\\n  vllm serve ${id} --tensor-parallel-size ${h.n * r.u} --max-model-len ${ctx} --max-num-seqs ${s.users}`]);
+    cmds.push(['vLLM na TPU', `docker run --privileged --net host --shm-size=16G vllm/vllm-tpu:latest \\\n  vllm serve ${id} --tensor-parallel-size ${h.n * r.u} --max-model-len ${ctx} --max-num-seqs ${r.p.copies ? Math.ceil(s.users / r.p.copies) : r.p.active}`]);
   } else if (h.kind === 'npu') {
     req.push('AWS Neuron SDK (Inferentia2) a vLLM s backendem Neuron (Deep Learning AMI / kontejner Neuron DLC). Model se předem kompiluje pro Neuron, podporované jsou hlavně rozšířené architektury.');
     req.push('Váhy BF16. GGUF, AWQ, FP8 a NVFP4 na Inferentii nefungují.');
     if (fresh) req.push(`Model je nový (${esc(csDate(model.entry.meta.created))}), ověřte podporu architektury <code>${esc(m.type)}</code> v Neuron SDK.`);
-    cmds.push(['vLLM na Inferentii (Neuron)', `vllm serve ${id} --device neuron --tensor-parallel-size ${h.n * 2} --max-model-len ${ctx} --max-num-seqs ${s.users}`]);
+    cmds.push(['vLLM na Inferentii (Neuron)', `vllm serve ${id} --device neuron --tensor-parallel-size ${h.n * 2} --max-model-len ${ctx} --max-num-seqs ${r.p.copies ? Math.ceil(s.users / r.p.copies) : r.p.active}`]);
   } else if (h.vendor === 'amd' && !h.rocm) {
     req.push(`Runtime: <b>llama.cpp</b> s backendem Vulkan (nejspolehlivější) nebo ROCm, případně <b>LM Studio</b> / <b>Ollama</b>. Formát GGUF ${ggufQ}. vLLM a FP8/NVFP4 tu nemají smysl.`);
     if (r.u > 1) req.push('Dva stroje: llama.cpp RPC (<code>rpc-server</code>) přes 5–10 GbE / USB4, rychlost klesne.');
@@ -438,7 +438,7 @@ function renderSw() {
       const repo = q.repo ? (repoOf(q.repo) || (q.id === 'fp8' ? id : `<${q.repo.toUpperCase()} repo pro ${name}>`)) : id;
       const qArg = q.id === 'fp8' && !repoOf('fp8') ? ' \\\n  --quantization fp8' : '';
       const docker = h.rocm ? 'docker run --device /dev/kfd --device /dev/dri --group-add video --ipc=host -p 8000:8000 \\\n  -v ~/.cache/huggingface:/root/.cache/huggingface \\\n  rocm/vllm:latest vllm serve \\\n' : `docker run --gpus ${r.p.copies ? 'device=0' : 'all'}` + ' --ipc=host -p 8000:8000 \\\n  -v ~/.cache/huggingface:/root/.cache/huggingface \\\n  vllm/vllm-openai:latest \\\n';
-      cmds.push([h.rocm ? 'vLLM na ROCm (OpenAI API na portu 8000)' : 'vLLM (OpenAI API na portu 8000)', `${docker}  --model ${repo} \\\n  --tensor-parallel-size ${r.p.copies ? 1 : h.n} ${r.u > 1 ? `--pipeline-parallel-size ${r.u} ` : ''}--max-model-len ${ctx} --max-num-seqs ${s.users} \\\n  --gpu-memory-utilization 0.92${s.kvBytes <= 1 ? ' --kv-cache-dtype fp8' : ''}${qArg}`]);
+      cmds.push([h.rocm ? 'vLLM na ROCm (OpenAI API na portu 8000)' : 'vLLM (OpenAI API na portu 8000)', `${docker}  --model ${repo} \\\n  --tensor-parallel-size ${r.p.copies ? 1 : h.n} ${r.u > 1 ? `--pipeline-parallel-size ${r.u} ` : ''}--max-model-len ${ctx} --max-num-seqs ${r.p.copies ? Math.ceil(s.users / r.p.copies) : r.p.active} \\\n  --gpu-memory-utilization 0.92${s.kvBytes <= 1 ? ' --kv-cache-dtype fp8' : ''}${qArg}`]);
     }
     cmds.push([q.gguf ? 'llama.cpp' : `llama.cpp (alternativa s GGUF ${ggufQ})`, llama()]);
   }

@@ -160,6 +160,11 @@ test('several users: KV cache limits, queueing and prompt share', () => {
   assert.equal(run({}).engine, 'vllm');
   assert.ok(run({ out: 500 }).tpsAgg < run({}).tpsAgg, 'prompts of others slow generation');
   near(run({ out: 500, cached: 1 }).tpsAgg, run({}).tpsAgg, 1e-9, 'a fully cached prompt costs nothing');
+  // more users than the KV cache can hold: the running ones keep their speed, the others queue
+  const cap = E.maxUsers(mem, gpu), many = E.perf(m, Q('fp8'), { ...s, users: cap + 10, out: 500 }, E.memory(m, Q('fp8'), { ...s, users: cap + 10 }), gpu), full = E.perf(m, Q('fp8'), { ...s, users: cap, out: 500 }, E.memory(m, Q('fp8'), { ...s, users: cap }), gpu);
+  assert.deepEqual([full.fit, many.fit, many.active], ['ok', 'queue', cap]);
+  near(many.tpsAgg, full.tpsAgg, 1e-9, 'throughput stays at the capacity limit');
+  near(many.ttftMax, full.ttftMax + 10 * 500 / full.tpsAgg, 1e-9, 'queueing time');
   near(run({}).ttftMax, 8 * run({}).ttft, 1e-9, 'the last of 8 simultaneous prompts waits for all');
 });
 

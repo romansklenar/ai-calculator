@@ -2,7 +2,7 @@
 
 **What hardware do you need to run an open-weight LLM, how fast will it be, and what will it cost?**
 
-Pick a model from Hugging Face, set the quantization, context length, number of concurrent users and your target speed. The calculator works out the memory requirement from the model's `config.json`, estimates generation speed (calibrated against published llama.cpp and MLX benchmarks) and compares owned hardware with cloud rentals and hosted APIs, including the software stack and ready-to-run commands.
+Pick a model from Hugging Face, set the quantization, context length, number of concurrent users and your target speed. The calculator works out the memory requirement from the model's `config.json`, estimates generation speed (calibrated against published llama.cpp, MLX and vLLM measurements) and compares owned hardware with cloud rentals and hosted APIs, including the software stack and ready-to-run commands.
 
 **Live:** https://romansklenar.github.io/ai-hardware-calculator/ · The UI is in Czech, prices are in CZK (converted at Czech National Bank rates).
 
