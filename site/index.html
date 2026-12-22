@@ -212,6 +212,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
     </div>
   </div>
   <div class="recs" id="recs"></div>
+  <div id="payback" style="margin-top:22px"></div>
 </div>
 </section>
 
@@ -264,7 +265,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
   <details class="speed">
     <summary>Ověření odhadu proti publikovaným benchmarkům</summary>
     <p class="small" id="benchLead"></p>
-    <div class="scroll"><table class="stack" id="bench"><thead><tr><th>Hardware</th><th>Model</th><th class="r">Měřeno</th><th class="r">Odhad</th><th class="r">Odchylka</th><th>Zdroj</th></tr></thead><tbody></tbody></table></div>
+    <div class="scroll"><table class="stack" id="bench"><thead><tr><th>Hardware</th><th>Model</th><th class="r">Kontext × uživ.</th><th class="r">Generování: měřeno</th><th class="r">odhad</th><th class="r">Prompt: měřeno</th><th class="r">odhad</th><th>Zdroj</th></tr></thead><tbody></tbody></table></div>
   </details>
 </div>
 </section>
@@ -298,18 +299,19 @@ code{overflow-wrap:anywhere;font-size:.92em}
         <li><b>Váhy</b> = skutečná velikost souborů dané kvantizace na Hugging Face (GGUF, MLX, FP8, AWQ, NVFP4), kde existuje. Jinak všechny parametry × bity na váhu ÷ 8. U MoE se načítají všichni experti, nejen aktivní.</li>
         <li><b>KV cache</b> = tokeny kontextu × uživatelé × bajty na token. Bajty na token se počítají jen z vrstev s plnou attention. Sliding-window vrstvy drží jen okno, lineární vrstvy (Gated DeltaNet, KDA, Mamba) mají místo cache konstantní stav. U MLA (DeepSeek, Kimi, GLM) se ukládá komprimovaný latentní vektor (kv_lora_rank + rope).</li>
         <li><b>Rezerva runtime</b> = 1 GB + 6 % vah: CUDA/Metal kontext, aktivace, buffery.</li>
-        <li><b>Použitelná paměť</b>: GPU 92 % VRAM (stejně jako <code>--gpu-memory-utilization 0.92</code> v příkazu). Mac 75 % unified paměti, po zvýšení limitu <code>iogpu.wired_limit_mb</code> 90 %.</li>
+        <li><b>Použitelná paměť</b>: kapacity výrobců jsou v GiB (64 GB Mac = 68,7 mld. bajtů), velikosti modelů v desítkových GB. GPU 92 % VRAM (stejně jako <code>--gpu-memory-utilization 0.92</code> v příkazu), u L4, L40S a A10 minus 6 % na ECC. Mac 75 % unified paměti, po zvýšení limitu <code>iogpu.wired_limit_mb</code> 90 %.</li>
       </ul>
       <label class="chk"><input type="checkbox" id="wired"> Na Macu počítat se zvýšeným limitem GPU paměti (90 %)</label>
       <h3 style="margin-top:16px">Jak se počítá rychlost a cena</h3>
       <ul class="req">
-        <li><b>Generování</b> je omezené propustností paměti: čas kroku = (čtené váhy + KV cache) ÷ (propustnost × účinnost) + režie na vrstvu. Účinnost a režie jsou kalibrované na publikovaných benchmarcích llama.cpp a MLX (viz ověření u tabulky). U MoE se čtou jen aktivní experti, s více uživateli se podíl dotčených expertů zvyšuje. Strop výpočtu = 2 × aktivní parametry × uživatelé ÷ (TFLOPS × 0,45).</li>
+        <li><b>Generování</b>: čas kroku = čtené váhy ÷ (propustnost × účinnost) + za každého uživatele (KV cache ÷ propustnost + výpočet attention + výpočet vah) + režie na vrstvu. U MoE se čtou jen aktivní experti, s více uživateli podíl dotčených expertů roste. Počítá se s kontextem zaplněným z poloviny.</li>
+        <li><b>Čas do 1. tokenu</b> = délka promptu × (2 × aktivní parametry ÷ efektivní výkon + výpočet attention, který roste s délkou promptu). U MoE je zpracování promptu méně efektivní než u dense modelů. Všechny účinnosti jsou kalibrované na publikovaných měřeních, zvlášť pro GPU, DGX Spark, Strix Halo a Mac.</li>
         <li><b>Offload</b> (llama.cpp <code>--n-cpu-moe</code>): část vah v systémové RAM se čte rychlostí RAM.</li>
         <li><b>Cluster</b>: když se model nevejde na jeden stroj, kalkulačka zkusí 2–4 stejné (Mac, DGX Spark, Strix Halo, Hetzner, 8-GPU stroje Google Cloud). Počítá se jako pipeline parallel: paměť se sčítá, rychlost generování i zpracování promptu zůstává na úrovni jednoho stroje, minus 20 % na síť.</li>
         <li><b>Kč / měsíc</b>: vlastní HW = cena ÷ odpis + elektřina, pronájem = hodinová sazba × hodiny (Hetzner měsíční paušál + setup ÷ odpis), API = tokeny × cena.</li>
         <li><b>Kč / 1M tokenů</b> = měsíční náklad ÷ (celková propustnost × hodiny × vytížení).</li>
       </ul>
-      <p class="note">Kalibrovaný model se od 10 publikovaných měření liší v průměru o 7 %. Jde ale o shodu na stejných datech, na kterých byl kalibrován, ne o nezávislé ověření (u Apple jde jen o 2 měření jednoho čipu). U ostatního HW a modelů počítejte spíš s ±20 %. Zpracování promptu a provoz s mnoha uživateli jsou hrubší odhad. Před nákupem ověřte na cílovém HW a s konkrétním runtime.</p>
+      <p class="note" id="benchNote"></p>
     </div>
     <div>
       <h3>Zdroje dat</h3>

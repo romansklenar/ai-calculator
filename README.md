@@ -10,9 +10,10 @@ Pick a model from Hugging Face, set the quantization, context length, number of 
 
 ## Features
 
-- **Model selection by requirements.** 86 preloaded models (the 50 most popular on Hugging Face plus a curated list) with filters for context length, image input, tool calling, reasoning, MoE, license and memory budget, sorted by the [Epoch Capabilities Index](https://epoch.ai/benchmarks) or [LMArena](https://lmarena.ai) Elo. Outside the claude.ai sandbox the search also covers all of Hugging Face live.
+- **Model selection by requirements.** 94 preloaded models (the 50 most popular on Hugging Face plus a curated list) with filters for context length, image input, tool calling, reasoning, MoE, license and memory budget, sorted by the [Epoch Capabilities Index](https://epoch.ai/benchmarks) or [LMArena](https://lmarena.ai) Elo. Outside the claude.ai sandbox the search also covers all of Hugging Face live.
 - **Accurate memory model.** Weights use the actual file sizes of GGUF, MLX, FP8, AWQ and NVFP4 quantizations on Hugging Face. The KV cache only counts layers that need it: full attention, sliding windows, linear attention (Gated DeltaNet, KDA, Mamba), MLA latents and DeepSeek V4 compression are all handled from the config. MoE models need memory for all experts but run at the speed of the active ones.
-- **Calibrated speed estimates.** Generation speed is modelled as memory-bandwidth bound with per-layer overhead, fitted to 10 published benchmarks (mean error 5 % on that data). A colour meter shows whether each option meets your target tokens per second, together with time to first token.
+- **Calibrated speed estimates.** Generation and prompt processing are modelled from memory bandwidth, compute, KV cache and attention cost, fitted to 181 published measurements (0.5k to 256k context, 1 to 32 users). Cross-validated error on models the calibration never saw: 11 % for generation, 28 % for prompt processing. A colour meter shows whether each option meets your target tokens per second, together with time to first token.
+- **Payback.** When owned hardware pays off against renting and hosted APIs, and whether it can deliver the token volume you enter.
 - **Hardware and prices** across 124 options with region flags (🇪🇺 🇺🇸 🇨🇦 🇬🇧) and filters for region, purchase budget and speed:
   - owned: Apple Mac mini, Mac Studio and MacBook Pro (apple.com/cz), PCs with GeForce and RTX PRO GPUs, NVIDIA GB10 (DGX Spark), AMD Ryzen AI Max+ 395, multi-machine clusters;
   - rented: Hetzner, OVHcloud, Google Cloud (GPU and TPU), AWS, Azure, DigitalOcean;
@@ -32,8 +33,10 @@ Pick a model from Hugging Face, set the quantization, context length, number of 
 | Parameter counts, quantized file sizes | Hugging Face API (`safetensors` metadata, `base_model:quantized` repositories) |
 | Capabilities (tools, reasoning) | chat templates of each model |
 | Quality indicators | Epoch Capabilities Index and LMArena leaderboard (both CC-BY 4.0) |
-| Speed calibration | published llama.cpp / MLX benchmarks in `data/benchmarks.json` |
-| Hardware specs and prices | vendor datasheets and price lists, snapshots in `data/hardware.base.json` |
+| Speed calibration | published llama.cpp / MLX benchmarks in `data/benchmarks.json`, cross-validated by `scripts/calibrate.js` |
+| Prices refreshed weekly | Apple CZ configurator, Azure Retail Prices API, AWS EC2 price files, OVHcloud catalog (`scripts/fetch_prices.py` → `data/prices.json`) |
+| Prices maintained by hand | custom PCs, Hetzner, Google Cloud, DigitalOcean, OVHcloud dedicated servers, hosted APIs (`data/hardware.base.json`) |
+| Hardware specs | vendor datasheets, in `data/hardware.base.json` |
 | Exchange rates | Czech National Bank daily rates |
 
 All sources and their dates are listed on the page. Estimates are indicative; verify on the target hardware before buying.
@@ -44,6 +47,7 @@ All sources and their dates are listed on the page. Estimates are indicative; ve
 |---|---|
 | `site/` | static page (`index.html`, `app.js`), compute engine (`engine.js`) and built data (`catalog.json`, `hardware.json`, `benchmarks.json`) |
 | `scripts/` | data fetching (Hugging Face, Epoch AI, LMArena, CNB), build and calibration |
+| `tests/` | tests of the compute engine against hand-computed values, run by `make check` and CI |
 | `data/` | source data: hardware price lists, calibration benchmarks, fetched intermediates |
 | `.github/workflows/pages.yml` | weekly data refresh and deployment to GitHub Pages |
 
@@ -53,9 +57,10 @@ Tool versions are pinned in `mise.toml` (Python 3.13.18, Node.js 24.24.0) and lo
 
 ```sh
 make help       # list targets
-make refresh    # fetch models, quantizations, benchmarks and rates, build data and recalibrate
+make refresh    # fetch models, quantizations, benchmarks, rates and prices, build data and recalibrate
 make build      # build site/ from data/ only
-make check      # syntax check
+make prices     # fetch hardware and cloud prices only
+make check      # syntax check and engine tests
 python3 -m http.server -d site 8000   # local preview at http://localhost:8000
 ```
 
@@ -65,4 +70,4 @@ The optional `HF_TOKEN` environment variable raises Hugging Face API rate limits
 
 GitHub Actions runs `make refresh` every Monday, commits the refreshed data and deploys the site to GitHub Pages (also on every push to `main`). The job is capped at 40 minutes and uses the `HF_TOKEN` repository secret.
 
-Prices of hardware and cloud instances are snapshots that are updated manually in `data/hardware.base.json`; the claude.ai version of the calculator can additionally refresh prices via web search.
+Apple, Azure, AWS and OVHcloud Public Cloud prices are part of the refresh; a failing source keeps its last known prices and implausible changes are ignored. The optional `APPLE_PRICELIST_URL` secret points to a shared Airtable price list whose retail prices take precedence for matching Apple configurations. The remaining prices are snapshots maintained by hand in `data/hardware.base.json`; the claude.ai version of the calculator can additionally refresh prices via web search.

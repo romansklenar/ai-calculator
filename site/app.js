@@ -8,7 +8,7 @@ const kc = x => (x == null || !isFinite(x)) ? '–' : nf(x, x < 10 ? 2 : 0) + ' 
 const csDate = iso => /^\d{4}-\d{2}-\d{2}/.test(iso || '') ? iso.slice(0, 10).split('-').reverse().map(Number).join('. ') : String(iso || '');
 const httpsUrl = u => { try { return typeof u === 'string' && new URL(u).protocol === 'https:' ? u : null; } catch { return null; } };
 const srcLink = u => httpsUrl(u) ? `<a href="${esc(u)}">${esc(new URL(u).hostname)}</a>` : '–';
-const VAT = 1.21, CURS = ['EUR', 'USD', 'GBP'];
+const CURS = ['EUR', 'USD', 'GBP'];
 
 const CTX = [4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576];
 const GROUPS = [['all', 'Vše'], ['apple', 'Apple Mac'], ['own', 'Vlastní PC / GPU'], ['hetzner', 'Hetzner'], ['gcp', 'Google Cloud'], ['aws', 'AWS'], ['azure', 'Azure'], ['do', 'DigitalOcean'], ['ovh', 'OVHcloud'], ['api', 'Hostované API']];
@@ -62,8 +62,6 @@ function costs() {
     amort: Math.max(1, +$('amort').value || 36), kwh: +$('kwh').value || 0, tin: +$('tin').value || 0, tout: +$('tout').value || 0
   };
 }
-// Convert to CZK with or without VAT as selected. incl = the data price includes VAT (Apple, shops), otherwise it excludes it (Hetzner, GCP, API).
-const netKc = (cs, amount, cur, incl) => amount * (cur === 'CZK' ? 1 : cs.rate[cur]) * (incl === cs.vat ? 1 : incl ? 1 / VAT : VAT);
 // Rental rate per month or hour (CZK) for the column and sorting
 const rentRate = (cs, h, u) => h.rent.month ? { v: netKc(cs, h.rent.month * u, h.rent.cur, false), unit: '/měs.' } : { v: netKc(cs, h.rent.hour * u, h.rent.cur, false), unit: '/h' };
 
@@ -181,19 +179,6 @@ $('pload').addEventListener('click', () => {
   } catch (err) { $('perr').textContent = 'Nepodařilo se načíst: ' + err.message; }
 });
 
-// Prices and costs
-function monthly(cs, h, units) {
-  if (h.buy) {
-    const buy = netKc(cs, h.buy, 'CZK', h.buyVat) * units;
-    const power = netKc(cs, h.watt * units * cs.hours / 1000 * cs.kwh, 'CZK', true);
-    return { buy, month: buy / cs.amort + power };
-  }
-  if (h.rent.month) {
-    const m = Math.min(h.rent.month, h.rent.hour ? h.rent.hour * cs.hours : Infinity);
-    return { month: netKc(cs, (m + (h.rent.setup || 0) / cs.amort) * units, h.rent.cur, false) };
-  }
-  return { month: netKc(cs, h.rent.hour * cs.hours * units, h.rent.cur, false) };
-}
 // Can this quantization actually run on this hardware?
 function fmtSupported(q, h) {
   if (h.kind === 'tpu') return q.id === 'native' || q.id === 'bf16' || (q.id === 'fp8' && h.fp8);
@@ -215,7 +200,7 @@ function evalHw(m, q, s, mem, cs) {
       if (u === 1) best = { h, u, p }; // offload or no fit: keep a single machine if a cluster does not help
     }
     const c = monthly(cs, h, best.u);
-    out.push({ ...best, ...c, fmtOk: fmtSupported(q, h), per1M: best.p.fit === 'no' ? null : c.month / (best.p.tpsAgg * 3600 * cs.hours * cs.util / 1e6) });
+    out.push({ ...best, ...c, fmtOk: fmtSupported(q, h), per1M: best.p.fit === 'no' ? null : costPer1M(c.month, best.p.tpsAgg, cs) });
   }
   for (const a of HW.api) {
     if (a.model !== model.entry.id) continue;
@@ -324,8 +309,25 @@ function drawModel() {
   $('mNotes').textContent = notes.join(' ');
 }
 
+// Payback of the cheapest owned machine against the cheapest rental and hosted API, and whether it can deliver the entered token volume
+function drawPayback() {
+  const { recs, cs } = calc, by = k => recs.find(r => r[0] === k)?.[1], own = by('Nejlevnější vlastní'), rent = by('Nejlevnější pronájem'), api = by('Hostované API');
+  const out = [];
+  if (own && usable(own)) {
+    const power = own.month - own.buy / cs.amort, name = r => `${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}`;
+    const months = alt => alt.month > power ? own.buy / (alt.month - power) : Infinity;
+    const span = n => n < 1 ? 'za méně než měsíc' : n <= 120 ? `za ${nf(n, n < 10 ? 1 : 0)} měsíce`.replace(/^za ([\d\s]+) měsíce$/, 'za $1 měsíců') : 'prakticky nikdy (víc než 10 let)';
+    if (rent) out.push(`<li><b>Proti pronájmu</b> ${name(rent)} (${kc(rent.month)} / měs.) se ${name(own)} za ${kc(own.buy)} zaplatí <b>${span(months(rent))}</b>.${own.p.tps1 < rent.p.tps1 * 0.5 ? ` Pronájem je ale výrazně rychlejší (${nf(rent.p.tps1, 0)} proti ${nf(own.p.tps1, 0)} tok/s).` : ''}</li>`);
+    if (api && api.month > 0) out.push(`<li><b>Proti API</b> ${esc(api.h.name)} (${kc(api.month)} / měs. při ${nf(cs.tin)} + ${nf(cs.tout)} mil. tokenů) se zaplatí <b>${span(months(api))}</b>. Měsíční náklady se vyrovnají zhruba při ${nf(own.month / api.month, 1)}násobku zadaného objemu.</li>`);
+    const capacity = own.p.tpsAgg * 3600 * cs.hours / 1e6, load = (cs.tout / capacity) + cs.tin * 1e6 * own.p.ttft / calc.s.prompt / (3600 * cs.hours);
+    if (cs.tin + cs.tout > 0) out.push(`<li><b>Kapacita:</b> zadaný objem (${nf(cs.tin)} mil. vstup, ${nf(cs.tout)} mil. výstup) vytíží ${name(own)} na ${nf(load * 100, 0)} % doby provozu${load > 1 ? ', <b>nestačí tedy</b>: potřebujete rychlejší stroj, víc strojů nebo API' : ''}.</li>`);
+  }
+  $('payback').innerHTML = out.length ? `<h3>Kdy se vyplatí vlastní hardware</h3><ul class="req">${out.join('')}</ul>` : '';
+}
+
 function draw() {
   if (!calc) return;
+  drawPayback();
   const { recs, cs, s } = calc;
   if (!selHw || !selectedRow()) selHw = recs[0]?.[1].h.id || rows[0]?.h.id;
   $('recs').innerHTML = recs.map(([k, r]) => `<div class="rec${r.h.id === selHw ? ' sel' : ''}" data-id="${esc(r.h.id)}" tabindex="0" role="button"><div class="k">${k}</div><div class="n">${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}</div><div class="sub">${esc(r.h.sub || '')}</div><div class="p">${kc(r.month)} / měs.</div><div class="sub">${r.api ? 'při zadaném objemu tokenů' : `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, 0)} tok/s</span> pro 1 uživatele${fast(r) ? '' : ` (požadavek ${nf(tpsMin(), 0)})`} · ${fitTxt(r)}`}</div>${r.api ? '' : meter(r.p.tps1)}</div>`).join('') || '<p>Model se nevejde na žádný hardware v číselníku.</p>';
@@ -352,7 +354,7 @@ function draw() {
     return `<tr data-id="${esc(h.id)}" class="${h.id === selHw ? 'sel' : ''}">${cells.map((c, i) => `<td class="${COLS[i][2]}" data-l="${L[i]}">${c}</td>`).join('')}</tr>`;
   }).join('') || '<tr><td colspan="9">V této skupině nic nevyhovuje. Zkuste nižší kvantizaci, kratší kontext nebo méně uživatelů.</td></tr>';
   const capTxt = isFinite(maxBuy()) ? `Vlastní HW dražší než ${kc(maxBuy())} je skrytý (${HW.hw.filter(h => h.buy && netKc(cs, h.buy, 'CZK', h.buyVat) > maxBuy()).length} položek). ` : '';
-  $('hwFoot').textContent = capTxt + `Ceny ${cs.vat ? 's DPH' : 'bez DPH'} v Kč, kurz ${HW.rates.date}: 1 € = ${nf(cs.rate.EUR, 3)} Kč, 1 $ = ${nf(cs.rate.USD, 3)} Kč. U API je Kč / 1M cena výstupních tokenů. Rychlosti jsou odhad pro generování; „1. token“ je čas zpracování promptu o ${nf(s.prompt)} tokenech.`;
+  $('hwFoot').textContent = capTxt + `Ceny ${cs.vat ? 's DPH' : 'bez DPH'} v Kč, kurz ${HW.rates.date}: 1 € = ${nf(cs.rate.EUR, 3)} Kč, 1 $ = ${nf(cs.rate.USD, 3)} Kč. U API je Kč / 1M cena výstupních tokenů. Rychlosti jsou odhad pro generování při kontextu zaplněném z poloviny; „1. token“ je čas zpracování promptu o ${nf(s.prompt)} tokenech pro jeden požadavek, bez cache promptu.`;
   renderSw();
 }
 
@@ -386,7 +388,7 @@ function renderSw() {
     req.push(`macOS 26 (Tahoe) nebo novější, čip ${esc(h.chip || 'Apple Silicon')}.`);
     req.push(`Runtime: <b>MLX</b> (<code>mlx-lm</code>${m.vision ? ', pro obraz <code>mlx-vlm</code>' : ''}) je na Macu nejrychlejší. Alternativy jsou <b>llama.cpp</b>, <b>LM Studio</b> a <b>Ollama</b> s GGUF.`);
     req.push(`Formát: MLX ${bits}bit (mlx-community) nebo GGUF ${ggufQ}. FP8, NVFP4 a AWQ na Macu nefungují.`);
-    if (mem.need > h.mem * 0.75e9 * r.u) req.push(`Model potřebuje víc než výchozích 75 % paměti: <code>sudo sysctl iogpu.wired_limit_mb=${Math.round(h.mem * 0.9 * 1024)}</code> (platí do restartu).`);
+    if (mem.need > usableBytes(h, r.u)) req.push(`Model potřebuje víc než výchozích 75 % paměti: <code>sudo sysctl iogpu.wired_limit_mb=${Math.round(h.mem * 0.9 * 1024)}</code> (platí do restartu).`);
     if (r.u > 1) req.push(`Cluster ${r.u} Maců: propojení Thunderbolt 5, distribuovaná inference přes <code>mlx.launch</code> / exo nebo llama.cpp RPC.`);
     req.push(disk);
     cmds.push(mlx ? ['MLX server (OpenAI API na portu 8080)', `pip install -U mlx-lm${m.vision ? ' mlx-vlm' : ''}\nmlx_lm.server --model ${mlx} --port 8080`]
@@ -476,22 +478,22 @@ for (const f of FIELDS) $(f).addEventListener('input', () => {
 midEl.addEventListener('input', e => { if (!e.isTrusted && model && midEl.value !== model.entry.id) { const x = CAT.find(c => c.id === midEl.value); if (x) pickModel(x); } });
 
 function sources() {
-  const d = csDate(HW.read), L = [
+  const d = csDate(HW.read), auto = g => csDate(HW.hw.filter(x => x.group === g && x.asOf).map(x => x.asOf).sort().pop() || HW.read), L = [
     [`Modely: Hugging Face API a config.json (staženo ${csDate(HW.built)})`, 'https://huggingface.co/models'],
-    [`Apple Mac mini, Mac Studio, MacBook Pro: ceny s DPH z apple.com/cz (${d})`, 'https://www.apple.com/cz/shop/buy-mac'],
+    [`Apple Mac mini, Mac Studio, MacBook Pro: ceny s DPH z apple.com/cz (${auto('apple')}, automaticky každý týden)`, 'https://www.apple.com/cz/shop/buy-mac'],
     ['Propustnost pamětí Apple: technické specifikace apple.com/cz', 'https://www.apple.com/cz/mac-studio/specs/'],
     [`Hetzner GPU servery GEX, ceny bez DPH (${d})`, 'https://www.hetzner.com/dedicated-rootserver/matrix-gpu/'],
     ['Hetzner Inference API, ceny za 1M tokenů bez DPH', 'https://www.hetzner.com/ai/inference-api/'],
     ['Google Cloud GPU VM, on-demand USD/h (europe-west4 přes gcloud-compute.com, H200/B200 us-central1)', 'https://cloud.google.com/products/compute/pricing/accelerator-optimized'],
     ['Google Cloud TPU, USD za čip-hodinu', 'https://cloud.google.com/tpu/pricing'],
     ['Google AI Hypercomputer, návody pro inference na GKE', 'https://docs.cloud.google.com/ai-hypercomputer/docs/tutorials'],
-    [`AWS EC2 on-demand USD/h (eu-central-1, H200/B200/B300 us-east-1), ${d}`, 'https://aws.amazon.com/ec2/pricing/on-demand/'],
+    [`AWS EC2 on-demand USD/h (eu-central-1, H200/B200/B300 us-east-1), ${auto('aws')}, automaticky každý týden`, 'https://aws.amazon.com/ec2/pricing/on-demand/'],
     ['Amazon Bedrock, USD za 1M tokenů (Standard on-demand)', 'https://aws.amazon.com/bedrock/pricing/'],
-    [`Microsoft Azure VM pay-as-you-go USD/h (Germany West Central, ND H100 v5 West Europe; Azure Retail Prices API), ${d}`, 'https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/'],
+    [`Microsoft Azure VM pay-as-you-go USD/h (Germany West Central, ND H100 v5 West Europe; Azure Retail Prices API), ${auto('azure')}, automaticky každý týden`, 'https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/'],
     ['Microsoft Foundry Models, USD za 1M tokenů (Global Standard; Retail Prices API)', 'https://azure.microsoft.com/en-us/pricing/details/ai-foundry-models/'],
     [`DigitalOcean GPU Droplets USD/h (bez DPH, převážně USA; H100 i AMS3), ${d}`, 'https://www.digitalocean.com/pricing/gpu-droplets'],
     ['DigitalOcean Serverless Inference, USD za 1M tokenů', 'https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/'],
-    [`OVHcloud Public Cloud GPU a dedikované servery, EUR bez DPH (veřejné katalogové API), ${d}`, 'https://www.ovhcloud.com/en/public-cloud/prices/'],
+    [`OVHcloud Public Cloud GPU a dedikované servery, EUR bez DPH (veřejné katalogové API), Public Cloud ${auto('ovh')} automaticky každý týden, dedikované servery ${d}`, 'https://www.ovhcloud.com/en/public-cloud/prices/'],
     ['OVHcloud AI Endpoints, EUR za 1M tokenů', 'https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/'],
     ['Specifikace NVIDIA (datasheety, whitepaper Blackwell) a Google TPU', 'https://www.nvidia.com/en-us/data-center/h100/'],
     ['Epoch AI: Epoch Capabilities Index (CC-BY 4.0)', 'https://epoch.ai/benchmarks'],
@@ -499,7 +501,7 @@ function sources() {
     [`Kurzy ČNB ${HW.rates.date}`, HW.rates.src || 'https://www.cnb.cz']
   ];
   $('srcs').innerHTML = L.map(([t, u]) => `<li><a href="${esc(u)}">${esc(t)}</a></li>`).join('') +
-    '<li>Propustnost a výpočetní výkon: NVIDIA a Google z datasheetů (dense BF16/FP16; GeForce s FP32 akumulací). U L40S, RTX PRO 4500, H100 NVL, B300, GB200, AMD Instinct, RTX Ada, A10 a Inferentia2 jde o obecně známé hodnoty, neověřené. RTX PRO 5000/4000 a DGX Spark mají BF16 odvozené z udaných FP4 TOPS. Apple výkon nepublikuje: použité hodnoty vycházejí z nezávislých měření (M5 ≈ 14, M5 Max ≈ 64 TFLOPS) a jsou přepočtené na počet GPU jader. Výpočetní výkon ovlivňuje jen čas do prvního tokenu a strop při mnoha uživatelích.</li>' +
+    '<li>Propustnost a výpočetní výkon: NVIDIA a Google z datasheetů (FP16 tensor, dense). U RTX PRO 4500, H100 NVL, B300, GB200, AMD Instinct, RTX 4000 Ada, A10 a Inferentia2 jde o obecně známé hodnoty, neověřené. RTX PRO 5000/4000 a DGX Spark mají BF16 odvozené z udaných FP4 TOPS. Apple výkon nepublikuje: použité hodnoty vycházejí z nezávislých měření (M5 ≈ 14, M5 Max ≈ 64 TFLOPS) a jsou přepočtené na počet GPU jader. Výpočetní výkon ovlivňuje hlavně čas do prvního tokenu a rychlost při dlouhém kontextu nebo mnoha uživatelích.</li>' +
     `<li>Ceny PC s NVIDIA/AMD: kompletní sestavy z agregátoru Zboží.cz a HelloComp.cz (nejnižší nabídky, ${d}), kde hotová sestava v ČR není, tak karta + sečtená cena dílů hostitelského PC s 64 GB DDR5. Ceny výrazně kolísají kvůli nedostatku pamětí (128 GB DDR5 ≈ 64 000 Kč). Spotřeba pod zátěží je odhad.</li>` +
     '<li>Aktivní parametry MoE: z názvu modelu (…-A3B), jinak z configu (vše kromě neaktivních expertů, MTP vrstev a vstupních embeddingů). U modelů s n-gramovými embeddingy (Qwen3.8-Flash-Next, DeepSeek V4.x) a u GLM-4.5-Air a MiniMax-M3 z model cards. DeepSeek-V4.1-Flash je odhad.</li>';
 }
@@ -580,6 +582,7 @@ function applyOverrides(o) {
     if (!v || typeof v !== 'object') continue;
     if (id.startsWith('api:')) { const a = HW.api.find(x => 'api:' + x.provider + ':' + x.name === id); if (a && sane(+v.pin, a.pin) && sane(+v.pout, a.pout)) { a.pin = +v.pin; a.pout = +v.pout; } continue; }
     const x = HW.hw.find(h => h.id === id), p = PRICE[v.field];
+    if (x && x.asOf && !(String(v.date) >= x.asOf)) continue; // the weekly refresh has a newer price
     if (x && p && sane(+v.value, p.get(x))) p.set(x, +v.value);
   }
   for (const c of CURS) {
@@ -667,11 +670,12 @@ $('refresh').addEventListener('click', refresh);
 $('refReset').addEventListener('click', async () => { await saveOverrides({ items: {}, rates: null }); $('refStatus').textContent = 'Obnoveny výchozí ceny.'; });
 
 function renderBench(B) {
-  if (!Array.isArray(B) || !B.length) return;
-  const mape = B.reduce((s, b) => s + Math.abs(b.pred / b.tps - 1), 0) / B.length;
-  $('benchLead').textContent = `Rychlost generování pro 1 uživatele při krátkém kontextu. Průměrná odchylka odhadu od měření: ${nf(mape * 100, 0)} % (${B.length} měření, llama.cpp a MLX). Jsou to stejná data, na kterých je model kalibrovaný.`;
-  const name = id => HW.hw.find(h => h.id === id)?.name || id;
-  $('bench').tBodies[0].innerHTML = B.map(b => `<tr><td>${esc(name(b.hw))}</td><td>${esc(b.model)} · ${esc(b.q)}<div class="sub">${esc(b.note)}</div></td><td class="r">${nf(b.tps, 0)}</td><td class="r">${nf(b.pred, 0)}</td><td class="r">${nf((b.pred / b.tps - 1) * 100, 0)} %</td><td>${srcLink(b.src)}</td></tr>`).join('');
+  const S = B?.summary, R = B?.rows;
+  if (!S || !Array.isArray(R) || !R.length) return;
+  $('benchNote').textContent = `Na ${nf(S.points)} publikovaných měřeních (${nf(S.models)} modelů, kontext 0,5k až 256k, 1 až 32 uživatelů) se odhad generování liší v průměru o ${nf(S.gen)} % a odhad zpracování promptu o ${nf(S.prompt)} %. Jde o křížové ověření: každý model je předpovězený kalibrací, která ho neviděla. Nejslabší podklady jsou pro Macy (jeden čip) a Strix Halo (jedno měření), bez vlastního měření jsou TPU, NPU, datacentrové karty a stroje s více GPU, tam počítejte s větší chybou. Před nákupem ověřte na cílovém HW a s konkrétním runtime.`;
+  $('benchLead').textContent = `Průměrná odchylka na modelech, které kalibrace neviděla: generování ${nf(S.gen)} %, zpracování promptu ${nf(S.prompt)} % (${nf(S.points)} měření, llama.cpp a MLX). Generování je součet za všechny uživatele.`;
+  const name = id => HW.hw.find(h => h.id === id)?.name || id, dev = (p, v) => `${p > v ? '+' : ''}${nf((p / v - 1) * 100, 0)} %`;
+  $('bench').tBodies[0].innerHTML = R.map(b => `<tr><td>${esc(name(b.hw))}</td><td>${esc(b.model)} · ${esc(b.q)}<div class="sub">${esc(b.note)}${b.heldOut ? '' : ' · použito i ke kalibraci'}</div></td><td class="r">${nf(b.ctx / 1024, b.ctx < 1024 ? 1 : 0)}k${b.users > 1 ? ` × ${nf(b.users)}` : ''}</td><td class="r">${nf(b.tps, 0)}</td><td class="r">${nf(b.pred, 0)} <span class="sub">${dev(b.pred, b.tps)}</span></td><td class="r">${nf(b.pp, 0)}</td><td class="r">${nf(b.ppPred, 0)} <span class="sub">${dev(b.ppPred, b.pp)}</span></td><td>${srcLink(b.src)}</td></tr>`).join('');
 }
 
 // ---- Model selection by requirements ----
