@@ -1011,7 +1011,7 @@
 }
 },
 "mlx4": {
-"repo": "mlx-community/Qwen3.5-9B-4bit",
+"repo": "mlx-community/Qwen3.5-9B-MLX-4bit",
 "size": 5950344664
 },
 "mlx8": {
@@ -1318,8 +1318,8 @@
 "size": 17195181615
 },
 "nvfp4": {
-"repo": "RedHatAI/gemma-4-26B-A4B-it-NVFP4",
-"size": 16423500596
+"repo": "unsloth/gemma-4-26B-A4B-it-NVFP4",
+"size": 16909852932
 }
 },
 "google/gemma-4-31B-it": {
@@ -2134,5 +2134,17 @@
 "sizes": {}
 }
 },
-"llava-hf/llava-1.5-7b-hf": {}
+"thinkingmachines/Inkling-2-Mini": {
+"gguf": {
+"repo": "unsloth/Inkling-2-Mini-GGUF",
+"sizes": {
+"Q8_0": 503889952,
+"Q4_K_M": 16610544608
+}
+},
+"mlx4": {
+"repo": "mlx-community/Inkling-2-Mini-4bit",
+"size": 17308486976
+}
+}
 }
