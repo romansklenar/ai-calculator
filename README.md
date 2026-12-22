@@ -12,7 +12,7 @@ Pick a model from Hugging Face, set the quantization, context length, number of 
 
 - **Model selection by requirements.** 94 preloaded models (the 50 most popular on Hugging Face plus a curated list) with filters for context length, image input, tool calling, reasoning, MoE, license and memory budget, sorted by the [Epoch Capabilities Index](https://epoch.ai/benchmarks) or [LMArena](https://lmarena.ai) Elo. Outside the claude.ai sandbox the search also covers all of Hugging Face live.
 - **Accurate memory model.** Weights use the actual file sizes of GGUF, MLX, FP8, AWQ and NVFP4 quantizations on Hugging Face. The KV cache only counts layers that need it: full attention, sliding windows, linear attention (Gated DeltaNet, KDA, Mamba), MLA latents and DeepSeek V4 compression are all handled from the config. MoE models need memory for all experts but run at the speed of the active ones.
-- **Calibrated speed estimates.** Generation and prompt processing are modelled from memory bandwidth, compute, KV cache and attention cost, fitted to 181 published measurements (0.5k to 256k context, 1 to 32 users). Cross-validated error on models the calibration never saw: 11 % for generation, 28 % for prompt processing. A colour meter shows whether each option meets your target tokens per second, together with time to first token.
+- **Calibrated speed estimates, including many users.** Generation, prompt processing and queueing are modelled from memory bandwidth, compute, KV cache, attention cost and GPU interconnect, fitted to 1,139 published measurements (25 models, 34 kinds of hardware, 1 to 1024 concurrent users) separately for vLLM-class servers and for llama.cpp / MLX. Cross-validated error on models the calibration never saw: 21 % for generation, 26 % with several users, 30 % for prompt processing.
 - **Payback.** When owned hardware pays off against renting and hosted APIs, and whether it can deliver the token volume you enter.
 - **Hardware and prices** across 124 options with region flags (🇪🇺 🇺🇸 🇨🇦 🇬🇧) and filters for region, purchase budget and speed:
   - owned: Apple Mac mini, Mac Studio and MacBook Pro (apple.com/cz), PCs with GeForce and RTX PRO GPUs, NVIDIA GB10 (DGX Spark), AMD Ryzen AI Max+ 395, multi-machine clusters;
@@ -33,7 +33,7 @@ Pick a model from Hugging Face, set the quantization, context length, number of 
 | Parameter counts, quantized file sizes | Hugging Face API (`safetensors` metadata, `base_model:quantized` repositories) |
 | Capabilities (tools, reasoning) | chat templates of each model |
 | Quality indicators | Epoch Capabilities Index and LMArena leaderboard (both CC-BY 4.0) |
-| Speed calibration | published llama.cpp / MLX benchmarks in `data/benchmarks.json`, cross-validated by `scripts/calibrate.js` |
+| Speed calibration | published measurements of llama.cpp / MLX (`data/benchmarks.json`) and vLLM / SGLang / TensorRT-LLM (`data/serving.json`), cross-validated by `scripts/calibrate.js` |
 | Prices refreshed weekly | Apple CZ configurator, Azure Retail Prices API, AWS EC2 price files, OVHcloud catalog (`scripts/fetch_prices.py` → `data/prices.json`) |
 | Prices maintained by hand | custom PCs, Hetzner, Google Cloud, DigitalOcean, OVHcloud dedicated servers, hosted APIs (`data/hardware.base.json`) |
 | Hardware specs | vendor datasheets, in `data/hardware.base.json` |

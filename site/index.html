@@ -194,6 +194,8 @@ code{overflow-wrap:anywhere;font-size:.92em}
     <div><label for="users">Souběžní uživatelé</label><input id="users" type="number" min="1" max="512" value="4"></div>
     <div><label for="kv">Přesnost KV cache</label><select id="kv"><option value="2">FP16 / BF16</option><option value="1">FP8 / Q8</option><option value="0.5625">Q4</option></select></div>
     <div><label for="prompt">Délka promptu (tokeny)</label><input id="prompt" type="number" min="1" value="4000"></div>
+    <div><label for="out">Délka odpovědi (tokeny)</label><input id="out" type="number" min="1" value="500"></div>
+    <div><label for="cached">Prompt z cache (%)</label><input id="cached" type="number" min="0" max="100" value="0"></div>
     <div><label for="tpsMin">Požadovaná rychlost (tok/s)</label><input id="tpsMin" type="number" min="1" value="60"></div>
   </div>
   <div class="hero">
@@ -249,7 +251,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
     <summary>Jak číst rychlost tok/s</summary>
     <div class="two">
       <div>
-        <p><b>tok/s · 1 uživ.</b> je rychlost, jakou model píše odpověď jednomu člověku. Token je kousek slova: anglicky zhruba ¾ slova, česky obvykle 2–3 tokeny na slovo, protože tokenizéry jsou trénované hlavně na angličtině. <b>tok/s · celkem</b> je součet pro všechny souběžné uživatele, tedy propustnost serveru.</p>
+        <p><b>tok/s · 1 uživ.</b> je rychlost, jakou model píše odpověď jednomu člověku. Token je kousek slova: anglicky zhruba ¾ slova, česky obvykle 2–3 tokeny na slovo, protože tokenizéry jsou trénované hlavně na angličtině. <b>tok/s · celkem</b> je součet pro všechny souběžné uživatele včetně zpracování jejich promptů, tedy trvalá propustnost serveru. Pod ním je rychlost, která při plné zátěži zbyde na jednoho.</p>
         <p>Člověk čte zhruba 4–5 slov za sekundu, česky tedy asi 10–12 tok/s. Odpověď o 500 tokenech trvá při 20 tok/s 25 s, při 80 tok/s 6 s. Reasoning modely a kódovací agenti před odpovědí „přemýšlí“ tisíce tokenů, takže potřebují mnohem víc.</p>
         <p>Druhá důležitá veličina je <b>čas do prvního tokenu</b> (zpracování promptu). U dlouhých dokumentů, RAG a agentů s velkým kontextem bývá rozhodující: viz poznámka pod tabulkou.</p>
       </div>
@@ -265,7 +267,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
   <details class="speed">
     <summary>Ověření odhadu proti publikovaným benchmarkům</summary>
     <p class="small" id="benchLead"></p>
-    <div class="scroll"><table class="stack" id="bench"><thead><tr><th>Hardware</th><th>Model</th><th class="r">Kontext × uživ.</th><th class="r">Generování: měřeno</th><th class="r">odhad</th><th class="r">Prompt: měřeno</th><th class="r">odhad</th><th>Zdroj</th></tr></thead><tbody></tbody></table></div>
+    <div class="scroll"><table class="stack" id="bench"><thead><tr><th>Hardware</th><th>Model</th><th class="r">Uživatelé</th><th class="r">Kontext</th><th class="r">Měření</th><th class="r">tok/s: měřeno / odhad</th><th class="r">Odchylka</th><th class="r">Odch. promptu</th><th>Zdroj</th></tr></thead><tbody></tbody></table></div>
   </details>
 </div>
 </section>
@@ -305,7 +307,9 @@ code{overflow-wrap:anywhere;font-size:.92em}
       <h3 style="margin-top:16px">Jak se počítá rychlost a cena</h3>
       <ul class="req">
         <li><b>Generování</b>: čas kroku = čtené váhy ÷ (propustnost × účinnost) + za každého uživatele (KV cache ÷ propustnost + výpočet attention + výpočet vah) + režie na vrstvu. U MoE se čtou jen aktivní experti, s více uživateli podíl dotčených expertů roste. Počítá se s kontextem zaplněným z poloviny.</li>
-        <li><b>Čas do 1. tokenu</b> = délka promptu × (2 × aktivní parametry ÷ efektivní výkon + výpočet attention, který roste s délkou promptu). U MoE je zpracování promptu méně efektivní než u dense modelů. Všechny účinnosti jsou kalibrované na publikovaných měřeních, zvlášť pro GPU, DGX Spark, Strix Halo a Mac.</li>
+        <li><b>Víc uživatelů</b>: kalibrace je zvlášť pro vLLM, SGLang a TensorRT-LLM (FP8, NVFP4, AWQ, BF16 na samostatných GPU) a pro llama.cpp a MLX (GGUF, Mac, DGX Spark, Strix Halo). Trvalá propustnost zahrnuje i čas, který server stráví prompty ostatních uživatelů. Kolik uživatelů se obslouží naráz, určuje paměť pro KV cache, další čekají ve frontě.</li>
+        <li><b>Víc GPU</b>: model rozdělený mezi karty ztrácí čas synchronizací, přes PCIe výrazně víc než přes NVLink. Když se model vejde na jednu kartu a je to rychlejší, počítá se samostatná kopie na každé z nich.</li>
+        <li><b>Čas do 1. tokenu</b> = délka promptu × (2 × aktivní parametry ÷ efektivní výkon + výpočet attention, který roste s délkou promptu). U MoE je zpracování promptu méně efektivní než u dense modelů. Všechny účinnosti jsou kalibrované na publikovaných měřeních, zvlášť pro každý typ hardwaru a softwaru. Pole Prompt z cache zkrátí zpracování o část, kterou server už zná (historie chatu, systémový prompt, agenti).</li>
         <li><b>Offload</b> (llama.cpp <code>--n-cpu-moe</code>): část vah v systémové RAM se čte rychlostí RAM.</li>
         <li><b>Cluster</b>: když se model nevejde na jeden stroj, kalkulačka zkusí 2–4 stejné (Mac, DGX Spark, Strix Halo, Hetzner, 8-GPU stroje Google Cloud). Počítá se jako pipeline parallel: paměť se sčítá, rychlost generování i zpracování promptu zůstává na úrovni jednoho stroje, minus 20 % na síť.</li>
         <li><b>Kč / měsíc</b>: vlastní HW = cena ÷ odpis + elektřina, pronájem = hodinová sazba × hodiny (Hetzner měsíční paušál + setup ÷ odpis), API = tokeny × cena.</li>
