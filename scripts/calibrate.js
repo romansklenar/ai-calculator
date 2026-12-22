@@ -1,38 +1,53 @@
-// Calibrates the performance model against published benchmarks (data/benchmarks.json).
-// Each entry has runs [context tokens, concurrent users, total generation tok/s, prompt tok/s].
-// Every hardware class is fitted separately (Nelder-Mead on squared log error with weak priors, each entry weighs the same).
+// Calibrates the performance model against published measurements:
+//   data/benchmarks.json  llama.cpp / MLX, runs [context tokens, users, total generation tok/s, prompt tok/s or null]
+//   data/serving.json     vLLM / SGLang / TensorRT-LLM, runs [users, total output tok/s, time to first token (s)];
+//                         steady = every request has its own prompt, so throughput includes prompt processing
+// Every class is fitted separately (Nelder-Mead on a robust log error with weak priors, each series weighs the same).
 // Accuracy is reported on held-out models: each model is predicted by a calibration that never saw it.
 // Writes data/calibration.json (embedded into hardware.json by the build) and site/benchmarks.json.
 // Usage: node scripts/build.js && node scripts/calibrate.js && node scripts/build.js
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), J = p => JSON.parse(fs.readFileSync(path.join(ROOT, p)));
 const E = require(path.join(ROOT, 'site', 'engine.js'));
-const cat = J('site/catalog.json'), HW = J('site/hardware.json').hw, B = J('data/benchmarks.json');
+const cat = J('site/catalog.json'), HW = J('site/hardware.json').hw, B = J('data/benchmarks.json'), SV = J('data/serving.json');
 
 // parameter: [prior, prior width in log units, upper bound]
-const GEN = { eff: [0.8, 0.3, 1], lay: [0.05, 0.7], kvEff: [0.85, 0.3, 1], attD: [0.055, 1.5, 1], moeLay: [0.03, 1.5], beta: [0.7, 0.4, 1], tok: [1, 1, 3] };
-const PROMPT = { fl: [0.45, 1, 1], moeF: [0.35, 0.7, 1], attE: [0.12, 1, 2] };
+const GEN = { eff: [0.8, 0.3, 1], lay: [0.05, 0.7], kvEff: [0.85, 0.3, 1], attD: [0.055, 1.5, 1], moeLay: [0.03, 1.5], phi: [0.6, 0.7, 1.5], tok: [1, 1, 3] };
+const PROMPT = { fl: [0.45, 1, 1.5], moeF: [0.35, 0.7, 1], attE: [0.12, 1, 2] };
+const SERVE = { ...GEN, ...PROMPT, fl: [0.7, 1, 1.5], attE: [0.2, 1, 2], nv: [0.035, 0.7], pcie: [0.15, 0.7], nvN: [0.0004, 1.5], pcieN: [0.003, 1.5], tpC: [0.93, 0.1, 1], amdMoe: [0.7, 0.5, 1.3] };
 
-const missing = B.filter(b => !cat.some(e => e.id === b.model) || !HW.some(h => h.id === b.hw));
-for (const b of missing) console.warn('skipped (not in catalog):', b.model, 'on', b.hw);
-const cases = B.filter(b => !missing.includes(b)).flatMap(b => {
-  // benchmarks run past the nominal context limit of some models, so the limit must not clip the scenario
-  const m = { ...E.modelFromEntry(cat.find(e => e.id === b.model)), maxCtx: Infinity };
-  const hw = { ...HW.find(h => h.id === b.hw), mem: Infinity, ...(b.tf ? { tf: b.tf } : {}) }; // tf: the measured card is a faster edition
-  const q = E.QUANTS.find(x => x.id === b.q);
-  return b.runs.map(([ctx, users, tps, pp]) => {
-    const s = { ctx, users, kvBytes: 2, prompt: ctx, wired: true, fill: 1 };
-    return { b, m, q, s, hw, cls: E.hwClass(hw), mem: E.memory(m, q, s), tps, pp, w: 1 / b.runs.length };
-  });
-});
-const predict = c => { const p = E.perf(c.m, c.q, c.s, c.mem, c.hw); return { tps: p.tpsAgg, pp: c.s.prompt / p.ttft }; };
+const model = id => { const e = cat.find(x => x.id === id); return e && { ...E.modelFromEntry(e), maxCtx: Infinity }; }; // benchmarks may exceed the nominal context limit
+const Q = id => E.QUANTS.find(x => x.id === id);
+const skipped = new Set(), cases = [];
+for (const b of B) {
+  const m = model(b.model), h = b.spec || HW.find(x => x.id === b.hw);
+  if (!m || !h) { skipped.add(b.model + ' on ' + (b.hw || b.spec.name)); continue; }
+  const hw = { n: 1, ...h, mem: Infinity, ...(b.tf ? { tf: b.tf } : {}) }; // tf: the measured card is a faster edition
+  for (const [ctx, users, tps, pp] of b.runs) {
+    const s = { ctx, users, kvBytes: 2, prompt: ctx, wired: true, fill: 1, engine: 'llama' }, q = Q(b.q);
+    cases.push({ b, m, q, s, hw, cls: E.hwClass(hw), mem: E.memory(m, q, s), tps, pp, w: 1 / b.runs.length, group: b.hw || b.spec.name });
+  }
+}
+for (const b of SV.series) {
+  const m = model(b.model), g = SV.gpus[b.gpu], q = Q(b.q);
+  if (!m || !g) { skipped.add(b.model + ' on ' + b.gpu); continue; }
+  const hw = { kind: 'gpu', vendor: 'nvidia', ...g, n: b.n, mem: g.mem * b.n, bw: g.bw * b.n, tf: g.tf * b.n };
+  // requests beyond the KV cache capacity wait in a queue and do not slow the running ones
+  const room = E.maxUsers(E.memory(m, q, { ctx: b.isl + b.osl * 0.75, users: 1, kvBytes: b.kv }), hw);
+  for (const [N, tps, ttft] of b.runs) {
+    const s = { ctx: b.isl + b.osl / 2, users: Math.min(N, Math.max(1, room)), kvBytes: b.kv, prompt: b.isl, fill: 1, engine: 'vllm', ...(b.steady ? { out: b.osl } : {}) };
+    cases.push({ b, m, q, s, hw: { ...hw, mem: Infinity }, cls: 'vllm', mem: E.memory(m, q, s), tps, pp: N === 1 && ttft && b.steady ? b.isl / ttft : null, users: N, w: 1 / b.runs.length, group: b.gpu });
+  }
+}
+for (const x of skipped) console.warn('skipped (not in catalog):', x);
+const predict = c => { const p = E.perf(c.m, c.q, c.s, c.mem, c.hw); return { tps: p.tpsAgg, pp: c.s.prompt / (p.ttft + (c.cls === 'vllm' ? 1 / p.tps1 : 0)) }; };
 
 function nelderMead(f, x0) {
   const n = x0.length;
   let S = [x0, ...x0.map((_, i) => x0.map((v, j) => i === j ? v + 0.5 : v))].map(x => [f(x), x]);
-  for (let it = 0; it < 3000; it++) {
+  for (let it = 0; it < 5000; it++) {
     S.sort((a, b) => a[0] - b[0]);
-    if (S[n][0] - S[0][0] < 1e-9) break;
+    if (S[n][0] - S[0][0] < 1e-8) break;
     const mid = x0.map((_, j) => S.slice(0, n).reduce((s, p) => s + p[1][j], 0) / n);
     const at = t => { const x = mid.map((v, j) => v + t * (S[n][1][j] - v)); return [f(x), x]; };
     const r = at(-1);
@@ -42,39 +57,51 @@ function nelderMead(f, x0) {
   }
   return S.sort((a, b) => a[0] - b[0])[0][1];
 }
-// Fits one parameter group of a class to the given cases; leaves the result in E.CAL
-function fitGroup(cls, train, P, key) {
+const robust = (a, b) => { const e = Math.abs(Math.log(a / b)); return e < 0.4 ? e * e : 0.8 * e - 0.16; }; // outliers count linearly
+// Fits a parameter group of a class to the given cases; leaves the result in E.CAL
+function fitGroup(cls, train, P, keys) {
   const K = Object.keys(P);
   const set = x => K.forEach((k, i) => { E.CAL[cls][k] = Math.min(P[k][2] ?? Infinity, Math.exp(x[i])); });
-  const loss = x => { set(x); return train.reduce((s, c) => s + c.w * Math.log(predict(c)[key] / c[key]) ** 2, 0) + 0.01 * K.reduce((s, k, i) => s + ((x[i] - Math.log(P[k][0])) / P[k][1]) ** 2, 0); };
+  const loss = x => {
+    set(x);
+    let sum = 0.01 * K.reduce((s, k, i) => s + ((x[i] - Math.log(P[k][0])) / P[k][1]) ** 2, 0);
+    for (const c of train) { const p = predict(c); for (const k of keys) if (c[k]) sum += (k === 'pp' && cls === 'vllm' ? 0.5 : c.w) * robust(p[k], c[k]); }
+    return sum;
+  };
   let x = K.map(k => Math.log(P[k][0]));
-  for (let i = 0; i < 2; i++) x = nelderMead(loss, x); // restart escapes a collapsed simplex
+  for (let i = 0; i < 4; i++) x = nelderMead(loss, x); // restarts escape a collapsed simplex
   set(x);
 }
-const fit = (cls, train) => { fitGroup(cls, train, GEN, 'tps'); fitGroup(cls, train, PROMPT, 'pp'); };
-const mape = (cs, key, pred) => cs.reduce((s, c) => s + Math.abs(pred(c)[key] / c[key] - 1), 0) / cs.length * 100;
+const fit = (cls, train) => cls === 'vllm' ? fitGroup(cls, train, SERVE, ['tps', 'pp']) : (fitGroup(cls, train, GEN, ['tps']), fitGroup(cls, train, PROMPT, ['pp']));
+const mape = (cs, key, pred) => { const v = cs.filter(c => c[key] && c[pred]); return v.length ? Math.round(v.reduce((s, c) => s + Math.abs(c[pred][key] / c[key] - 1), 0) / v.length * 100) : null; };
 
 const fitted = {}, report = {};
 for (const cls of new Set(cases.map(c => c.cls))) {
-  const own = cases.filter(c => c.cls === cls), models = [...new Set(own.map(c => c.b.model))];
-  if (models.length > 1) for (const id of models) {
-    fit(cls, own.filter(c => c.b.model !== id));
-    for (const c of own) if (c.b.model === id) c.heldOut = predict(c);
+  const own = cases.filter(c => c.cls === cls);
+  for (const [by, key] of [[c => c.b.model, 'heldOut'], [c => c.group, 'heldHw']]) {
+    const groups = [...new Set(own.map(by))];
+    if (groups.length > 1) for (const g of groups) {
+      fit(cls, own.filter(c => by(c) !== g));
+      for (const c of own) if (by(c) === g) c[key] = predict(c);
+    }
   }
   fit(cls, own);
   fitted[cls] = Object.fromEntries(Object.entries(E.CAL[cls]).map(([k, v]) => [k, +v.toPrecision(3)]));
-  E.CAL[cls] = fitted[cls];
-  for (const c of own) c.pred = predict(c);
-  const ho = own.filter(c => c.heldOut);
-  report[cls] = { points: own.length, models: models.length, gen: Math.round(mape(own, 'tps', c => c.pred)), prompt: Math.round(mape(own, 'pp', c => c.pred)),
-    ...(ho.length ? { genHeldOut: Math.round(mape(ho, 'tps', c => c.heldOut)), promptHeldOut: Math.round(mape(ho, 'pp', c => c.heldOut)) } : {}) };
+  E.CAL[cls] = { ...fitted[cls] };
+  for (const c of own) c.fit = predict(c);
+  const multi = own.filter(c => (c.users || c.s.users) > 1);
+  report[cls] = { points: own.length, models: new Set(own.map(c => c.b.model)).size, hardware: new Set(own.map(c => c.group)).size, gen: mape(own, 'tps', 'fit'), genHeldOut: mape(own, 'tps', 'heldOut'), genNewHw: mape(own, 'tps', 'heldHw'), genMulti: mape(multi, 'tps', 'heldOut'), prompt: mape(own, 'pp', 'fit'), promptHeldOut: mape(own, 'pp', 'heldOut') };
 }
-const r1 = x => +x.toPrecision(3);
-const rows = cases.map(c => ({ hw: c.b.hw, model: c.b.model, q: c.b.q, ctx: c.s.ctx, users: c.s.users, tps: c.tps, pred: r1((c.heldOut || c.pred).tps), pp: c.pp, ppPred: r1((c.heldOut || c.pred).pp), src: c.b.src, note: c.b.note, heldOut: !!c.heldOut }));
-const ho = cases.filter(c => c.heldOut);
-const summary = { points: ho.length, models: new Set(ho.map(c => c.b.model)).size, gen: Math.round(mape(ho, 'tps', c => c.heldOut)), prompt: Math.round(mape(ho, 'pp', c => c.heldOut)), classes: report };
-console.log('calibration:', JSON.stringify(fitted, null, 1));
+// one row per series for the page
+const rows = [...new Set(cases.map(c => c.b))].map(b => {
+  const cs = cases.filter(c => c.b === b), pred = cs[0].heldOut ? 'heldOut' : 'fit', u = cs.map(c => c.users || c.s.users), ctx = cs.map(c => c.s.ctx);
+  const r0 = cs[0], r1 = cs[cs.length - 1], x = v => +v.toPrecision(3), at = c => [c.users || c.s.users, Math.round(c.s.ctx), x(c.tps), x(c[pred].tps)];
+  return { hw: b.hw || b.gpu || b.spec.name, n: b.n || 1, model: b.model, q: b.q, engine: b.note || b.engine, points: cs.length, users: [Math.min(...u), Math.max(...u)], ctx: [Math.min(...ctx), Math.max(...ctx)].map(Math.round), first: at(r0), last: at(r1), gen: mape(cs, 'tps', pred), prompt: mape(cs, 'pp', pred), src: b.src, heldOut: pred === 'heldOut' };
+});
+const multi = cases.filter(c => (c.users || c.s.users) > 1);
+const summary = { points: cases.length, models: new Set(cases.map(c => c.b.model)).size, hardware: new Set(cases.map(c => c.group)).size, gen: mape(cases, 'tps', 'heldOut'), genMulti: mape(multi, 'tps', 'heldOut'), multiPoints: multi.length, prompt: mape(cases, 'pp', 'heldOut'), classes: report };
+console.log('calibration:', JSON.stringify(fitted));
 console.table(report);
-console.log(`held-out error: generation ${summary.gen} %, prompt ${summary.prompt} % (${ho.length} points)`);
+console.log(`held-out error: generation ${summary.gen} %, several users ${summary.genMulti} %, prompt ${summary.prompt} % (${cases.length} points)`);
 fs.writeFileSync(path.join(ROOT, 'data', 'calibration.json'), JSON.stringify(fitted));
 fs.writeFileSync(path.join(ROOT, 'site', 'benchmarks.json'), JSON.stringify({ summary, rows }));

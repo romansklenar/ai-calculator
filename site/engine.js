@@ -233,21 +233,26 @@ function memory(m, q, s) {
   if (m.compress) perSeq = m.full * m.kvFull * kvB * (ctx * m.compress.inv + Math.min(ctx, m.compress.win));
   else perSeq = (m.full * m.kvFull * ctx + m.slide * m.kvSlide * Math.min(ctx, m.win || ctx)) * kvB;
   const kvTotal = perSeq * s.users;
-  const state = m.linState * s.users;
+  const stateSeq = m.linState, state = stateSeq * s.users;
   const overhead = 1.0e9 + 0.06 * W;
   const kvPerTok = (m.full * m.kvFull + (m.win ? 0 : m.slide * m.kvSlide)) * kvB;
-  return { W, bpw, kvTotal, perSeq, state, overhead, need: W + kvTotal + state + overhead, ctx, kvPerTok };
+  return { W, bpw, kvTotal, perSeq, state, stateSeq, overhead, need: W + kvTotal + state + overhead, ctx, kvPerTok };
 }
 
-// Calibration per hardware class. Decode step time (ms-scale terms add up):
-//   weights / (bw · eff) + users · [KV / (bw · kvEff) + attention FLOPs / (tf · attD) + 2 · active / (tf · tok)] + layers · lay + MoE layers · moeLay
-// Prompt processing time per token: 2 · active / (tf · fl [· moeF]) + attention FLOPs at the average depth / (tf · attE)
-// beta: concurrent users share experts more than independent routing would suggest (users^beta).
+// Calibration per software and hardware class: vllm = vLLM / SGLang / TensorRT-LLM on discrete GPUs, the others = llama.cpp / MLX.
+// Time of one decode step for N concurrent users (all terms add up):
+//   weights read / (bw · eff) + layers · lay + MoE layers · moeLay
+//   + N · [KV / (bw · kvEff) + attention FLOPs / (tf · attD) + 2 · active / (tf · tok)] + synchronization between GPUs
+// Weights read = active + phi · inactive experts touched by the N users, 1 − (1 − k/E)^(N^beta).
+// Prompt processing per token: 2 · active / (tf · fl [· moeF]) + attention FLOPs at the average depth / (tf · attE)
 // Defaults; scripts/calibrate.js writes fitted values to data/calibration.json and the build embeds them in hardware.json (setCal).
-const BASE = { eff: 0.8, lay: 0.05, kvEff: 0.85, attD: 0.055, moeLay: 0.03, beta: 0.7, tok: 1, fl: 0.45, moeF: 0.35, attE: 0.12 };
+const BASE = { eff: 0.8, lay: 0.05, kvEff: 0.85, attD: 0.055, moeLay: 0.03, phi: 0.6, tok: 1, fl: 0.45, moeF: 0.35, attE: 0.12 };
 const CAL = {
   gpu: { ...BASE }, unified: { ...BASE }, unifiedAmd: { ...BASE }, apple: { ...BASE }, tpu: { ...BASE, eff: 0.6 },
-  tpEff: 0.85, tpLay: 0.04, ppEff: 0.8, cpuEff: 0.55
+  // GPU synchronization: nv/pcie = ms per layer, nvN/pcieN = ms per layer and user, tpC = compute efficiency per doubling of GPUs,
+  // amdMoe = relative MoE speed of AMD MI300-class cards
+  vllm: { ...BASE, attD: 0.65, tok: 1.5, fl: 1, attE: 1.4, nv: 0.026, pcie: 0.055, nvN: 0.00025, pcieN: 0.0126, tpC: 0.8, amdMoe: 0.24 },
+  beta: 0.95, ppEff: 0.8, cpuEff: 0.55
 };
 function setCal(c) { for (const [k, v] of Object.entries(c || {})) if (k in CAL) CAL[k] = typeof v === 'object' ? { ...CAL[k], ...v } : v; }
 const hwClass = hw => hw.kind === 'apple' ? 'apple' : hw.kind === 'tpu' || hw.kind === 'npu' ? 'tpu' : hw.unified ? (hw.vendor === 'amd' ? 'unifiedAmd' : 'unified') : 'gpu';
@@ -260,9 +265,28 @@ const attnFlops = (m, depth) => 4 * m.nH * m.hd * (m.compress ? m.full * Math.mi
 const GIB = 2 ** 30;
 const usableBytes = (hw, units = 1, wired = false) => hw.mem * units * GIB * (hw.ecc || 1) * (hw.kind === 'apple' ? (wired ? 0.9 : 0.75) : 0.92);
 
-// Performance on given hardware (s.fill = average context fill during generation, 0–1).
-// units > 1 = cluster of identical machines (pipeline parallel): memory adds up, speed stays at single-machine level.
+// Software that would serve this quantization on this hardware: GGUF/MLX formats and offload run on llama.cpp or MLX
+const engineOf = (q, hw, fit) => q.vllm && fit !== 'off' && hw.kind === 'gpu' && !hw.unified ? 'vllm' : 'llama';
+
+// Users whose KV cache fits next to the weights (further requests wait in a queue)
+const maxUsers = (mem, hw, units = 1, wired = false) => Math.max(0, Math.floor((usableBytes(hw, units, wired) - mem.W - mem.overhead) / (mem.perSeq + mem.stateSeq)));
+
+// Performance on given hardware. Scenario s: users, prompt (tokens), fill = average context fill during generation (0-1),
+// out = answer length (when given, throughput includes processing the prompts of the other users), cached = share of the prompt in cache (0-1).
+// units > 1 = cluster of identical machines (pipeline parallel): memory adds up, speed is that of a single machine minus the network overhead.
+// Returns tps1 (one user alone), tpsAgg (all users in steady load), ttft (single request), ttftMax (all users at once, the last one).
 function perf(m, q, s, mem, hw, units = 1) {
+  const whole = perfSplit(m, q, s, mem, hw, units), n = hw.n || 1;
+  // A model that fits on one GPU is better served by an independent copy on each of them (users divided among the copies)
+  if (n < 2 || units > 1 || hw.kind !== 'gpu' || s.engine) return whole;
+  const each = { ...s, users: Math.ceil(s.users / n) }, one = { ...hw, n: 1, mem: hw.mem / n, bw: hw.bw / n, tf: hw.tf / n, ram: 0 };
+  const copy = perfSplit(m, q, each, memory(m, q, each), one), copies = Math.min(n, s.users);
+  if (copy.fit !== 'ok') return whole;
+  const tpsAgg = copy.tpsAgg / each.users * s.users;
+  return tpsAgg > whole.tpsAgg || whole.fit !== 'ok' ? { ...copy, tpsAgg, tpsGen: copy.tpsGen / each.users * s.users, copies } : whole;
+}
+// One model instance over all GPUs of the machine
+function perfSplit(m, q, s, mem, hw, units) {
   const usable = usableBytes(hw, units, s.wired);
   let fit = 'ok', off = 0;
   if (!isFinite(mem.need)) fit = 'no';
@@ -272,28 +296,32 @@ function perf(m, q, s, mem, hw, units = 1) {
       fit = 'off'; off = Math.min(0.97, (mem.need - usable) / mem.W);
     } else fit = 'no';
   }
-  const c = CAL[hwClass(hw)];
-  const par = hw.n > 1 ? CAL.tpEff : 1; // tensor parallelism over n accelerators
-  const bw = hw.bw * 1e9 * par * (units > 1 ? CAL.ppEff : 1);
+  const engine = s.engine || engineOf(q, hw, fit), V = CAL.vllm, n = hw.n || 1;
+  const c = engine === 'vllm' ? V : CAL[hwClass(hw)];
+  const moe = m.E > 0 && m.k > 0, split = engine === 'vllm' || hw.kind === 'tpu' || hw.kind === 'npu';
+  // vLLM splits every layer across the GPUs (tensor parallel); llama.cpp puts whole layers on them, so they work one after another
+  const amd = engine === 'vllm' && moe && hw.vendor === 'amd' && hw.bw / n < 7000 ? V.amdMoe : 1;
+  const bw = hw.bw * 1e9 * amd / (split ? 1 : n) * (units > 1 ? CAL.ppEff : 1);
+  const tf = (hw.tf || 10) * 1e12 * amd * (split ? V.tpC ** Math.log2(n) : 1 / n);
   const cbw = (hw.cpubw || 60) * 1e9 * CAL.cpuEff;
-  const tf = (hw.tf || 10) * 1e12 * par;
-  const moe = m.E > 0 && m.k > 0;
   const activeB = m.active * mem.bpw, kr = moe ? m.k / m.E : 0;
   const inactiveB = moe ? Math.max(0, mem.W - activeB) : 0; // inactive experts (bytes)
-  const lay = ((m.L || 32) * (c.lay + (hw.n > 1 ? CAL.tpLay : 0)) + (moe ? m.moeL * c.moeLay : 0)) / 1000;
+  const L = m.L || 32, pcie = hw.link === 'pcie', sync = split && n > 1;
+  const fixed = (L * (c.lay + (sync ? (pcie ? V.pcie : V.nv) : 0)) + (moe ? m.moeL * c.moeLay : 0)) / 1000;
   const depth = mem.ctx * s.fill;
-  const prefill = 2 * m.active / (tf * c.fl * (moe ? c.moeF : 1)); // seconds per prompt token without attention
+  const perUser = (mem.perSeq * s.fill + m.linState) / (bw * c.kvEff) + attnFlops(m, depth) / (tf * c.attD) + 2 * m.active / (tf * c.tok)
+    + (sync ? L * (pcie ? V.pcieN : V.nvN) / 1000 : 0);
   const step = N => {
-    // share of inactive experts touched by N concurrent users
-    const touched = moe ? Math.max(0, 1 - (1 - kr) ** (N ** c.beta) - kr) / (1 - kr || 1) : 0;
-    const wRead = activeB + inactiveB * touched;
-    const tW = fit === 'off' ? wRead * (1 - off) / (bw * c.eff) + wRead * off / cbw : wRead / (bw * c.eff);
-    const perUser = (mem.perSeq * s.fill + m.linState) / (bw * c.kvEff) + attnFlops(m, depth) / (tf * c.attD) + 2 * m.active / (tf * c.tok);
-    return tW + N * perUser + lay;
+    const touched = moe ? Math.max(0, 1 - (1 - kr) ** (N ** CAL.beta) - kr) / (1 - kr || 1) : 0;
+    const wRead = activeB + inactiveB * touched * c.phi;
+    return (fit === 'off' ? wRead * (1 - off) / (bw * c.eff) + wRead * off / cbw : wRead / (bw * c.eff)) + N * perUser + fixed;
   };
   const prompt = Math.min(s.prompt, m.maxCtx);
-  const ttft = prompt * (prefill + attnFlops(m, prompt / 2) / (tf * c.attE)) + (fit === 'off' ? mem.W * off / cbw : 0);
-  return { fit, off, tps1: 1 / step(1), tpsAgg: s.users / step(s.users), ttft };
+  const perToken = 2 * m.active / (tf * c.fl * (moe ? c.moeF : 1)) + attnFlops(m, prompt / 2) / (tf * c.attE);
+  const prefill = prompt * (1 - (s.cached || 0)) * perToken + (fit === 'off' ? mem.W * off / cbw : 0);
+  const N = s.users;
+  // tpsGen = generation only, tpsAgg includes the time spent on prompts of the other users
+  return { fit, off, engine, tps1: 1 / step(1), tpsGen: N / step(N), tpsAgg: N / (step(N) + (s.out ? N * prefill / s.out : 0)), ttft: prefill, ttftMax: N * prefill };
 }
 
 // ---- Prices and costs (cs = cost inputs: rate, vat, hours, util, amort, kwh) ----
@@ -316,4 +344,4 @@ function monthly(cs, h, units) {
 // Cost of 1M generated tokens at the given total throughput and utilization
 const costPer1M = (month, tpsAgg, cs) => month / (tpsAgg * 3600 * cs.hours * cs.util / 1e6);
 
-if (typeof module !== 'undefined') module.exports = { trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, attnFlops, CAL, setCal, hwClass, netKc, monthly, costPer1M };
+if (typeof module !== 'undefined') module.exports = { trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, attnFlops, maxUsers, engineOf, CAL, setCal, hwClass, netKc, monthly, costPer1M };

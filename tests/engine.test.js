@@ -145,7 +145,31 @@ test('the same GPU has the same specification everywhere', () => {
 });
 
 test('calibration stays accurate on held-out models', () => {
-  assert.ok(BENCH.summary.points >= 150, 'enough measurements');
-  assert.ok(BENCH.summary.gen <= 15, `generation error ${BENCH.summary.gen} %`);
-  assert.ok(BENCH.summary.prompt <= 35, `prompt error ${BENCH.summary.prompt} %`);
+  assert.ok(BENCH.summary.points >= 900, 'enough measurements');
+  assert.ok(BENCH.summary.gen <= 27, `generation error ${BENCH.summary.gen} %`);
+  assert.ok(BENCH.summary.genMulti <= 32, `multi-user error ${BENCH.summary.genMulti} %`);
+  assert.ok(BENCH.summary.prompt <= 38, `prompt error ${BENCH.summary.prompt} %`);
+});
+
+test('several users: KV cache limits, queueing and prompt share', () => {
+  const m = E.modelFromEntry(entry('unsloth/Llama-3.3-70B-Instruct')), s = scen({ ctx: 8192 }), mem = E.memory(m, Q('fp8'), s);
+  const gpu = { kind: 'gpu', vendor: 'nvidia', mem: 141, bw: 4800, tf: 989, n: 1 };
+  // (141 GiB · 0.92 − weights − runtime reserve) / (327 680 bytes per token · 8192 tokens)
+  assert.equal(E.maxUsers(mem, gpu), Math.floor((141 * 2 ** 30 * 0.92 - mem.W - 1e9 - 0.06 * mem.W) / (327680 * 8192)));
+  const run = o => E.perf(m, Q('fp8'), { ...s, users: 8, ...o }, E.memory(m, Q('fp8'), { ...s, users: 8 }), gpu);
+  assert.equal(run({}).engine, 'vllm');
+  assert.ok(run({ out: 500 }).tpsAgg < run({}).tpsAgg, 'prompts of others slow generation');
+  near(run({ out: 500, cached: 1 }).tpsAgg, run({}).tpsAgg, 1e-9, 'a fully cached prompt costs nothing');
+  near(run({}).ttftMax, 8 * run({}).ttft, 1e-9, 'the last of 8 simultaneous prompts waits for all');
+});
+
+test('several GPUs: independent copies when the model fits on one', () => {
+  const m = E.modelFromEntry(entry('openai/gpt-oss-20b')), q = Q('native'), s = scen({ users: 64, ctx: 8192, out: 500 }), mem = E.memory(m, q, s);
+  const one = { kind: 'gpu', vendor: 'nvidia', mem: 96, bw: 1792, tf: 503.8, n: 1 }, four = { ...one, mem: 384, bw: 7168, tf: 2015.2, n: 4, link: 'pcie' };
+  const p = E.perf(m, q, s, mem, four);
+  assert.equal(p.copies, 4);
+  assert.ok(p.tpsAgg <= 4 * E.perf(m, q, s, mem, one).tpsAgg, 'copies never beat linear scaling');
+  // llama.cpp places whole layers on GPUs: memory adds up, speed does not
+  const big = E.modelFromEntry(entry('unsloth/Llama-3.3-70B-Instruct')), s1 = scen(), m1 = E.memory(big, Q('q8'), s1), two = { ...one, mem: 96, bw: 2688, tf: 516, n: 2, link: 'pcie' };
+  near(E.perf(big, Q('q8'), s1, m1, two).tps1, E.perf(big, Q('q8'), s1, m1, { ...one, bw: 1344, tf: 258 }).tps1, 1e-9, 'layer split');
 });

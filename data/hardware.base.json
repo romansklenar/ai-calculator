@@ -532,7 +532,8 @@
    "src": "https://www.hetzner.com/dedicated-rootserver/matrix-gpu/",
    "geo": [
     "EU"
-   ]
+   ],
+   "vendor": "nvidia"
   },
   {
    "id": "hetzner-gex63",
@@ -559,7 +560,8 @@
    "src": "https://www.hetzner.com/dedicated-rootserver/matrix-gpu/",
    "geo": [
     "EU"
-   ]
+   ],
+   "vendor": "nvidia"
   },
   {
    "id": "hetzner-gex131",
@@ -586,7 +588,8 @@
    "src": "https://www.hetzner.com/dedicated-rootserver/matrix-gpu/",
    "geo": [
     "EU"
-   ]
+   ],
+   "vendor": "nvidia"
   },
   {
    "id": "hetzner-gex430",
@@ -613,7 +616,9 @@
    "src": "https://www.hetzner.com/dedicated-rootserver/matrix-gpu/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "pcie",
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-g2-standard-8",
@@ -640,7 +645,8 @@
    "geo": [
     "EU"
    ],
-   "ecc": 0.9375
+   "ecc": 0.9375,
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-g2-standard-24",
@@ -667,7 +673,9 @@
    "geo": [
     "EU"
    ],
-   "ecc": 0.9375
+   "ecc": 0.9375,
+   "link": "pcie",
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-g2-standard-48",
@@ -694,7 +702,9 @@
    "geo": [
     "EU"
    ],
-   "ecc": 0.9375
+   "ecc": 0.9375,
+   "link": "pcie",
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-g2-standard-96",
@@ -721,7 +731,9 @@
    "geo": [
     "EU"
    ],
-   "ecc": 0.9375
+   "ecc": 0.9375,
+   "link": "pcie",
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-g4-standard-48",
@@ -747,7 +759,8 @@
    "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
    "geo": [
     "EU"
-   ]
+   ],
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-g4-standard-96",
@@ -773,7 +786,9 @@
    "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "pcie",
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-g4-standard-192",
@@ -799,7 +814,9 @@
    "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "pcie",
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-g4-standard-384",
@@ -825,7 +842,9 @@
    "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "pcie",
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-a2-highgpu-1g",
@@ -851,7 +870,8 @@
    "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
    "geo": [
     "EU"
-   ]
+   ],
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-a2-ultragpu-1g",
@@ -877,7 +897,8 @@
    "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
    "geo": [
     "EU"
-   ]
+   ],
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-a2-ultragpu-2g",
@@ -903,7 +924,9 @@
    "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "nvlink",
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-a2-ultragpu-4g",
@@ -929,7 +952,9 @@
    "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "nvlink",
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-a2-ultragpu-8g",
@@ -955,7 +980,9 @@
    "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "nvlink",
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-a3-highgpu-1g",
@@ -981,7 +1008,8 @@
    "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
    "geo": [
     "EU"
-   ]
+   ],
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-a3-highgpu-2g",
@@ -1007,7 +1035,9 @@
    "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "nvlink",
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-a3-highgpu-4g",
@@ -1033,7 +1063,9 @@
    "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "nvlink",
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-a3-highgpu-8g",
@@ -1059,7 +1091,9 @@
    "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "nvlink",
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-a3-ultragpu-8g",
@@ -1085,7 +1119,9 @@
    "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
    "geo": [
     "US"
-   ]
+   ],
+   "link": "nvlink",
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-a4-highgpu-8g",
@@ -1111,7 +1147,9 @@
    "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
    "geo": [
     "US"
-   ]
+   ],
+   "link": "nvlink",
+   "vendor": "nvidia"
   },
   {
    "id": "gcp-ct5lp-hightpu-8t",
@@ -1315,7 +1353,8 @@
    "src": "https://www.zbozi.cz/",
    "geo": [
     "local"
-   ]
+   ],
+   "link": "pcie"
   },
   {
    "id": "own-pro4000",
@@ -1415,7 +1454,8 @@
    "src": "https://www.hellocomp.cz/hellocomp-workstation-ai-4x-rtx-6000-96gb--powered-by-asus/",
    "geo": [
     "local"
-   ]
+   ],
+   "link": "pcie"
   },
   {
    "id": "own-dgxspark",
@@ -1529,7 +1569,8 @@
    "geo": [
     "EU"
    ],
-   "ecc": 0.9375
+   "ecc": 0.9375,
+   "link": "pcie"
   },
   {
    "id": "aws-g6.48xlarge",
@@ -1556,7 +1597,8 @@
    "geo": [
     "EU"
    ],
-   "ecc": 0.9375
+   "ecc": 0.9375,
+   "link": "pcie"
   },
   {
    "id": "aws-g6e.xlarge",
@@ -1610,7 +1652,8 @@
    "geo": [
     "EU"
    ],
-   "ecc": 0.9375
+   "ecc": 0.9375,
+   "link": "pcie"
   },
   {
    "id": "aws-g6e.48xlarge",
@@ -1637,7 +1680,8 @@
    "geo": [
     "EU"
    ],
-   "ecc": 0.9375
+   "ecc": 0.9375,
+   "link": "pcie"
   },
   {
    "id": "aws-g7.2xlarge",
@@ -1689,7 +1733,8 @@
    "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "pcie"
   },
   {
    "id": "aws-g7e.2xlarge",
@@ -1741,7 +1786,8 @@
    "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "pcie"
   },
   {
    "id": "aws-g7e.24xlarge",
@@ -1767,7 +1813,8 @@
    "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "pcie"
   },
   {
    "id": "aws-g7e.48xlarge",
@@ -1793,7 +1840,8 @@
    "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "pcie"
   },
   {
    "id": "aws-p4d.24xlarge",
@@ -1819,7 +1867,8 @@
    "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "nvlink"
   },
   {
    "id": "aws-p4de.24xlarge",
@@ -1845,7 +1894,8 @@
    "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "nvlink"
   },
   {
    "id": "aws-p5.4xlarge",
@@ -1897,7 +1947,8 @@
    "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "nvlink"
   },
   {
    "id": "aws-inf2.xlarge",
@@ -1975,7 +2026,8 @@
    "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
    "geo": [
     "US"
-   ]
+   ],
+   "link": "nvlink"
   },
   {
    "id": "aws-p6-b200.48xlarge",
@@ -2001,7 +2053,8 @@
    "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
    "geo": [
     "US"
-   ]
+   ],
+   "link": "nvlink"
   },
   {
    "id": "aws-p6-b300.48xlarge",
@@ -2027,7 +2080,8 @@
    "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
    "geo": [
     "US"
-   ]
+   ],
+   "link": "nvlink"
   },
   {
    "id": "do-gpu-h100x1-80gb",
@@ -2083,7 +2137,8 @@
     "EU",
     "US",
     "CA"
-   ]
+   ],
+   "link": "nvlink"
   },
   {
    "id": "do-gpu-h200x1-141gb",
@@ -2135,7 +2190,8 @@
    "src": "https://www.digitalocean.com/pricing/gpu-droplets",
    "geo": [
     "US"
-   ]
+   ],
+   "link": "nvlink"
   },
   {
    "id": "do-gpu-mi300x1-192gb",
@@ -2189,7 +2245,8 @@
    "rocm": true,
    "geo": [
     "US"
-   ]
+   ],
+   "link": "nvlink"
   },
   {
    "id": "do-gpu-mi325x1-256gb",
@@ -2245,7 +2302,8 @@
    "geo": [
     "US",
     "CA"
-   ]
+   ],
+   "link": "nvlink"
   },
   {
    "id": "do-gpu-l40sx1-48gb",
@@ -2351,7 +2409,8 @@
    "rocm": true,
    "geo": [
     "US"
-   ]
+   ],
+   "link": "nvlink"
   },
   {
    "id": "do-gpu-b300x8-2304gb-spot",
@@ -2377,7 +2436,8 @@
    "src": "https://www.digitalocean.com/pricing/gpu-droplets",
    "geo": [
     "US"
-   ]
+   ],
+   "link": "nvlink"
   },
   {
    "id": "azure-nc24ads_a100_v4",
@@ -2429,7 +2489,8 @@
    "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "pcie"
   },
   {
    "id": "azure-nc96ads_a100_v4",
@@ -2455,7 +2516,8 @@
    "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "pcie"
   },
   {
    "id": "azure-nc40ads_h100_v5",
@@ -2507,7 +2569,8 @@
    "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "nvlink"
   },
   {
    "id": "azure-nd96isr_h100_v5",
@@ -2533,7 +2596,8 @@
    "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "nvlink"
   },
   {
    "id": "azure-nd96isr_h200_v5",
@@ -2559,7 +2623,8 @@
    "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "nvlink"
   },
   {
    "id": "azure-nd128isr_ndr_gb200_v6",
@@ -2585,7 +2650,8 @@
    "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "nvlink"
   },
   {
    "id": "azure-nd96isr_mi300x_v5",
@@ -2612,7 +2678,8 @@
    "rocm": true,
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "nvlink"
   },
   {
    "id": "azure-nc144lds_xl_rtxpro6000bse_v6",
@@ -2664,7 +2731,8 @@
    "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "pcie"
   },
   {
    "id": "azure-nv36ads_a10_v5",
@@ -2749,7 +2817,8 @@
    "geo": [
     "EU"
    ],
-   "ecc": 0.9375
+   "ecc": 0.9375,
+   "link": "pcie"
   },
   {
    "id": "ovh-l4-360",
@@ -2778,7 +2847,8 @@
    "geo": [
     "EU"
    ],
-   "ecc": 0.9375
+   "ecc": 0.9375,
+   "link": "pcie"
   },
   {
    "id": "ovh-l40s-90",
@@ -2836,7 +2906,8 @@
    "geo": [
     "EU"
    ],
-   "ecc": 0.9375
+   "ecc": 0.9375,
+   "link": "pcie"
   },
   {
    "id": "ovh-l40s-360",
@@ -2865,7 +2936,8 @@
    "geo": [
     "EU"
    ],
-   "ecc": 0.9375
+   "ecc": 0.9375,
+   "link": "pcie"
   },
   {
    "id": "ovh-a100-180",
@@ -2921,7 +2993,8 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "pcie"
   },
   {
    "id": "ovh-a100-720",
@@ -2949,7 +3022,8 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "pcie"
   },
   {
    "id": "ovh-h100-380",
@@ -3005,7 +3079,8 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "pcie"
   },
   {
    "id": "ovh-h100-1520",
@@ -3033,7 +3108,8 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "pcie"
   },
   {
    "id": "ovh-h200-1920",
@@ -3059,7 +3135,8 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "nvlink"
   },
   {
    "id": "ovh-b300-1920",
@@ -3085,7 +3162,8 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
    "geo": [
     "EU"
-   ]
+   ],
+   "link": "nvlink"
   },
   {
    "id": "ovh-t2-45",
@@ -3145,7 +3223,8 @@
     "EU",
     "UK",
     "CA"
-   ]
+   ],
+   "link": "pcie"
   },
   {
    "id": "ovh-t2-180",
@@ -3175,7 +3254,8 @@
     "EU",
     "UK",
     "CA"
-   ]
+   ],
+   "link": "pcie"
   },
   {
    "id": "ovh-scale-gpu-1",
@@ -3202,7 +3282,8 @@
    "geo": [
     "EU"
    ],
-   "ecc": 0.9375
+   "ecc": 0.9375,
+   "link": "pcie"
   },
   {
    "id": "ovh-hgr-ai-2",
@@ -3229,7 +3310,8 @@
    "geo": [
     "EU"
    ],
-   "ecc": 0.9375
+   "ecc": 0.9375,
+   "link": "pcie"
   }
  ],
  "api": [
