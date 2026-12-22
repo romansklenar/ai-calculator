@@ -26,7 +26,7 @@ function benchOf(id) {
   return out;
 }
 
-// Plausibility check of HF sizes: clearly bogus values (outside 0.4–2.5× the expected size) are dropped with a warning.
+// Plausibility check of HF sizes: clearly bogus values (outside 0.4–2.5×, GGUF 0.4–1.6×, of the expected size) are dropped with a warning.
 function cleanRepos(r, m, dropped) {
   const out = structuredClone(r || {});
   const sizes = E.quantSizes(out);
@@ -34,7 +34,9 @@ function cleanRepos(r, m, dropped) {
     const s = sizes[q.id]; if (!s || !q.bits) continue;
     const ratio = s.b * 8 / m.total / q.bits;
     const nativeQuant = m.fileSize && m.fileSize < m.total * 1.5 && Math.abs(s.b / m.fileSize - 1) < 0.15; // already-quantized model (MXFP4)
-    if ((ratio >= 0.4 && ratio <= 2.5) || nativeQuant) continue;
+    // GGUF has a fixed number of bits, so a double-counted file shows up clearly; AWQ/NVFP4 keep embeddings and vision unquantized
+    const max = q.gguf && m.total > 2e9 ? 1.6 : 2.5;
+    if ((ratio >= 0.4 && ratio <= max) || nativeQuant) continue;
     if (q.gguf && out.gguf?.sizes?.[q.gguf]) delete out.gguf.sizes[q.gguf];
     else for (const t of [q.repo, 'mlx' + q.mlx]) if (out[t]?.size) delete out[t].size;
     dropped.push(`${m.id} ${q.id}`);
@@ -62,6 +64,15 @@ for (const f of fs.readdirSync(D('cfg')).filter(f => f.endsWith('.config.json'))
 cat.sort((x, y) => (x.meta.pop || 999) - (y.meta.pop || 999) || y.meta.likes - x.meta.likes);
 fs.writeFileSync(path.join(ROOT, 'site', 'catalog.json'), JSON.stringify(cat));
 const hw = { ...read(D('hardware.base.json')), rates: read(D('rates.json')), cal: read(D('calibration.json'), {}), bench: BENCH.map(({ key, name, unit, desc, dec }) => ({ key, name, unit, desc, dec })), built: new Date().toISOString().slice(0, 10) };
+// automatically fetched prices (scripts/fetch_prices.py) override the hand-maintained ones; asOf = date of the price
+const prices = read(D('prices.json'), {});
+for (const h of hw.hw) {
+  const p = prices[h.id];
+  if (!p) continue;
+  h.asOf = p.date;
+  if (p.buy) h.buy = p.buy;
+  for (const k of ['hour', 'month']) if (p[k]) h.rent[k] = p[k];
+}
 fs.writeFileSync(path.join(ROOT, 'site', 'hardware.json'), JSON.stringify(hw));
 if (dropped.length) console.warn('dropped implausible sizes:', dropped.join(', '));
 console.log('models:', cat.length, '· hardware:', hw.hw.length, '· rates:', hw.rates.date);

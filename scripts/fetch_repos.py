@@ -13,18 +13,24 @@ SHARD = re.compile(r'-(\d{5})-of-(\d{5})\.gguf$')
 
 
 def gguf_sizes(repo):
-    """Total file size of one quantization: within a single folder and only a complete set of split files."""
+    """Total file size of one quantization: within a single folder and only a complete set of split files.
+    Unsloth's dynamic variants (UD-) are used only when the plain quantization is not published."""
     groups = defaultdict(list)  # (folder, quant) -> [(file, size)]
     for f in get_json(f'{HF_API}/{repo}/tree/main?recursive=1'):
         path = f.get('path', '')
         name = path.split('/')[-1]
-        if not name.endswith('.gguf') or 'mmproj' in name.lower() or 'UD-' in name:
+        if not name.endswith('.gguf') or re.search(r'mmproj|(^|/)(mtp|dflash|eagle|draft)', path, re.I):  # vision and draft side files
             continue
         for q in GQ:
             if re.search(r'[-_.]' + q + r'(-\d{5}-of-\d{5})?\.gguf$', name, re.I):
-                groups[(path.rsplit('/', 1)[0] if '/' in path else '', q)].append((name, f.get('size', 0)))
+                groups[('UD-' in name, path.rsplit('/', 1)[0] if '/' in path else '', q)].append((name, f.get('size', 0)))
     out = {}
-    for (_, q), files in groups.items():
+    for (dynamic, _, q), files in sorted(groups.items()):  # plain variants first
+        if dynamic and q in out:
+            continue
+        whole = [f for f in files if not SHARD.search(f[0])]
+        if len(whole) == 1:
+            files = whole  # some repos publish the same quant both whole and split: count it once
         shards = [SHARD.search(n) for n, _ in files]
         if any(shards):
             want = int(next(s for s in shards if s).group(2))
