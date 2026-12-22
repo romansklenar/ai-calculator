@@ -1,9 +1,13 @@
 """Current CNB (Czech National Bank) exchange rates (EUR, USD, GBP) -> data/rates.json. Usage: python3 scripts/fetch_rates.py"""
-import json, os
+import json, os, sys, urllib.error
 from common import DATA, get
 
 SRC = 'https://www.cnb.cz/cs/financni-trhy/devizovy-trh/kurzy-devizoveho-trhu/kurzy-devizoveho-trhu/'
-lines = get(SRC + 'denni_kurz.txt', pause=0).decode('utf-8').strip().splitlines()
+try:
+    lines = get(SRC + 'denni_kurz.txt', pause=0).decode('utf-8').strip().splitlines()
+except (urllib.error.URLError, TimeoutError) as e:
+    print(f'::warning::CNB unavailable ({e}), keeping data/rates.json')
+    sys.exit()
 out = {'date': lines[0].split(' #')[0].strip(), 'src': SRC}
 for l in lines[2:]:
     _, _, amount, code, rate = l.split('|')

@@ -2,7 +2,7 @@
 - Epoch Capabilities Index (ECI), https://epoch.ai/benchmarks (CC-BY 4.0)
 - LMArena Elo (text, webdev, vision), HF dataset lmarena-ai/leaderboard-dataset (CC-BY 4.0)
 Names are matched to HF repositories by normalization; exceptions in ALIAS. Usage: python3 scripts/fetch_bench.py"""
-import csv, glob, io, json, os, re, urllib.parse
+import csv, glob, io, json, os, re, sys, urllib.error, urllib.parse
 from common import DATA, get, get_json
 
 ECI_URL = 'https://epoch.ai/data/eci_scores.csv'
@@ -26,7 +26,7 @@ def norm(s):
 
 
 def eci():
-    rows = list(csv.DictReader(io.StringIO(get(ECI_URL).decode('utf-8'))))
+    rows = list(csv.DictReader(io.StringIO(get(ECI_URL, tries=3).decode('utf-8'))))
     return {r['Model']: r for r in rows if r.get('eci')}
 
 
@@ -35,7 +35,7 @@ def arena(config):
     while True:
         q = urllib.parse.urlencode({'dataset': 'lmarena-ai/leaderboard-dataset', 'config': config, 'split': 'latest',
                                     'where': "\"category\"='overall'", 'offset': off, 'length': 100})
-        page = get_json(ARENA + q)
+        page = get_json(ARENA + q, tries=3)
         for r in (x['row'] for x in page.get('rows', [])):
             k = norm(r['model_name'])
             if k not in out or r.get('vote_count', 0) > out[k]['vote_count']:  # duplicates: keep the row with the most votes
@@ -47,9 +47,13 @@ def arena(config):
 
 if __name__ == '__main__':
     ids = [json.load(open(f))['id'] for f in sorted(glob.glob(os.path.join(DATA, 'cfg', '*.api.json')))]
-    E = eci()
+    try:
+        E = eci()
+        A = {c: arena(c) for c in ('text', 'webdev', 'vision')}
+    except (urllib.error.URLError, TimeoutError) as e:  # an outage must not block the refresh of everything else
+        print(f'::warning::benchmark source unavailable ({e}), keeping data/bench_ext.json')
+        sys.exit()
     by_norm = {norm(k): r for k, r in E.items()}
-    A = {c: arena(c) for c in ('text', 'webdev', 'vision')}
     res = {}
     for mid in ids:
         r, approx = {}, False
