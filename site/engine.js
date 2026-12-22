@@ -1,5 +1,5 @@
 // Calculator core: normalizes HF config.json and estimates memory and speed.
-const KEEP = ['model_type','architectures','num_hidden_layers','n_layer','num_layers','hidden_size','d_model','num_attention_heads','num_key_value_heads','head_dim','qk_head_dim','global_head_dim','num_global_key_value_heads','kv_lora_rank','qk_rope_head_dim','qk_nope_head_dim','v_head_dim','sliding_window','use_sliding_window','layer_types','linear_attn_config','hybrid_override_pattern','num_kv_shared_layers','num_experts','n_routed_experts','num_local_experts','num_experts_per_tok','num_experts_per_token','top_k_experts','moe_topk','n_shared_experts','num_shared_experts','shared_expert_intermediate_size','moe_intermediate_size','intermediate_size','routed_expert_hidden_size','moe_latent_size','moe_shared_expert_intermediate_size','mlp_hidden_act','moe_layer_freq','mlp_layer_types','first_k_dense_replace','num_nextn_predict_layers','mtp_num_hidden_layers','max_position_embeddings','vocab_size','torch_dtype','dtype','quantization_config','compress_ratios','index_topk','index_head_dim','linear_num_value_heads','linear_num_key_heads','linear_key_head_dim','linear_value_head_dim','linear_conv_kernel_dim','mamba_num_heads','mamba_head_dim','ssm_state_size','enable_moe_block','full_attention_interval','sliding_window_pattern','attention_chunk_size','no_rope_layers','kv_source_layers','q_lora_rank','transformers_version','vision_config','audio_config'];
+const KEEP = ['model_type','architectures','num_hidden_layers','n_layer','num_layers','hidden_size','d_model','num_attention_heads','num_key_value_heads','head_dim','qk_head_dim','global_head_dim','num_global_key_value_heads','kv_lora_rank','qk_rope_head_dim','qk_nope_head_dim','v_head_dim','sliding_window','use_sliding_window','layer_types','linear_attn_config','hybrid_override_pattern','num_kv_shared_layers','num_experts','n_routed_experts','num_local_experts','num_experts_per_tok','num_experts_per_token','top_k_experts','moe_topk','n_shared_experts','num_shared_experts','shared_expert_intermediate_size','moe_intermediate_size','intermediate_size','routed_expert_hidden_size','moe_latent_size','moe_shared_expert_intermediate_size','mlp_hidden_act','moe_layer_freq','mlp_layer_types','first_k_dense_replace','num_nextn_predict_layers','mtp_num_hidden_layers','max_position_embeddings','vocab_size','torch_dtype','dtype','quantization_config','compress_ratios','index_topk','index_head_dim','linear_num_value_heads','linear_num_key_heads','linear_key_head_dim','linear_value_head_dim','linear_conv_kernel_dim','mamba_num_heads','mamba_head_dim','ssm_state_size','enable_moe_block','full_attention_interval','sliding_window_pattern','attention_chunk_size','no_rope_layers','kv_source_layers','q_lora_rank','ngram_vocab_size_base','transformers_version','vision_config','audio_config'];
 
 const num = x => (typeof x === 'number' && isFinite(x) ? x : null);
 const STR = new Set(['mlp_hidden_act', 'model_type', 'torch_dtype', 'dtype', 'transformers_version', 'hybrid_override_pattern']);
@@ -154,6 +154,7 @@ function normalize(c, st, id, ov) {
     const expert = mats * eh * mi, emb = (c.vocab_size || 0) * h;
     active = E && k && mi ? Math.max(total * 0.02, total - (moeL - mtp) * (E - k) * expert - mtp * (E + shared) * expert - emb) : total;
   }
+  if (num(c.ngram_vocab_size_base)) notes.push('Soubory obsahují i velkou tabulku n-gramových embeddingů a MTP vrstvy, proto má model víc parametrů, než uvádí název. Na rychlost vliv nemají, paměť ano.');
   const maxCtx = g('max_position_embeddings') || 32768;
   const dtype = c.quantization_config?.quant_method ? c.quantization_config.quant_method.toUpperCase() : (c.torch_dtype || c.dtype || 'bfloat16');
 
@@ -238,50 +239,81 @@ function memory(m, q, s) {
   return { W, bpw, kvTotal, perSeq, state, overhead, need: W + kvTotal + state + overhead, ctx, kvPerTok };
 }
 
-// Calibration (eff = usable share of memory bandwidth, lay = per-layer per-step overhead in ms, pp = pipeline-parallel cluster).
+// Calibration per hardware class. Decode step time (ms-scale terms add up):
+//   weights / (bw · eff) + users · [KV / (bw · kvEff) + attention FLOPs / (tf · attD) + 2 · active / (tf · tok)] + layers · lay + MoE layers · moeLay
+// Prompt processing time per token: 2 · active / (tf · fl [· moeF]) + attention FLOPs at the average depth / (tf · attE)
+// beta: concurrent users share experts more than independent routing would suggest (users^beta).
 // Defaults; scripts/calibrate.js writes fitted values to data/calibration.json and the build embeds them in hardware.json (setCal).
+const BASE = { eff: 0.8, lay: 0.05, kvEff: 0.85, attD: 0.055, moeLay: 0.03, beta: 0.7, tok: 1, fl: 0.45, moeF: 0.35, attE: 0.12 };
 const CAL = {
-  gpu: { eff: 0.7, lay: 0.08 }, unified: { eff: 0.7, lay: 0.05 }, apple: { eff: 0.65, lay: 0.1 }, tpu: { eff: 0.6, lay: 0.1 },
-  tpEff: 0.85, tpLay: 0.04, ppEff: 0.8, cpuEff: 0.55, flEff: 0.45
+  gpu: { ...BASE }, unified: { ...BASE }, unifiedAmd: { ...BASE }, apple: { ...BASE }, tpu: { ...BASE, eff: 0.6 },
+  tpEff: 0.85, tpLay: 0.04, ppEff: 0.8, cpuEff: 0.55
 };
 function setCal(c) { for (const [k, v] of Object.entries(c || {})) if (k in CAL) CAL[k] = typeof v === 'object' ? { ...CAL[k], ...v } : v; }
-const hwClass = hw => hw.kind === 'apple' ? 'apple' : hw.kind === 'tpu' || hw.kind === 'npu' ? 'tpu' : hw.unified ? 'unified' : 'gpu';
+const hwClass = hw => hw.kind === 'apple' ? 'apple' : hw.kind === 'tpu' || hw.kind === 'npu' ? 'tpu' : hw.unified ? (hw.vendor === 'amd' ? 'unifiedAmd' : 'unified') : 'gpu';
+
+// Attention FLOPs for one new token when `depth` tokens are already in context (sliding layers see only their window)
+const attnFlops = (m, depth) => 4 * m.nH * m.hd * (m.compress ? m.full * Math.min(depth, depth * m.compress.inv + m.compress.win)
+  : m.full * depth + m.slide * Math.min(depth, m.win || depth));
+
+// Memory available to the model in bytes. Vendors state VRAM and unified memory in GiB; ecc = share left by inline ECC (L4, L40S, A10).
+const GIB = 2 ** 30;
+const usableBytes = (hw, units = 1, wired = false) => hw.mem * units * GIB * (hw.ecc || 1) * (hw.kind === 'apple' ? (wired ? 0.9 : 0.75) : 0.92);
 
 // Performance on given hardware (s.fill = average context fill during generation, 0–1).
 // units > 1 = cluster of identical machines (pipeline parallel): memory adds up, speed stays at single-machine level.
 function perf(m, q, s, mem, hw, units = 1) {
-  const usable = hw.mem * units * (hw.kind === 'apple' ? (s.wired ? 0.9 : 0.75) : 0.92);
-  const sys = (hw.ram || 0) * units;
+  const usable = usableBytes(hw, units, s.wired);
   let fit = 'ok', off = 0;
   if (!isFinite(mem.need)) fit = 'no';
-  else if (mem.need > usable * 1e9) {
-    const spare = Math.max(0, sys - (hw.kind === 'apple' ? hw.mem * units : 0)) * 0.85e9;
-    if (hw.kind !== 'apple' && mem.need <= usable * 1e9 + spare && hw.offload !== false) {
-      fit = 'off'; off = Math.min(0.97, (mem.need - usable * 1e9) / mem.W);
+  else if (mem.need > usable) {
+    const spare = hw.kind === 'apple' ? 0 : (hw.ram || 0) * units * GIB * 0.85; // on Macs system RAM is the same memory
+    if (spare && mem.need <= usable + spare && hw.offload !== false) {
+      fit = 'off'; off = Math.min(0.97, (mem.need - usable) / mem.W);
     } else fit = 'no';
   }
   const c = CAL[hwClass(hw)];
-  const bw = hw.bw * 1e9 * c.eff * (hw.n > 1 ? CAL.tpEff : 1) * (units > 1 ? CAL.ppEff : 1);
+  const par = hw.n > 1 ? CAL.tpEff : 1; // tensor parallelism over n accelerators
+  const bw = hw.bw * 1e9 * par * (units > 1 ? CAL.ppEff : 1);
   const cbw = (hw.cpubw || 60) * 1e9 * CAL.cpuEff;
-  const fl = (hw.tf || 10) * 1e12 * CAL.flEff;
-  const activeB = m.active * mem.bpw;
+  const tf = (hw.tf || 10) * 1e12 * par;
   const moe = m.E > 0 && m.k > 0;
-  const kr = moe ? m.k / m.E : 0;
-  const expertAll = moe ? Math.max(0, mem.W - activeB) : 0; // inactive experts (bytes)
-  // per-layer per-step overhead: kernel launches, tensor-parallel sync
-  const lay = (m.L || 32) * (c.lay + (hw.n > 1 ? CAL.tpLay : 0)) / 1000;
-  const step = (N) => {
-    const touched = moe ? 1 - (1 - kr) ** N : 0;
-    const wRead = activeB + (moe ? expertAll * Math.max(0, touched - kr) / (1 - kr) : 0);
-    const kvRead = N * (mem.perSeq * s.fill + m.linState); // average context fill
-    let tMem;
-    if (fit === 'off') tMem = (wRead * (1 - off) + kvRead) / bw + wRead * off / cbw;
-    else tMem = (wRead + kvRead) / bw;
-    const tCmp = 2 * m.active * N / fl;
-    return Math.max(tMem, tCmp) + lay;
+  const activeB = m.active * mem.bpw, kr = moe ? m.k / m.E : 0;
+  const inactiveB = moe ? Math.max(0, mem.W - activeB) : 0; // inactive experts (bytes)
+  const lay = ((m.L || 32) * (c.lay + (hw.n > 1 ? CAL.tpLay : 0)) + (moe ? m.moeL * c.moeLay : 0)) / 1000;
+  const depth = mem.ctx * s.fill;
+  const prefill = 2 * m.active / (tf * c.fl * (moe ? c.moeF : 1)); // seconds per prompt token without attention
+  const step = N => {
+    // share of inactive experts touched by N concurrent users
+    const touched = moe ? Math.max(0, 1 - (1 - kr) ** (N ** c.beta) - kr) / (1 - kr || 1) : 0;
+    const wRead = activeB + inactiveB * touched;
+    const tW = fit === 'off' ? wRead * (1 - off) / (bw * c.eff) + wRead * off / cbw : wRead / (bw * c.eff);
+    const perUser = (mem.perSeq * s.fill + m.linState) / (bw * c.kvEff) + attnFlops(m, depth) / (tf * c.attD) + 2 * m.active / (tf * c.tok);
+    return tW + N * perUser + lay;
   };
-  const ttft = 2 * m.active * s.prompt / fl + (fit === 'off' ? mem.W * off / cbw : 0);
+  const prompt = Math.min(s.prompt, m.maxCtx);
+  const ttft = prompt * (prefill + attnFlops(m, prompt / 2) / (tf * c.attE)) + (fit === 'off' ? mem.W * off / cbw : 0);
   return { fit, off, tps1: 1 / step(1), tpsAgg: s.users / step(s.users), ttft };
 }
 
-if (typeof module !== 'undefined') module.exports = { trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, CAL, setCal, hwClass };
+// ---- Prices and costs (cs = cost inputs: rate, vat, hours, util, amort, kwh) ----
+const VAT = 1.21;
+// Convert to CZK with or without VAT as selected. incl = the data price includes VAT (Apple, shops), otherwise it excludes it (cloud, API).
+const netKc = (cs, amount, cur, incl) => amount * (cur === 'CZK' ? 1 : cs.rate[cur]) * (incl === cs.vat ? 1 : incl ? 1 / VAT : VAT);
+// Purchase and monthly cost: owned = depreciation + electricity, rental = monthly fee or hourly rate (whichever is cheaper) + setup fee
+function monthly(cs, h, units) {
+  if (h.buy) {
+    const buy = netKc(cs, h.buy, 'CZK', h.buyVat) * units;
+    const power = netKc(cs, h.watt * units * cs.hours / 1000 * cs.kwh, 'CZK', true);
+    return { buy, month: buy / cs.amort + power };
+  }
+  if (h.rent.month) {
+    const m = Math.min(h.rent.month, h.rent.hour ? h.rent.hour * cs.hours : Infinity);
+    return { month: netKc(cs, (m + (h.rent.setup || 0) / cs.amort) * units, h.rent.cur, false) };
+  }
+  return { month: netKc(cs, h.rent.hour * cs.hours * units, h.rent.cur, false) };
+}
+// Cost of 1M generated tokens at the given total throughput and utilization
+const costPer1M = (month, tpsAgg, cs) => month / (tpsAgg * 3600 * cs.hours * cs.util / 1e6);
+
+if (typeof module !== 'undefined') module.exports = { trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, attnFlops, CAL, setCal, hwClass, netKc, monthly, costPer1M };

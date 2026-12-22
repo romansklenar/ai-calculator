@@ -1,0 +1,151 @@
+// Tests of the compute engine. Expected values are derived by hand from published model configs and datasheets,
+// not from the engine itself. Usage: node --test tests/*.test.js  (part of make check)
+const test = require('node:test'), assert = require('node:assert/strict');
+const E = require('../site/engine.js');
+const cat = require('../site/catalog.json'), HW = require('../site/hardware.json'), BENCH = require('../site/benchmarks.json');
+E.setCal(HW.cal);
+
+const entry = id => cat.find(e => e.id === id);
+const Q = id => E.QUANTS.find(q => q.id === id);
+const hw = id => HW.hw.find(h => h.id === id);
+const scen = (o = {}) => ({ ctx: 32768, users: 1, kvBytes: 2, prompt: 4000, wired: false, fill: 0.5, ...o });
+const near = (got, want, tol, msg) => assert.ok(Math.abs(got / want - 1) <= tol, `${msg}: got ${got}, want ${want}`);
+
+test('KV cache per token matches hand-computed values', () => {
+  const cases = {
+    // layers · 2 (K+V) · KV heads · head dim · 2 bytes
+    'unsloth/Llama-3.3-70B-Instruct': 80 * 2 * 8 * 128 * 2,
+    'Qwen/Qwen3-30B-A3B': 48 * 2 * 4 * 128 * 2,
+    'Qwen/Qwen3-8B': 36 * 2 * 8 * 128 * 2,
+    // MLA: layers · (kv_lora_rank + rope dim) · 2 bytes
+    'deepseek-ai/DeepSeek-R1': 61 * (512 + 64) * 2
+  };
+  for (const [id, bytes] of Object.entries(cases)) {
+    const m = E.modelFromEntry(entry(id));
+    assert.equal(E.memory(m, Q('q4'), scen({ ctx: 1000 })).kvTotal, bytes * 1000, id);
+  }
+});
+
+test('sliding window layers store only their window', () => {
+  // gpt-oss-120b: 36 layers alternating full and 128-token sliding attention, 8 KV heads of 64
+  const m = E.modelFromEntry(entry('openai/gpt-oss-120b')), layer = 2 * 8 * 64 * 2;
+  assert.equal(E.memory(m, Q('native'), scen({ ctx: 10000 })).kvTotal, 18 * layer * 10000 + 18 * layer * 128);
+});
+
+test('memory adds up and scales with users', () => {
+  const m = E.modelFromEntry(entry('unsloth/Llama-3.3-70B-Instruct'));
+  const one = E.memory(m, Q('bf16'), scen()), four = E.memory(m, Q('bf16'), scen({ users: 4 }));
+  near(one.W, 70.55e9 * 2, 0.01, 'BF16 weights of a 70.55B model');
+  assert.equal(four.kvTotal, 4 * one.kvTotal);
+  assert.equal(one.need, one.W + one.kvTotal + one.state + 1e9 + 0.06 * one.W);
+});
+
+test('active parameters of MoE models match the model cards', () => {
+  const cards = { 'openai/gpt-oss-120b': 5.1, 'openai/gpt-oss-20b': 3.6, 'deepseek-ai/DeepSeek-R1': 37, 'Qwen/Qwen3-30B-A3B': 3, 'mistralai/Mistral-Large-3-675B-Instruct-2512': 39 };
+  for (const [id, b] of Object.entries(cards)) near(E.modelFromEntry(entry(id)).active / 1e9, b, 0.12, id);
+});
+
+test("Mistral params.json gives the same model as config.json", () => {
+  const p = { dim: 6144, n_layers: 4, n_heads: 64, n_kv_heads: 64, head_dim: 128, hidden_dim: 24576, vocab_size: 204800, max_position_embeddings: 1048576, kv_lora_rank: 512, qk_rope_head_dim: 64, qk_nope_head_dim: 64, v_head_dim: 128,
+    moe: { num_experts: 128, num_experts_per_tok: 4, num_shared_experts: 1, expert_hidden_dim: 6144, first_k_dense_replace: 1 }, dsa: { topk: 2048, head_dim: 128 }, kv_sharing: { source_layers_str: '0,1,2,1' } };
+  const c = { hidden_size: 6144, num_hidden_layers: 4, num_attention_heads: 64, num_key_value_heads: 64, intermediate_size: 24576, vocab_size: 204800, max_position_embeddings: 1048576, kv_lora_rank: 512, qk_rope_head_dim: 64, qk_nope_head_dim: 64, v_head_dim: 128,
+    n_routed_experts: 128, num_experts_per_tok: 4, n_shared_experts: 1, moe_intermediate_size: 6144, first_k_dense_replace: 1, index_topk: 2048, index_head_dim: 128, layer_types: Array(4).fill('indexed_attention'), kv_source_layers: [0, 1, 2, 1] };
+  const [a, b] = [p, c].map(x => E.normalize(E.trimConfig(x), null, 'x/y'));
+  for (const k of ['L', 'h', 'E', 'k', 'mi', 'full', 'slide', 'lin', 'kvFull', 'total', 'active']) assert.equal(a[k], b[k], k);
+  assert.equal(a.full, 3, 'one layer reuses the KV cache of another');
+});
+
+test('untrusted config fields cannot carry markup', () => {
+  const c = E.trimConfig({ num_hidden_layers: '<img>', hidden_size: 1024, vocab_size: { a: 1 }, model_type: 'x'.repeat(500) });
+  assert.equal(c.num_hidden_layers, undefined);
+  assert.equal(c.vocab_size, undefined);
+  assert.equal(c.model_type.length, 200);
+});
+
+test('usable memory: GiB capacity, Apple limits, ECC', () => {
+  assert.equal(E.usableBytes({ mem: 64, kind: 'apple' }), 64 * 2 ** 30 * 0.75);
+  assert.equal(E.usableBytes({ mem: 64, kind: 'apple' }, 2, true), 2 * 64 * 2 ** 30 * 0.9);
+  assert.equal(E.usableBytes({ mem: 48, kind: 'gpu', ecc: 0.9375 }), 45 * 2 ** 30 * 0.92);
+});
+
+test('fit: yes, offload to RAM, no', () => {
+  const m = E.modelFromEntry(entry('unsloth/Llama-3.3-70B-Instruct')), q = Q('q4'), s = scen({ ctx: 4096 }), mem = E.memory(m, q, s);
+  const base = { kind: 'gpu', bw: 1000, tf: 400, n: 1 };
+  assert.equal(E.perf(m, q, s, mem, { ...base, mem: 64 }).fit, 'ok');
+  assert.equal(E.perf(m, q, s, mem, { ...base, mem: 24, ram: 64 }).fit, 'off');
+  assert.equal(E.perf(m, q, s, mem, { ...base, mem: 24, ram: 8 }).fit, 'no');
+  assert.equal(E.perf(m, q, s, mem, { ...base, kind: 'apple', mem: 48, ram: 48 }).fit, 'no', 'a Mac has no extra RAM to offload to');
+  assert.equal(E.perf(m, q, s, { ...mem, need: NaN }, { ...base, mem: 1e6 }).fit, 'no');
+});
+
+test('performance moves in the right direction', () => {
+  const m = E.modelFromEntry(entry('Qwen/Qwen3-30B-A3B')), q = Q('q4');
+  const run = (h, o) => { const s = scen(o); return E.perf(m, q, s, E.memory(m, q, s), h); };
+  const gpu = { ...hw('own-pro6000') };
+  assert.ok(run(gpu, { ctx: 32768 }).tps1 < run(gpu, { ctx: 4096 }).tps1, 'longer context is slower');
+  assert.ok(run(gpu, { users: 8 }).tpsAgg > run(gpu, { users: 1 }).tpsAgg, 'batching raises the total');
+  assert.ok(run(gpu, { users: 8 }).tpsAgg / 8 < run(gpu, { users: 1 }).tps1, 'but each user gets less');
+  assert.ok(run(gpu, { prompt: 32000 }).ttft > 8 * run(gpu, { prompt: 4000 }).ttft, 'attention makes long prompts superlinear');
+  assert.ok(run({ ...gpu, bw: gpu.bw * 2 }).tps1 > run(gpu).tps1, 'bandwidth helps');
+});
+
+test('decode never beats the bandwidth limit', () => {
+  for (const e of cat) for (const h of HW.hw) {
+    const m = E.modelFromEntry(e), s = scen(), mem = E.memory(m, Q('q4'), s), p = E.perf(m, Q('q4'), s, mem, h);
+    if (p.fit !== 'ok') continue;
+    assert.ok(p.tps1 > 0 && isFinite(p.tps1) && isFinite(p.tpsAgg) && p.ttft > 0 && isFinite(p.ttft), `${e.id} on ${h.id}`);
+    assert.ok(p.tps1 <= h.bw * 1e9 / (m.active * mem.bpw), `${e.id} on ${h.id} exceeds memory bandwidth`);
+  }
+});
+
+test('every catalog model is plausible', () => {
+  for (const e of cat) {
+    const m = E.modelFromEntry(e), need = q => E.memory(m, Q(q), scen()).need;
+    assert.ok(m.total > 1e8 && m.active > 0 && m.active <= m.total, `${e.id}: parameters`);
+    assert.ok(m.full + m.slide + m.lin > 0 && m.full + m.slide + m.lin <= m.L, `${e.id}: layer types ${m.full}+${m.slide}+${m.lin} of ${m.L}`);
+    assert.ok(E.memory(m, Q('q4'), scen()).kvTotal + m.linState > 0, `${e.id}: no KV cache at all`);
+    assert.ok(need('q4') < need('q8') * 1.02 && need('q8') < need('bf16') * 1.02, `${e.id}: Q4 < Q8 < BF16`);
+  }
+});
+
+test('costs: VAT, exchange rate, depreciation, electricity', () => {
+  const cs = { rate: { EUR: 25, USD: 20 }, vat: false, hours: 730, util: 0.5, amort: 36, kwh: 6 };
+  // 121 000 CZK incl. VAT = 100 000 net; 100 W · 730 h · 6 CZK / 1.21
+  const own = { buy: 121000, buyVat: true, watt: 100 };
+  near(E.monthly(cs, own, 1).buy, 100000, 1e-9, 'net purchase');
+  near(E.monthly(cs, own, 1).month, 100000 / 36 + 0.1 * 730 * 6 / 1.21, 1e-9, 'own monthly');
+  near(E.monthly({ ...cs, vat: true }, own, 2).month, 2 * (121000 / 36 + 438), 1e-9, 'two machines incl. VAT');
+  near(E.monthly(cs, { rent: { hour: 2, cur: 'USD' } }, 1).month, 2 * 730 * 20, 1e-9, 'hourly rental');
+  near(E.monthly({ ...cs, vat: true }, { rent: { hour: 2, cur: 'USD' } }, 1).month, 2 * 730 * 20 * 1.21, 1e-9, 'hourly rental incl. VAT');
+  // the monthly fee applies only when it is cheaper than the hourly rate; setup is spread over the depreciation period
+  near(E.monthly(cs, { rent: { month: 360, setup: 36, hour: 1, cur: 'EUR' } }, 1).month, 361 * 25, 1e-9, 'monthly fee');
+  near(E.monthly({ ...cs, hours: 40 }, { rent: { month: 360, setup: 36, hour: 1, cur: 'EUR' } }, 1).month, 41 * 25, 1e-9, 'hourly is cheaper');
+  // 100 tok/s · 730 h · 50 % = 131.4M tokens
+  near(E.costPer1M(13140, 100, cs), 100, 1e-9, 'cost per 1M tokens');
+});
+
+test('hardware data are complete', () => {
+  const ids = new Set();
+  for (const h of HW.hw) {
+    assert.ok(!ids.has(h.id), `duplicate ${h.id}`); ids.add(h.id);
+    for (const k of ['mem', 'bw', 'tf', 'n']) assert.ok(h[k] > 0, `${h.id}.${k}`);
+    assert.ok(h.buy ? typeof h.buyVat === 'boolean' && h.watt > 0 : (h.rent.hour > 0 || h.rent.month > 0) && HW.rates[h.rent.cur] > 0, `${h.id}: price`);
+    assert.ok(Array.isArray(h.geo) && h.geo.length && /^https:/.test(h.src), `${h.id}: region and source`);
+  }
+});
+
+test('the same GPU has the same specification everywhere', () => {
+  const seen = {};
+  for (const h of HW.hw) {
+    const g = h.sub.match(/\d+× (.+? \d+) GB/)?.[1];
+    if (!g || g === 'A100 80') continue; // A100 80 GB is sold as SXM (2039 GB/s) and PCIe (1935 GB/s)
+    const spec = `${h.bw / h.n}/${h.tf / h.n}/${h.ecc || 1}`;
+    assert.equal(seen[g] ??= spec, spec, `${h.id}: ${g}`);
+  }
+});
+
+test('calibration stays accurate on held-out models', () => {
+  assert.ok(BENCH.summary.points >= 150, 'enough measurements');
+  assert.ok(BENCH.summary.gen <= 15, `generation error ${BENCH.summary.gen} %`);
+  assert.ok(BENCH.summary.prompt <= 35, `prompt error ${BENCH.summary.prompt} %`);
+});

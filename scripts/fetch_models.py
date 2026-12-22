@@ -9,6 +9,8 @@ EXPAND = ['safetensors', 'gated', 'likes', 'cardData', 'createdAt']
 BAD = re.compile(r'gguf|awq|gptq|fp8|nvfp4|mxfp4|int4|int8|bnb|4bit|8bit|mlx|exl|abliterat|uncensor|heretic|obliterat|distill|onnx|quant|-q\d|lora'
                  r'|tiny|test|random|ocr|parse|gpt2|bloomz|translate|florence|moondream|surya|chandra|dolphin|-base$|smol', re.I)
 CURATED = [l.strip() for l in open(os.path.join(os.path.dirname(__file__), 'curated.txt')) if l.strip() and not l.startswith('#')]
+# models of the calibration benchmarks must stay in the catalog even when they leave the popular list
+CURATED += sorted({b['model'] for b in json.load(open(os.path.join(DATA, 'benchmarks.json')))} - set(CURATED))
 
 
 def text_config(c):

@@ -639,7 +639,8 @@
    "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
    "geo": [
     "EU"
-   ]
+   ],
+   "ecc": 0.9375
   },
   {
    "id": "gcp-g2-standard-24",
@@ -665,7 +666,8 @@
    "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
    "geo": [
     "EU"
-   ]
+   ],
+   "ecc": 0.9375
   },
   {
    "id": "gcp-g2-standard-48",
@@ -691,7 +693,8 @@
    "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
    "geo": [
     "EU"
-   ]
+   ],
+   "ecc": 0.9375
   },
   {
    "id": "gcp-g2-standard-96",
@@ -717,7 +720,8 @@
    "src": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
    "geo": [
     "EU"
-   ]
+   ],
+   "ecc": 0.9375
   },
   {
    "id": "gcp-g4-standard-48",
@@ -1222,7 +1226,7 @@
    "sub": "Kompletní PC Vist R7 7800X3D, 64 GB DDR5, 1 TB (Allegro); běžně 92–129 tis. Kč",
    "mem": 16,
    "bw": 896,
-   "tf": 87.9,
+   "tf": 175.8,
    "fp8": true,
    "fp4": true,
    "ram": 64,
@@ -1247,7 +1251,7 @@
    "sub": "Kompletní PC Lenovo Legion T7 Ultra 7 265KF, 64 GB, 2 TB (K24.cz); běžně 101–153 tis. Kč",
    "mem": 16,
    "bw": 960,
-   "tf": 112.6,
+   "tf": 225.1,
    "fp8": true,
    "fp4": true,
    "ram": 64,
@@ -1272,7 +1276,7 @@
    "sub": "Kompletní PC HIRO AirFrame 9800X3D, 64 GB (Allegro); běžně 268–340 tis. Kč, karta sama od 179 990 Kč",
    "mem": 32,
    "bw": 1792,
-   "tf": 209.5,
+   "tf": 419,
    "fp8": true,
    "fp4": true,
    "ram": 64,
@@ -1297,7 +1301,7 @@
    "sub": "Sestava z dílů: 2× karta od 179 990 Kč + Ryzen 9 9950X, ProArt X870E, 128 GB DDR5, zdroj 1600 W (116 079 Kč); hotová sestava v ČR není",
    "mem": 64,
    "bw": 3584,
-   "tf": 419,
+   "tf": 838,
    "fp8": true,
    "fp4": true,
    "ram": 128,
@@ -1497,7 +1501,8 @@
    "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
    "geo": [
     "EU"
-   ]
+   ],
+   "ecc": 0.9375
   },
   {
    "id": "aws-g6.12xlarge",
@@ -1523,7 +1528,8 @@
    "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
    "geo": [
     "EU"
-   ]
+   ],
+   "ecc": 0.9375
   },
   {
    "id": "aws-g6.48xlarge",
@@ -1549,7 +1555,8 @@
    "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
    "geo": [
     "EU"
-   ]
+   ],
+   "ecc": 0.9375
   },
   {
    "id": "aws-g6e.xlarge",
@@ -1560,7 +1567,7 @@
    "sub": "1× L40S 48 GB · eu-central-1",
    "mem": 48,
    "bw": 864,
-   "tf": 181,
+   "tf": 362,
    "fp8": true,
    "fp4": false,
    "ram": 32,
@@ -1575,7 +1582,8 @@
    "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
    "geo": [
     "EU"
-   ]
+   ],
+   "ecc": 0.9375
   },
   {
    "id": "aws-g6e.12xlarge",
@@ -1586,7 +1594,7 @@
    "sub": "4× L40S 48 GB · eu-central-1",
    "mem": 192,
    "bw": 3456,
-   "tf": 724,
+   "tf": 1448,
    "fp8": true,
    "fp4": false,
    "ram": 384,
@@ -1601,7 +1609,8 @@
    "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
    "geo": [
     "EU"
-   ]
+   ],
+   "ecc": 0.9375
   },
   {
    "id": "aws-g6e.48xlarge",
@@ -1612,7 +1621,7 @@
    "sub": "8× L40S 48 GB · eu-central-1",
    "mem": 384,
    "bw": 6912,
-   "tf": 1448,
+   "tf": 2896,
    "fp8": true,
    "fp4": false,
    "ram": 1536,
@@ -1627,7 +1636,8 @@
    "src": "https://aws.amazon.com/ec2/pricing/on-demand/",
    "geo": [
     "EU"
-   ]
+   ],
+   "ecc": 0.9375
   },
   {
    "id": "aws-g7.2xlarge",
@@ -2246,7 +2256,7 @@
    "sub": "1× L40S 48 GB · TOR1",
    "mem": 48,
    "bw": 864,
-   "tf": 181,
+   "tf": 362,
    "fp8": true,
    "fp4": false,
    "ram": 64,
@@ -2261,7 +2271,8 @@
    "src": "https://www.digitalocean.com/pricing/gpu-droplets",
    "geo": [
     "CA"
-   ]
+   ],
+   "ecc": 0.9375
   },
   {
    "id": "do-gpu-6000adax1-48gb",
@@ -2272,7 +2283,7 @@
    "sub": "1× RTX 6000 Ada 48 GB · TOR1",
    "mem": 48,
    "bw": 960,
-   "tf": 182,
+   "tf": 364,
    "fp8": true,
    "fp4": false,
    "ram": 64,
@@ -2298,7 +2309,7 @@
    "sub": "1× RTX 4000 Ada 20 GB · TOR1",
    "mem": 20,
    "bw": 360,
-   "tf": 53,
+   "tf": 107,
    "fp8": true,
    "fp4": false,
    "ram": 32,
@@ -2679,7 +2690,8 @@
    "src": "https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/",
    "geo": [
     "EU"
-   ]
+   ],
+   "ecc": 0.9375
   },
   {
    "id": "ovh-l4-90",
@@ -2707,7 +2719,8 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
    "geo": [
     "EU"
-   ]
+   ],
+   "ecc": 0.9375
   },
   {
    "id": "ovh-l4-180",
@@ -2735,7 +2748,8 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
    "geo": [
     "EU"
-   ]
+   ],
+   "ecc": 0.9375
   },
   {
    "id": "ovh-l4-360",
@@ -2763,7 +2777,8 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
    "geo": [
     "EU"
-   ]
+   ],
+   "ecc": 0.9375
   },
   {
    "id": "ovh-l40s-90",
@@ -2774,7 +2789,7 @@
    "sub": "1× L40S 48 GB · Gravelines GRA11",
    "mem": 48,
    "bw": 864,
-   "tf": 181,
+   "tf": 362,
    "fp8": true,
    "fp4": false,
    "ram": 90,
@@ -2791,7 +2806,8 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
    "geo": [
     "EU"
-   ]
+   ],
+   "ecc": 0.9375
   },
   {
    "id": "ovh-l40s-180",
@@ -2802,7 +2818,7 @@
    "sub": "2× L40S 48 GB · Gravelines GRA11",
    "mem": 96,
    "bw": 1728,
-   "tf": 362,
+   "tf": 724,
    "fp8": true,
    "fp4": false,
    "ram": 180,
@@ -2819,7 +2835,8 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
    "geo": [
     "EU"
-   ]
+   ],
+   "ecc": 0.9375
   },
   {
    "id": "ovh-l40s-360",
@@ -2830,7 +2847,7 @@
    "sub": "4× L40S 48 GB · Gravelines GRA11",
    "mem": 192,
    "bw": 3456,
-   "tf": 724,
+   "tf": 1448,
    "fp8": true,
    "fp4": false,
    "ram": 360,
@@ -2847,7 +2864,8 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/prices/",
    "geo": [
     "EU"
-   ]
+   ],
+   "ecc": 0.9375
   },
   {
    "id": "ovh-a100-180",
@@ -3183,7 +3201,8 @@
    "src": "https://www.ovhcloud.com/en/bare-metal/",
    "geo": [
     "EU"
-   ]
+   ],
+   "ecc": 0.9375
   },
   {
    "id": "ovh-hgr-ai-2",
@@ -3194,7 +3213,7 @@
    "sub": "2× L40S 48 GB · dedikovaný server bez závazku, 384 GB RAM",
    "mem": 96,
    "bw": 1728,
-   "tf": 362,
+   "tf": 724,
    "fp8": true,
    "fp4": false,
    "ram": 384,
@@ -3209,7 +3228,8 @@
    "src": "https://www.ovhcloud.com/en/bare-metal/",
    "geo": [
     "EU"
-   ]
+   ],
+   "ecc": 0.9375
   }
  ],
  "api": [
