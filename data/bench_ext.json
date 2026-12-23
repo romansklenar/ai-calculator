@@ -246,6 +246,34 @@
 "mistralai/Mistral-7B-Instruct-v0.2": {
 "arena": 1090
 },
+"mistralai/Mistral-Large-4-1T-A52B": {
+"eci": 153.9,
+"eci_name": "Mistral Large 4",
+"eci_approx": false,
+"eci_lo": 151.3,
+"eci_hi": 156.5
+},
+"mistralai/Mistral-Medium-3.5-128B": {
+"eci": 139.7,
+"eci_name": "Mistral Medium 3.5",
+"eci_approx": false,
+"eci_lo": 136.8,
+"eci_hi": 142.4
+},
+"mistralai/NemoChonk-Flash-422B-A24B-Preview": {
+"eci": 160.2,
+"eci_name": "Mistral 5 Flash Preview",
+"eci_approx": false,
+"eci_lo": 157.8,
+"eci_hi": 163.0
+},
+"mistralai/NemoChonk-Nano-95B-A7B-Preview": {
+"eci": 157.2,
+"eci_name": "Mistral 5 Nano Preview",
+"eci_approx": false,
+"eci_lo": 154.7,
+"eci_hi": 159.9
+},
 "moonshotai/Kimi-K2.6": {
 "eci": 151.5,
 "eci_name": "Kimi K2.6",

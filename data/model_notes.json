@@ -1,0 +1,10 @@
+{
+ "mistralai/NemoChonk-Nano-95B-A7B-Preview": {
+  "text": "NemoChonk zatím potřebuje upravené vLLM od Mistralu (vlastní kernely pro sparse attention a MXFP4), běžný image vllm/vllm-openai ho nemusí spustit. Nativní váhy jsou v MXFP4, vyšší přesnost než 4 bity u expertů nic nepřidá.",
+  "url": "https://github.com/mistral/Mistral5-NemoChonk-Preview"
+ },
+ "mistralai/NemoChonk-Flash-422B-A24B-Preview": {
+  "text": "NemoChonk zatím potřebuje upravené vLLM od Mistralu (vlastní kernely pro sparse attention a MXFP4), běžný image vllm/vllm-openai ho nemusí spustit. Nativní váhy jsou v MXFP4, vyšší přesnost než 4 bity u expertů nic nepřidá.",
+  "url": "https://github.com/mistral/Mistral5-NemoChonk-Preview"
+ }
+}

@@ -26,6 +26,13 @@ def template(mid):
     return ' '.join(texts)
 
 
+def files_only_tekken(mid):
+    try:
+        return any(s['rfilename'] == 'tekken.json' for s in get_json(f'{HF_API}/{mid}').get('siblings', []))
+    except Exception:
+        return False
+
+
 def one(mid):
     out = {}
     try:
@@ -39,6 +46,10 @@ def one(mid):
     if t:
         out['tools'] = bool(re.search(r'\btools?\b', t))
         out['thinking'] = bool(re.search(r'enable_thinking|<think>|reasoning_effort|\bthinking\b', t))
+    elif files_only_tekken(mid):  # Mistral tokenizers carry no chat template: the model card is the only source
+        card = get(f'https://huggingface.co/{mid}/raw/main/README.md').decode('utf-8', 'replace')
+        out['tools'] = bool(re.search(r'tool[- ]call|function[- ]call', card, re.I))
+        out['thinking'] = bool(re.search(r'reasoning[_ ]effort|\[THINK\]|reasoning parser', card, re.I))
     return out
 
 

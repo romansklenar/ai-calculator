@@ -3,12 +3,16 @@
 - LMArena Elo (text, webdev, vision), HF dataset lmarena-ai/leaderboard-dataset (CC-BY 4.0)
 Names are matched to HF repositories by normalization; exceptions in ALIAS. Usage: python3 scripts/fetch_bench.py"""
 import csv, glob, io, json, os, re, sys, urllib.error, urllib.parse
-from common import DATA, get, get_json
+from common import DATA, get, get_json, problem
 
 ECI_URL = 'https://epoch.ai/data/eci_scores.csv'
 ARENA = 'https://datasets-server.huggingface.co/filter?'
 # HF repository -> ECI name (None = not in ECI); "≈" marks an approximate match to a different checkpoint
 ALIAS = {
+    'mistralai/NemoChonk-Nano-95B-A7B-Preview': 'Mistral 5 Nano Preview',
+    'mistralai/NemoChonk-Flash-422B-A24B-Preview': 'Mistral 5 Flash Preview',
+    'mistralai/Mistral-Large-4-1T-A52B': 'Mistral Large 4',
+    'mistralai/Mistral-Medium-3.5-128B': 'Mistral Medium 3.5',
     'meta-models/Muse-Glimmer-1.5-30B': 'Muse Glimmer 1.5',
     'meta-models/Muse-Glimmer-30B': 'Muse Glimmer',
     'deepseek-ai/DeepSeek-V4.1-Flash-1214': '≈DeepSeek V4.1 Flash 1017',
@@ -51,7 +55,7 @@ if __name__ == '__main__':
         E = eci()
         A = {c: arena(c) for c in ('text', 'webdev', 'vision')}
     except (urllib.error.URLError, TimeoutError) as e:  # an outage must not block the refresh of everything else
-        print(f'::warning::benchmark source unavailable ({e}), keeping data/bench_ext.json')
+        problem(f'Benchmark source unavailable ({e}), previous model ratings kept.')
         sys.exit()
     by_norm = {norm(k): r for k, r in E.items()}
     res = {}

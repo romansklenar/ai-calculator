@@ -8,26 +8,27 @@ PAT = {'gguf': r'-gguf', 'mlx4': r'(-mlx)?-4bit', 'mlx8': r'(-mlx)?-8bit', 'fp8'
        'awq': r'-awq(-4bit|-int4)?', 'nvfp4': r'-nvfp4(-v\d)?'}
 GGUF_ORGS = ['unsloth', 'bartowski', 'lmstudio-community', 'ggml-org']
 TRUST = set(GGUF_ORGS) | {'mlx-community', 'nvidia', 'RedHatAI', 'QuantTrio', 'cyankiwi'}
-GQ = ['Q8_0', 'Q6_K', 'Q5_K_M', 'Q4_K_M', 'Q3_K_M', 'Q2_K']  # = gguf field of QUANTS (site/engine.js)
+# gguf field of QUANTS (site/engine.js) -> file name tags, best match first (models released in FP4 have only MXFP4 files)
+GQ = {'Q8_0': ['Q8_0', 'UD-Q8_K_XL'], 'Q6_K': ['Q6_K', 'UD-Q6_K', 'UD-Q6_K_XL'], 'Q5_K_M': ['Q5_K_M', 'UD-Q5_K_M', 'UD-Q5_K_XL'],
+      'Q4_K_M': ['Q4_K_M', 'UD-Q4_K_M', 'UD-Q4_K_XL', 'MXFP4', 'MXFP4_MOE'], 'Q3_K_M': ['Q3_K_M', 'UD-Q3_K_M', 'UD-Q3_K_XL'], 'Q2_K': ['Q2_K', 'UD-Q2_K_XL']}
 SHARD = re.compile(r'-(\d{5})-of-(\d{5})\.gguf$')
 
 
 def gguf_sizes(repo):
-    """Total file size of one quantization: within a single folder and only a complete set of split files.
-    Unsloth's dynamic variants (UD-) are used only when the plain quantization is not published."""
-    groups = defaultdict(list)  # (folder, quant) -> [(file, size)]
+    """Total file size per quantization: within a single folder and only a complete set of split files.
+    Returns sizes and, where the file tag differs from the quantization name (Unsloth UD- variants, MXFP4), the tag."""
+    groups = defaultdict(list)  # (tag, folder) -> [(file, size)]
+    known = {t for tags in GQ.values() for t in tags}
     for f in get_json(f'{HF_API}/{repo}/tree/main?recursive=1'):
         path = f.get('path', '')
         name = path.split('/')[-1]
         if not name.endswith('.gguf') or re.search(r'mmproj|(^|/)(mtp|dflash|eagle|draft)', path, re.I):  # vision and draft side files
             continue
-        for q in GQ:
-            if re.search(r'[-_.]' + q + r'(-\d{5}-of-\d{5})?\.gguf$', name, re.I):
-                groups[('UD-' in name, path.rsplit('/', 1)[0] if '/' in path else '', q)].append((name, f.get('size', 0)))
-    out = {}
-    for (dynamic, _, q), files in sorted(groups.items()):  # plain variants first
-        if dynamic and q in out:
-            continue
+        m = re.search(r'[-_.]((?:UD-)?[A-Z0-9_]+?)(-\d{5}-of-\d{5})?\.gguf$', name, re.I)
+        if m and m[1].upper() in known:
+            groups[m[1].upper(), path.rsplit('/', 1)[0] if '/' in path else ''].append((name, f.get('size', 0)))
+    found = {}
+    for (tag, _), files in groups.items():
         whole = [f for f in files if not SHARD.search(f[0])]
         if len(whole) == 1:
             files = whole  # some repos publish the same quant both whole and split: count it once
@@ -35,10 +36,16 @@ def gguf_sizes(repo):
         if any(shards):
             want = int(next(s for s in shards if s).group(2))
             if len({s.group(1) for s in shards if s}) != want:
-                print('  incomplete split files', repo, q); continue
-        size = sum(s for _, s in files)
-        out[q] = max(out.get(q, 0), size)  # same quant in several folders = copies, take one set
-    return out
+                print('  incomplete split files', repo, tag); continue
+        found[tag] = max(found.get(tag, 0), sum(s for _, s in files))  # same quant in several folders = copies, take one set
+    sizes, tags = {}, {}
+    for q, options in GQ.items():
+        tag = next((t for t in options if t in found), None)
+        if tag:
+            sizes[q] = found[tag]
+            if tag != q:
+                tags[q] = tag
+    return {'sizes': sizes, **({'tags': tags} if tags else {})}
 
 
 def candidates(mid, name):
@@ -67,7 +74,7 @@ def one(mid):
             c.sort(key=lambda m: (0 if m['id'].split('/')[0] in (org, 'nvidia') else 1, -m.get('downloads', 0)))
         repo = c[0]['id']
         try:
-            r[tag] = {'repo': repo, 'sizes': gguf_sizes(repo)} if tag == 'gguf' else \
+            r[tag] = {'repo': repo, **gguf_sizes(repo)} if tag == 'gguf' else \
                      {'repo': repo, 'size': (get_json(f'{HF_API}/{repo}?expand[]=safetensors').get('safetensors') or {}).get('totalFileSize')}
         except Exception:
             r[tag] = {'repo': repo}
