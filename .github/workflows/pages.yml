@@ -27,6 +27,8 @@ jobs:
     timeout-minutes: 40   # cap on GitHub Actions minutes; nothing is deployed when exceeded
     permissions:
       contents: write
+    outputs:
+      problems: ${{ steps.problems.outcome == 'success' }}   # true when there is a list of problems to report
     env:
       REFRESH: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh) }}
     steps:
@@ -47,6 +49,7 @@ jobs:
         run: make check
 
       - name: Hand over collected problems
+        id: problems
         if: always() && env.REFRESH == 'true' && hashFiles('log/problems.md') != ''
         uses: actions/upload-artifact@v7
         with:
@@ -81,7 +84,7 @@ jobs:
       issues: write
     steps:
       - uses: actions/download-artifact@v8
-        continue-on-error: true   # no artifact = no problems were collected
+        if: needs.build.outputs.problems == 'true'
         with:
           name: problems
       - name: Open, update or close the issue
