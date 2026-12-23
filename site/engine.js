@@ -351,7 +351,7 @@ function perfSplit(m, q, s, mem, hw, units) {
   };
   const prompt = Math.min(s.prompt, m.maxCtx);
   const perToken = 2 * m.active * passes / (tf * c.fl * (moe ? c.moeF : 1)) + attnFlops(m, prompt * (1 + (s.cached || 0)) / 2) / (tf * c.attE); // the uncached rest is at the end of the prompt
-  const prefill = prompt * (1 - (s.cached || 0)) * perToken + (fit === 'off' ? mem.W * off / cbw : 0);
+  const prefill = prompt * (1 - (s.cached || 0)) * perToken + (fit === 'off' ? mem.W * off * passes / cbw : 0);
   const boost = n => s.spec && fit !== 'off' ? specBoost(m, n) : 1; // with weights in RAM the gain is not predictable
   const gen = step(N) / boost(N), tpsAgg = N / (gen + (s.out ? N * prefill / s.out : 0));
   // last request of a burst: its own batch of prompts, plus the queue when not everybody fits at once
@@ -379,17 +379,17 @@ const kvScen = (q, s) => q.vllm ? { ...s, kvBytes: Math.max(1, s.kvBytes) } : s;
 function pickUnits(m, q, s, mem, h, max = h.maxUnits || 1, allowed = () => true) {
   let best = null;
   for (let u = 1; u <= max; u++) {
-    const p = perf(m, q, s, mem, h, u);
     if (u > 1 && !allowed(u)) break;
+    const p = perf(m, q, s, mem, h, u);
     if (p.fit === 'ok') return { h, u, p };
     if (u === 1 || (best.p.fit === 'no' || best.u > 1) && p.fit === 'queue' && p.active > (best.p.fit === 'no' ? 0 : best.p.active)) best = { h, u, p };
   }
   return best;
 }
-// Quantizations worth offering for a model on this machine: the published files (Q8 and Q4 as an estimate when there are none),
+// Quantizations worth offering for a model on this machine: the published files (Q8 and Q4 as an estimate when none of them runs here),
 // nothing bigger than the native weights. Natively quantized weights (FP8, MXFP4) need vLLM; elsewhere their GGUF or MLX version is used.
 function quantChoices(m, h) {
-  const native = weightBytes(m, QUANTS[0]), packed = m.fileSize > 0 && m.fileSize < m.total * 1.5, known = Object.keys(m.qs || {}).length > 0;
+  const native = weightBytes(m, QUANTS[0]), packed = m.fileSize > 0 && m.fileSize < m.total * 1.5, known = QUANTS.some(q => m.qs?.[q.id] && fmtSupported(q, h));
   return QUANTS.filter(q => fmtSupported(q, h) && (q.id === 'native' ? !packed || runsVllm(h) || h.kind === 'tpu'
     : (known ? !!m.qs[q.id] : q.id === 'q8' || q.id === 'q4') && weightBytes(m, q) <= native * 1.05));
 }

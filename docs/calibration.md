@@ -22,6 +22,8 @@ step(N) = weights read / (bandwidth · eff)
 
 - **Weights read** are shared by the whole batch, which is why more users raise the total throughput. For MoE models it is the
   active part plus `phi` × the additional experts touched by `N` users, `1 − (1 − k/E)^(N^0.95)`.
+- **Looped transformers** (GLM-5.4) run a block of layers several times: weights read, layer overheads and FLOPs count every pass, the
+  memory for weights does not change. The repeated passes read the KV cache of the first one and keep only a short window of their own.
 - **Prompt processing** per token = `2 · active / (TFLOPS · fl · moeF)` + attention FLOPs at the average depth `/ (TFLOPS · attE)`.
   The attention part grows with the prompt, so long prompts are slower than proportional.
 - **Total throughput** = `N / (step(N) + N · prompt time / answer length)`: a busy server also processes the prompts of the others.

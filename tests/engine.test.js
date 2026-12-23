@@ -257,6 +257,10 @@ test('looped transformer: repeated layers cost speed, not memory', () => {
   const [pf, pl] = [E.perf(flat, Q('native'), s, mf, big), E.perf(loop, Q('native'), s, ml, big)];
   assert.ok(pl.tps1 < pf.tps1 && pl.tps1 > pf.tps1 * 78 / 106 * 0.98, 'slower by at most the extra passes');
   near(pl.ttft / pf.ttft, 106 / 78, 0.02, 'prompt processing');
+  // weights left in RAM are read again in every pass
+  const small = { kind: 'gpu', vendor: 'nvidia', mem: 384, bw: 6400, tf: 1000, n: 1, ram: 2048, cpubw: 400 }, [of, ol] = [[flat, mf], [loop, ml]].map(([m, mem]) => E.perf(m, Q('native'), scen({ ctx: 10000, prompt: 1 }), mem, small));
+  assert.equal(of.fit, 'off');
+  near(ol.ttft / of.ttft, 106 / 78, 0.02, 'prompt processing with offload');
 });
 
 test('best quantization for a given machine', () => {
@@ -271,6 +275,9 @@ test('best quantization for a given machine', () => {
   for (const h of HW.hw) for (const q of E.quantChoices(m, h)) assert.ok(E.fmtSupported(q, h), `${h.id} ${q.id}`);
   // packed native weights (MXFP4) need vLLM, a Mac gets the GGUF or MLX file
   assert.ok(!E.quantChoices(E.modelFromEntry(entry('openai/gpt-oss-120b')), mac(128)).some(q => q.id === 'native'));
+  // published files that only vLLM reads (NVFP4) must not hide the model from a Mac: Q8 and Q4 stay available as an estimate
+  const c = { hidden_size: 4096, num_hidden_layers: 40, num_attention_heads: 32, vocab_size: 128000 }, e = { id: 'x/y', c, st: { total: 100e9, totalFileSize: 105e9 }, r: { nvfp4: { repo: 'x/y-NVFP4', size: 58e9 } } };
+  assert.deepEqual(E.quantChoices(E.modelFromEntry(e), mac(512)).map(q => q.id), ['q8', 'q4']);
 });
 
 test('cluster size: the smallest one that holds everybody, within the limit', () => {
@@ -286,5 +293,8 @@ test('prices belong to known items and API rows have unique ids', () => {
   assert.equal(new Set(ids).size, ids.length);
   assert.deepEqual(Object.keys(prices).filter(id => !ids.includes(id)), []);
   for (const a of HW.api) assert.ok(a.pin > 0 && a.pout > 0 && !('key' in a), a.name);
+  // every fetched field (price, setup fee, cached input) reaches the page
+  const items = new Map([...HW.hw.map(h => [h.id, { ...h, ...h.rent }]), ...HW.api.map(x => [`api-${x.provider}-${x.name}`, x])]);
+  for (const [id, { date, ...p }] of Object.entries(prices)) for (const [k, v] of Object.entries({ ...p, asOf: date })) assert.equal(items.get(id)[k], v, `${id} ${k}`);
   assert.ok([...HW.hw, ...HW.api].filter(x => x.auto).length > 0.85 * ids.length, 'most prices are refreshed automatically');
 });
