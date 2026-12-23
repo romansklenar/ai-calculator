@@ -380,5 +380,17 @@
 "openeurollm/prelude-sft-v0.1": {
 "tools": true,
 "thinking": true
+},
+"zai-org/GLM-5": {
+"tools": true,
+"thinking": true
+},
+"zai-org/GLM-5.1": {
+"tools": true,
+"thinking": true
+},
+"zai-org/GLM-5.4": {
+"tools": true,
+"thinking": true
 }
 }

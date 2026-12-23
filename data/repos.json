@@ -2382,5 +2382,67 @@
 }
 },
 "openeurollm/prelude-base": {},
-"openeurollm/prelude-sft-v0.1": {}
+"openeurollm/prelude-sft-v0.1": {},
+"zai-org/GLM-5": {
+"gguf": {
+"repo": "unsloth/GLM-5-GGUF",
+"sizes": {
+"Q8_0": 801344964608,
+"Q6_K": 619377928352,
+"Q5_K_M": 535169914112,
+"Q4_K_M": 455879275712,
+"Q3_K_M": 360308302304,
+"Q2_K": 275953473216
+}
+},
+"mlx4": {
+"repo": "mlx-community/GLM-5-4bit",
+"size": 418622289019
+},
+"fp8": {
+"repo": "zai-org/GLM-5-FP8",
+"size": 756189041850
+},
+"awq": {
+"repo": "QuantTrio/GLM-5-AWQ",
+"size": 420690547470
+},
+"nvfp4": {
+"repo": "nvidia/GLM-5-NVFP4",
+"size": 460867807350
+}
+},
+"zai-org/GLM-5.1": {
+"gguf": {
+"repo": "unsloth/GLM-5.1-GGUF",
+"sizes": {
+"Q8_0": 801344965472,
+"Q6_K": 621333543712,
+"Q5_K_M": 558461745696,
+"Q4_K_M": 464504318304,
+"Q3_K_M": 338434709472,
+"Q2_K": 252388505376
+},
+"tags": {
+"Q6_K": "UD-Q6_K",
+"Q5_K_M": "UD-Q5_K_M",
+"Q4_K_M": "UD-Q4_K_M",
+"Q3_K_M": "UD-Q3_K_M",
+"Q2_K": "UD-Q2_K_XL"
+}
+},
+"fp8": {
+"repo": "zai-org/GLM-5.1-FP8",
+"size": 756189041850
+},
+"awq": {
+"repo": "cyankiwi/GLM-5.1-AWQ-4bit",
+"size": 429943847025
+},
+"nvfp4": {
+"repo": "nvidia/GLM-5.1-NVFP4",
+"size": 465913694794
+}
+},
+"zai-org/GLM-5.4": {}
 }

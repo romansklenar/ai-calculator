@@ -14,5 +14,9 @@
  "openeurollm/prelude-sft-v0.1": {
   "text": "Prelude SFT v0.1 je raná verze pro chat, podporuje 35 evropských jazyků. Přemýšlení se zapíná a vypíná pokynem /think nebo /no_think.",
   "url": "https://huggingface.co/openeurollm/prelude-sft-v0.1"
+ },
+ "zai-org/GLM-5.4": {
+  "text": "GLM-5.4 potřebuje vLLM 0.37 nebo novější (image vllm/vllm-openai:glm54, pro AMD vllm/vllm-openai-rocm:glm54) nebo SGLang (image lmsysorg/sglang:glm-5.4). Ověřený provoz je na 8× B300, 4× GB300, 8× H200 nebo 8× MI350X. V llama.cpp je podpora zatím jen rozpracovaná.",
+  "url": "https://recipes.vllm.ai/zai-org/GLM-5.4"
  }
 }

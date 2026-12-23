@@ -364,6 +364,15 @@
 "zai-org/GLM-4.7-Flash": {
 "arena": 1351
 },
+"zai-org/GLM-5.1": {
+"eci": 150.3,
+"eci_name": "GLM-5.1",
+"eci_approx": false,
+"eci_lo": 148.5,
+"eci_hi": 152.2,
+"arena": 1463,
+"arena_web": 1509
+},
 "zai-org/GLM-5.2": {
 "eci": 153.0,
 "eci_name": "GLM-5.2",
@@ -391,5 +400,22 @@
 "eci_hi": 159.0,
 "arena": 1477,
 "arena_web": 1621
+},
+"zai-org/GLM-5.4": {
+"eci": 157.5,
+"eci_name": "GLM-5.4",
+"eci_approx": false,
+"eci_lo": 155.2,
+"eci_hi": 159.9,
+"arena_web": 1692
+},
+"zai-org/GLM-5": {
+"eci": 146.3,
+"eci_name": "GLM-5",
+"eci_approx": false,
+"eci_lo": 144.6,
+"eci_hi": 148.0,
+"arena": 1446,
+"arena_web": 1435
 }
 }
