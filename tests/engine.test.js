@@ -258,3 +258,24 @@ test('looped transformer: repeated layers cost speed, not memory', () => {
   assert.ok(pl.tps1 < pf.tps1 && pl.tps1 > pf.tps1 * 78 / 106 * 0.98, 'slower by at most the extra passes');
   near(pl.ttft / pf.ttft, 106 / 78, 0.02, 'prompt processing');
 });
+
+test('best quantization for a given machine', () => {
+  const m = E.modelFromEntry(entry('unsloth/Llama-3.3-70B-Instruct')), s = scen({ ctx: 8192 }), mac = mem => ({ kind: 'apple', mem, bw: 800, tf: 30 });
+  const bits = r => r.mem.W * 8 / m.total;
+  assert.equal(E.bestQuant(m, s, mac(16), 1), null, 'a 70B model does not run on 16 GB');
+  const slow = E.bestQuant(m, s, mac(512), 1), fast = E.bestQuant(m, s, mac(512), 1e6);
+  assert.equal(slow.q.id, 'native', 'the most precise one when the target speed is low');
+  assert.ok(bits(fast) >= 4 && bits(fast) < 5 && fast.p.tps1 > slow.p.tps1, 'the fastest one with about 4 bits when nothing reaches the target');
+  const tight = E.bestQuant(m, s, mac(64), 1);
+  assert.ok(tight.p.fit === 'ok' && tight.mem.need <= E.usableBytes(mac(64)), 'fits in the usable memory');
+  for (const h of HW.hw) for (const q of E.quantChoices(m, h)) assert.ok(E.fmtSupported(q, h), `${h.id} ${q.id}`);
+  // packed native weights (MXFP4) need vLLM, a Mac gets the GGUF or MLX file
+  assert.ok(!E.quantChoices(E.modelFromEntry(entry('openai/gpt-oss-120b')), mac(128)).some(q => q.id === 'native'));
+});
+
+test('cluster size: the smallest one that holds everybody, within the limit', () => {
+  const m = E.modelFromEntry(entry('unsloth/Llama-3.3-70B-Instruct')), s = scen({ ctx: 8192 }), q = Q('q8'), mem = E.memory(m, q, s), h = { kind: 'apple', mem: 64, bw: 400, tf: 20, maxUnits: 4 };
+  assert.deepEqual([E.pickUnits(m, q, s, mem, h).u, E.pickUnits(m, q, s, mem, h).p.fit], [2, 'ok']);
+  assert.equal(E.pickUnits(m, q, s, mem, h, 1).p.fit, 'no');
+  assert.equal(E.pickUnits(m, q, s, mem, h, 4, u => u < 2).u, 1, 'the budget stops the cluster');
+});

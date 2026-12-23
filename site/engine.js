@@ -363,6 +363,48 @@ function perfSplit(m, q, s, mem, hw, units) {
   return { range1: spread(c.range, boost(1) / step(1), 1), rangeAgg: spread(s.users > 1 ? c.rangeMulti : c.range, tpsAgg, N), fit, off, engine, tps1: boost(1) / step(1), tpsGen: N / gen, tpsAgg, ttft: prefill, ttftMax, active: N, room };
 }
 
+// ---- Choosing a quantization and the number of machines ----
+const runsVllm = h => h.kind === 'gpu' && !(h.vendor === 'amd' && !h.rocm);
+// Can this quantization actually run on this hardware?
+function fmtSupported(q, h) {
+  if (h.kind === 'tpu') return q.id === 'native' || q.id === 'bf16' || (q.id === 'fp8' && h.fp8);
+  if (h.kind === 'npu') return q.id === 'native' || q.id === 'bf16';
+  if (h.kind === 'apple' || (h.vendor === 'amd' && !h.rocm)) return !q.vllm || q.id === 'native' || q.id === 'bf16';
+  return q.need !== 'fp4' || !!h.fp4;
+}
+// vLLM and SGLang keep the KV cache in FP8 at best
+const kvScen = (q, s) => q.vllm ? { ...s, kvBytes: Math.max(1, s.kvBytes) } : s;
+// Smallest cluster of up to `max` machines that holds everybody. When none does: a single machine if it runs at all,
+// otherwise the cluster serving the most users at once. allowed(units) = false stops at the budget.
+function pickUnits(m, q, s, mem, h, max = h.maxUnits || 1, allowed = () => true) {
+  let best = null;
+  for (let u = 1; u <= max; u++) {
+    const p = perf(m, q, s, mem, h, u);
+    if (u > 1 && !allowed(u)) break;
+    if (p.fit === 'ok') return { h, u, p };
+    if (u === 1 || (best.p.fit === 'no' || best.u > 1) && p.fit === 'queue' && p.active > (best.p.fit === 'no' ? 0 : best.p.active)) best = { h, u, p };
+  }
+  return best;
+}
+// Quantizations worth offering for a model on this machine: the published files (Q8 and Q4 as an estimate when there are none),
+// nothing bigger than the native weights. Natively quantized weights (FP8, MXFP4) need vLLM; elsewhere their GGUF or MLX version is used.
+function quantChoices(m, h) {
+  const native = weightBytes(m, QUANTS[0]), packed = m.fileSize > 0 && m.fileSize < m.total * 1.5, known = Object.keys(m.qs || {}).length > 0;
+  return QUANTS.filter(q => fmtSupported(q, h) && (q.id === 'native' ? !packed || runsVllm(h) || h.kind === 'tpu'
+    : (known ? !!m.qs[q.id] : q.id === 'q8' || q.id === 'q4') && weightBytes(m, q) <= native * 1.05));
+}
+// The best quantization of a model for a machine: the most precise one that reaches the target speed, otherwise the fastest one
+// with at least about 4 bits per weight; lower precision only when nothing better fits. Returns { q, mem, h, u, p } or null when nothing runs.
+function bestQuant(m, s, h, target, max = h.maxUnits || 1) {
+  const all = quantChoices(m, h).map(q => { const sc = kvScen(q, s), mem = memory(m, q, sc); return { q, mem, ...pickUnits(m, q, sc, mem, h, max) }; }).filter(r => r.p.fit !== 'no');
+  const good = r => r.mem.W * 8 / m.total >= 4, by = f => (a, b) => f(b) - f(a);
+  const pick = (test, f) => all.filter(test).sort(by(f))[0];
+  const size = r => r.mem.W, speed = r => r.p.tps1;
+  return pick(r => r.p.fit === 'ok' && good(r) && speed(r) >= target, size) || pick(r => r.p.fit === 'ok' && good(r), speed)
+    || pick(r => r.p.fit === 'queue' && good(r), r => r.p.active) || pick(r => r.p.fit === 'ok', size)
+    || pick(r => r.p.fit === 'queue', r => r.p.active) || pick(good, speed) || pick(() => true, size) || null;
+}
+
 // ---- Prices and costs (cs = cost inputs: rate, vat, hours, util, amort, kwh) ----
 const VAT = 1.21;
 // Convert to CZK with or without VAT as selected. incl = the data price includes VAT (Apple, shops), otherwise it excludes it (cloud, API).
@@ -383,4 +425,4 @@ function monthly(cs, h, units) {
 // Cost of 1M generated tokens at the given total throughput and utilization
 const costPer1M = (month, tpsAgg, cs) => month / (tpsAgg * 3600 * cs.hours * cs.util / 1e6);
 
-if (typeof module !== 'undefined') module.exports = { trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, attnFlops, maxUsers, engineOf, specBoost, CAL, setCal, hwClass, netKc, monthly, costPer1M };
+if (typeof module !== 'undefined') module.exports = { fmtSupported, kvScen, pickUnits, quantChoices, bestQuant, trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, attnFlops, maxUsers, engineOf, specBoost, CAL, setCal, hwClass, netKc, monthly, costPer1M };

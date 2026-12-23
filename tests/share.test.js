@@ -60,3 +60,11 @@ test('hostile and unrelated input is ignored or refused', async () => {
   const evil = await readShare('?s=' + await pack({ model: 'x', entry: { c: { num_hidden_layers: 4, hidden_size: 10, vocab_size: '<b>' }, st: { total: 'x' }, ov: { active: '<i>' } } }), D);
   assert.deepEqual([evil.entry.c, evil.entry.st, evil.entry.ov], [{ num_hidden_layers: 4, hidden_size: 10 }, null, {}]);
 });
+
+test('a comparison travels in the link and is validated', async () => {
+  const cmp = [{ model: 'Qwen/Qwen4-35B-A3B', quant: 'q4', hw: 'own-rtx5090' }, { model: 'zai-org/GLM-5.4', quant: 'native', hw: 'api-Microsoft Foundry-GLM 5.3 (Baseten)' }];
+  assert.deepEqual((await readShare(query(await shareUrl(BASE, { inputs: {}, cmp }, D)), D)).cmp, cmp);
+  const got = await readShare('?' + new URLSearchParams({ cmp: 'a/$(id)~q4~x|a/b~<b>~x|a/b~q4|a/b~q4~x' }), D);
+  assert.deepEqual(got.cmp, [{ model: 'a/b', quant: 'q4', hw: 'x' }]);
+  assert.equal((await readShare('?' + new URLSearchParams({ cmp: Array(9).fill('a/b~q4~x').join('|') }), D)).cmp.length, 4);
+});

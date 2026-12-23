@@ -51,6 +51,17 @@ th.r button.th{justify-content:flex-end}
 @media(max-width:1100px){.caps6{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.caps,.caps6{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.caps,.caps6{grid-template-columns:1fr}}
+.myhw{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;margin-bottom:14px}
+.myhw>div:first-child{flex:0 1 560px}.myhw [hidden],.myhw>[hidden]{display:none}
+button.lnk{min-height:28px;padding:2px 0;border:0;background:none;color:var(--mute);font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px;margin-right:10px}
+button.lnk:hover{color:var(--ink)}
+#cmpt[hidden],#cmpBar[hidden]{display:none}
+#cmpt th,#cmpt td{min-width:190px;text-align:left;white-space:normal}
+#cmpt th:first-child{min-width:130px;width:170px}
+#cmpt thead th{font-size:15px;color:var(--ink)}#cmpt thead .sub{font-weight:500}#cmpt select{margin:8px 0 2px}
+#cmpt tbody tr{cursor:default}
+#cmpt td.best{color:var(--ok);font-weight:800}
+#cmpBar{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:6;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-weight:700;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 .sp{font-weight:800}.s1{color:var(--bad)}.s2{color:var(--warn)}
 details.speed{margin-top:22px;border-top:1px solid var(--line);padding-top:8px}
 details.speed summary{cursor:pointer;font-weight:800;font-size:18px;min-height:44px;display:flex;align-items:center}
@@ -141,7 +152,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
 <div class="wrap">
   <h1>Kalkulačka AI hardwaru</h1>
   <p class="lead">Nejdřív v tabulce vyberte model podle potřeb, pak nastavte zátěž. Kalkulačka spočítá paměť, rychlost a měsíční cenu provozu na Macu, vlastním GPU, v cloudu (Hetzner, OVHcloud, Google Cloud, AWS, Azure, DigitalOcean) nebo přes hostované API a doporučí potřebný software.</p>
-  <nav class="nav scroll" aria-label="Sekce"><a href="#vyber">Výběr modelu</a><a href="#vysledek">Výsledek</a><a href="#hardware">Hardware a ceny</a><a href="#software">Software</a><a href="#kalkulacky">Existující kalkulačky</a><a href="#metodika">Metodika a zdroje</a></nav>
+  <nav class="nav scroll" aria-label="Sekce"><a href="#vyber">Výběr modelu</a><a href="#vysledek">Výsledek</a><a href="#hardware">Hardware a ceny</a><a href="#porovnani">Porovnání</a><a href="#software">Software</a><a href="#kalkulacky">Existující kalkulačky</a><a href="#metodika">Metodika a zdroje</a></nav>
 </div>
 </header>
 
@@ -150,7 +161,13 @@ code{overflow-wrap:anywhere;font-size:.92em}
 <section class="band panel" id="vyber">
 <div class="wrap">
   <h2>Výběr modelu podle potřeb</h2>
-  <p class="lead">Zúžte katalog podle toho, co model musí umět, a seřaďte ho podle benchmarků, velikosti nebo paměti. Kliknutím na řádek model vyberete a kalkulačka spočítá hardware.</p>
+  <p class="lead">Zúžte katalog podle toho, co model musí umět, a seřaďte ho podle benchmarků, velikosti nebo paměti. Kliknutím na řádek model vyberete a kalkulačka spočítá hardware. Máte už stroj? Vyberte ho a uvidíte, které modely na něm poběží.</p>
+  <div class="myhw">
+    <div><label for="fhw">Můj hardware</label><select id="fhw"><option value="">nezadáno</option></select></div>
+    <div id="fhwnBox" hidden><label for="fhwn">Počet strojů</label><select id="fhwn"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
+    <label class="chk" id="ffastBox" hidden><input type="checkbox" id="ffast"> Jen s požadovanou rychlostí</label>
+  </div>
+  <p class="small" id="fhwInfo" role="status" hidden></p>
   <div class="grid ctl">
     <div><label for="fq">Hledat</label><input id="fq" type="search" placeholder="název nebo autor"></div>
     <div><label for="fctx">Kontext aspoň</label><select id="fctx"><option value="0">libovolný</option><option value="32768">32k</option><option value="131072">128k</option><option value="262144">256k</option><option value="1048576">1M</option></select></div>
@@ -197,7 +214,9 @@ code{overflow-wrap:anywhere;font-size:.92em}
     </div>
     <p class="small" id="perr" role="status"></p>
   </details>
-  <div style="height:22px"></div>
+  <div style="height:22px" id="zatez"></div>
+  <div class="small" id="presetsLbl">Typická zátěž (orientační hodnoty, pole pod tím můžete upravit)</div>
+  <div class="tabs" id="presets" role="group" aria-labelledby="presetsLbl" style="margin-top:6px"></div>
   <div class="grid ctl" style="margin-bottom:22px">
     <div><label for="quant">Kvantizace vah</label><select id="quant"></select></div>
     <div><label for="ctx">Kontext na uživatele</label><select id="ctx"></select></div>
@@ -224,7 +243,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
       <p class="small" id="mNotes" style="margin-top:12px"></p>
     </div>
   </div>
-  <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:18px"><button id="share" type="button">Sdílet nastavení</button><span class="small" id="shareMsg" role="status">Zkopíruje odkaz s vybraným modelem, strojem a všemi vstupy výpočtu.</span><input id="shareLink" type="text" readonly hidden aria-label="Odkaz ke sdílení" style="flex:1 1 320px"></div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:18px"><button id="share" type="button">Sdílet nastavení</button><button id="cmpAdd" type="button" class="ghost">Přidat do porovnání</button><span class="small" id="shareMsg" role="status">Zkopíruje odkaz s vybraným modelem, strojem a všemi vstupy výpočtu.</span><input id="shareLink" type="text" readonly hidden aria-label="Odkaz ke sdílení" style="flex:1 1 320px"></div>
   <div class="recs" id="recs"></div>
   <div id="payback" style="margin-top:22px"></div>
 </div>
@@ -290,7 +309,21 @@ code{overflow-wrap:anywhere;font-size:.92em}
 </div>
 </section>
 
-<section class="band" id="software">
+<section class="band" id="porovnani">
+<div class="wrap">
+  <h2>Porovnání</h2>
+  <p class="lead" id="cmpEmpty">Zatím prázdné. V tabulce hardwaru klikněte u stroje na „+ porovnat“, pak třeba vyberte jiný model a přidejte další. Vedle sebe se vejdou 4 kombinace.</p>
+  <p class="small" id="cmpLoad"></p>
+  <p class="small" id="cmpMsg" role="status"></p>
+  <div class="scroll"><table id="cmpt" hidden></table></div>
+  <p class="small" id="cmpFoot" hidden style="margin-top:10px">Tučně zeleně je nejlepší hodnota v řádku. Rychlosti jsou odhad, malé rozdíly proto neberte jako rozhodující. Ceny se řídí nastavením v sekci Hardware a ceny, cenové stropy se tu nepoužijí. Porovnání se přenáší i tlačítkem Sdílet nastavení.</p>
+  <button id="cmpClear" type="button" class="ghost" hidden>Vyprázdnit porovnání</button>
+</div>
+</section>
+
+<div id="cmpBar" role="status" hidden><span id="cmpBarTxt"></span> <a href="#porovnani">Zobrazit</a></div>
+
+<section class="band panel" id="software">
 <div class="wrap">
   <h2 id="swTitle">Software</h2>
   <p class="lead" id="swLead"></p>
@@ -301,7 +334,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
 </div>
 </section>
 
-<section class="band panel" id="kalkulacky">
+<section class="band" id="kalkulacky">
 <div class="wrap">
   <h2>Existující kalkulačky a co jim chybí</h2>
   <p class="lead">Většina veřejných kalkulaček počítá váhy podle počtu parametrů a KV cache, jako by šlo o klasický transformer. U MoE a hybridní attention proto výrazně přeceňují paměť pro dlouhý kontext a nepočítají cenu.</p>
@@ -309,7 +342,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
 </div>
 </section>
 
-<section class="band" id="metodika">
+<section class="band panel" id="metodika">
 <div class="wrap">
   <h2>Metodika a zdroje</h2>
   <div class="two">
