@@ -2380,5 +2380,7 @@
 "repo": "nvidia/DeepSeek-V4.1-Flash-NVFP4",
 "size": 429002083518
 }
-}
+},
+"openeurollm/prelude-base": {},
+"openeurollm/prelude-sft-v0.1": {}
 }

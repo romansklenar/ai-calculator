@@ -6,5 +6,13 @@
  "mistralai/NemoChonk-Flash-422B-A24B-Preview": {
   "text": "NemoChonk zatím potřebuje upravené vLLM od Mistralu (vlastní kernely pro sparse attention a MXFP4), běžný image vllm/vllm-openai ho nemusí spustit. Nativní váhy jsou v MXFP4, vyšší přesnost než 4 bity u expertů nic nepřidá.",
   "url": "https://github.com/mistral/Mistral5-NemoChonk-Preview"
+ },
+ "openeurollm/prelude-base": {
+  "text": "Prelude je základní (base) model: jen doplňuje text, není vyladěný pro chat ani bezpečnost. Pro chat zvolte openeurollm/prelude-sft-v0.1 nebo ho sami dotrénujte. Předtrénovaný byl na úsecích po 4 096 tokenech, delší kontext si proto ověřte.",
+  "url": "https://openeurollm.eu/prelude"
+ },
+ "openeurollm/prelude-sft-v0.1": {
+  "text": "Prelude SFT v0.1 je raná verze pro chat, podporuje 35 evropských jazyků. Přemýšlení se zapíná a vypíná pokynem /think nebo /no_think.",
+  "url": "https://huggingface.co/openeurollm/prelude-sft-v0.1"
  }
 }

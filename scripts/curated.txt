@@ -36,6 +36,8 @@ nvidia/Nemotron-Labs-Cascade-3-30B-A3B
 openai/gpt-oss-120b
 openai/gpt-oss-20b
 openbmb/MiniCPM5-15B-A2.5B
+openeurollm/prelude-base
+openeurollm/prelude-sft-v0.1
 Qwen/Qwen3-235B-A22B-Instruct-2507
 Qwen/Qwen3-30B-A3B-Instruct-2507
 Qwen/Qwen3-32B
