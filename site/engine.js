@@ -1,5 +1,5 @@
 // Calculator core: normalizes HF config.json and estimates memory and speed.
-const KEEP = ['model_type','architectures','num_hidden_layers','n_layer','num_layers','hidden_size','d_model','num_attention_heads','num_key_value_heads','head_dim','qk_head_dim','global_head_dim','num_global_key_value_heads','kv_lora_rank','qk_rope_head_dim','qk_nope_head_dim','v_head_dim','sliding_window','use_sliding_window','layer_types','linear_attn_config','hybrid_override_pattern','num_kv_shared_layers','num_experts','n_routed_experts','num_local_experts','num_experts_per_tok','num_experts_per_token','top_k_experts','moe_topk','n_shared_experts','num_shared_experts','shared_expert_intermediate_size','moe_intermediate_size','intermediate_size','routed_expert_hidden_size','moe_latent_size','moe_shared_expert_intermediate_size','mlp_hidden_act','moe_layer_freq','mlp_layer_types','first_k_dense_replace','num_nextn_predict_layers','mtp_num_hidden_layers','max_position_embeddings','vocab_size','torch_dtype','dtype','quantization_config','compress_ratios','index_topk','index_head_dim','linear_num_value_heads','linear_num_key_heads','linear_key_head_dim','linear_value_head_dim','linear_conv_kernel_dim','mamba_num_heads','mamba_head_dim','ssm_state_size','enable_moe_block','full_attention_interval','sliding_window_pattern','attention_chunk_size','no_rope_layers','kv_source_layers','q_lora_rank','ngram_vocab_size_base','ple_embed_dim','transformers_version','vision_config','audio_config'];
+const KEEP = ['model_type','architectures','num_hidden_layers','n_layer','num_layers','hidden_size','d_model','num_attention_heads','num_key_value_heads','head_dim','qk_head_dim','global_head_dim','num_global_key_value_heads','kv_lora_rank','qk_rope_head_dim','qk_nope_head_dim','v_head_dim','sliding_window','use_sliding_window','layer_types','linear_attn_config','hybrid_override_pattern','num_kv_shared_layers','num_experts','n_routed_experts','num_local_experts','num_experts_per_tok','num_experts_per_token','top_k_experts','moe_topk','n_shared_experts','num_shared_experts','shared_expert_intermediate_size','moe_intermediate_size','intermediate_size','routed_expert_hidden_size','moe_latent_size','moe_shared_expert_intermediate_size','mlp_hidden_act','moe_layer_freq','mlp_layer_types','first_k_dense_replace','num_nextn_predict_layers','mtp_num_hidden_layers','max_position_embeddings','vocab_size','torch_dtype','dtype','quantization_config','compress_ratios','index_topk','index_head_dim','linear_num_value_heads','linear_num_key_heads','linear_key_head_dim','linear_value_head_dim','linear_conv_kernel_dim','mamba_num_heads','mamba_head_dim','ssm_state_size','enable_moe_block','full_attention_interval','sliding_window_pattern','attention_chunk_size','no_rope_layers','kv_source_layers','q_lora_rank','ngram_vocab_size_base','ple_embed_dim','loop_cycles','loop_layers','loop_swa_window','transformers_version','vision_config','audio_config'];
 
 const num = x => (typeof x === 'number' && isFinite(x) ? x : null);
 const STR = new Set(['mlp_hidden_act', 'model_type', 'torch_dtype', 'dtype', 'transformers_version', 'hybrid_override_pattern']);
@@ -102,6 +102,12 @@ function normalize(c, st, id, ov) {
     const f = (L - kvShared) / L; full = Math.round(full * f); slide = Math.round(slide * f);
   }
 
+  // Looped transformer (GLM-5.4): a block of layers runs loop_cycles times with the same weights. The repeated passes read the KV cache
+  // of the first pass and keep only a short window of their own (loop_swa_window; without it a full cache is assumed).
+  const loop = num(c.loop_cycles) > 1 ? Math.min(L, Math.max(0, num(c.loop_layers) || 0)) * (Math.min(c.loop_cycles, 64) - 1) : 0; // extra layer passes
+  const loopWin = num(c.loop_swa_window) || 0;
+  if (loop) notes.push(`Smyčková architektura: ${c.loop_layers} vrstev se pro každý token počítá ${c.loop_cycles}×, celkem ${L + loop} průchodů místo ${L}. Paměť na váhy se tím nemění, generování i zpracování promptu je pomalejší.`);
+
   // KV cache: elements per token per layer
   const mla = num(c.kv_lora_rank) > 0;
   let kvFull, kvSlide;
@@ -161,7 +167,7 @@ function normalize(c, st, id, ov) {
   const dtype = c.quantization_config?.quant_method ? c.quantization_config.quant_method.toUpperCase() : (c.torch_dtype || c.dtype || 'bfloat16');
 
   return {
-    id, L, h, nH, nKV, hd, E, k, shared, mi, moeL, full, slide, lin, linKind, win, mla, kvFull, kvSlide, compress,
+    id, L, h, nH, nKV, hd, E, k, shared, mi, moeL, full, slide, lin, linKind, win, loop, loopWin, mla, kvFull, kvSlide, compress,
     linState, total, active, activeSrc, ngram: ngram < total ? ngram : 0, fileSize, maxCtx, dtype, notes,
     vision: !!c.vision_config, audio: !!c.audio_config, tv: c.transformers_version || null, type: c.model_type || '?'
   };
@@ -233,11 +239,11 @@ function memory(m, q, s) {
   const ctx = Math.min(s.ctx, m.maxCtx);
   let perSeq;
   if (m.compress) perSeq = m.full * m.kvFull * kvB * (ctx * m.compress.inv + Math.min(ctx, m.compress.win));
-  else perSeq = (m.full * m.kvFull * ctx + m.slide * m.kvSlide * Math.min(ctx, m.win || ctx)) * kvB;
+  else perSeq = (m.full * m.kvFull * ctx + m.slide * m.kvSlide * Math.min(ctx, m.win || ctx) + m.loop * m.kvSlide * Math.min(ctx, m.loopWin || ctx)) * kvB;
   const kvTotal = perSeq * s.users;
   const stateSeq = m.linState, state = stateSeq * s.users;
   const overhead = 1.0e9 + 0.06 * W;
-  const kvPerTok = (m.full * m.kvFull + (m.win ? 0 : m.slide * m.kvSlide)) * kvB;
+  const kvPerTok = (m.full * m.kvFull + (m.win ? 0 : m.slide * m.kvSlide) + (m.loopWin ? 0 : m.loop * m.kvSlide)) * kvB;
   return { W, bpw, kvTotal, perSeq, state, stateSeq, overhead, need: W + kvTotal + state + overhead, ctx, kvPerTok };
 }
 
@@ -261,7 +267,7 @@ const hwClass = hw => hw.kind === 'apple' ? 'apple' : hw.kind === 'tpu' || hw.ki
 
 // Attention FLOPs for one new token when `depth` tokens are already in context (sliding layers see only their window)
 const attnFlops = (m, depth) => 4 * m.nH * m.hd * (m.compress ? m.full * Math.min(depth, depth * m.compress.inv + m.compress.win)
-  : m.full * depth + m.slide * Math.min(depth, m.win || depth));
+  : m.full * depth + m.slide * Math.min(depth, m.win || depth) + m.loop * (depth + (m.loopWin ? Math.min(depth, m.loopWin) : 0)));
 
 // Memory available to the model in bytes. Vendors state VRAM and unified memory in GiB; ecc = share left by inline ECC (L4, L40S, A10).
 const GIB = 2 ** 30;
@@ -332,18 +338,19 @@ function perfSplit(m, q, s, mem, hw, units) {
   const cbw = (hw.cpubw || 60) * 1e9 * CAL.cpuEff;
   const activeB = m.active * mem.bpw, kr = moe ? m.k / m.E : 0;
   const inactiveB = moe ? Math.max(0, mem.W - activeB - m.ngram * mem.bpw) : 0; // inactive experts (bytes)
-  const L = m.L || 32, pcie = hw.link === 'pcie', sync = split && n > 1;
-  const fixed = (L * (c.lay + (sync ? (pcie ? V.pcie : V.nv) : 0)) + (moe ? m.moeL * c.moeLay : 0) + m.lin * c.linLay + (m.mla ? L * c.mlaLay : 0)) / 1000;
+  const L = (m.L || 32) + m.loop, passes = L / (m.L || 32), pcie = hw.link === 'pcie', sync = split && n > 1;
+  const fixed = (L * (c.lay + (sync ? (pcie ? V.pcie : V.nv) : 0)) + (moe ? (m.moeL + m.loop) * c.moeLay : 0) + m.lin * c.linLay + (m.mla ? L * c.mlaLay : 0)) / 1000;
   const depth = mem.ctx * s.fill;
-  const perUser = (mem.perSeq * s.fill + m.linState) / (bw * c.kvEff) + attnFlops(m, depth) / (tf * c.attD) + 2 * m.active / (tf * c.tok)
+  const reread = m.loopWin ? m.loop * m.kvFull * s.kvBytes * depth : 0; // repeated passes read the cache of the first one again
+  const perUser = (mem.perSeq * s.fill + reread + m.linState) / (bw * c.kvEff) + attnFlops(m, depth) / (tf * c.attD) + 2 * m.active * passes / (tf * c.tok)
     + (sync ? L * (pcie ? V.pcieN : V.nvN) / 1000 : 0);
   const step = N => {
     const touched = moe ? Math.max(0, 1 - (1 - kr) ** (N ** CAL.beta) - kr) / (1 - kr || 1) : 0;
-    const wRead = activeB + inactiveB * touched * c.phi;
+    const wRead = (activeB + inactiveB * touched * c.phi) * passes;
     return (fit === 'off' ? wRead * (1 - off) / (bw * c.eff) + wRead * off / cbw : wRead / (bw * c.eff)) + N * perUser + fixed;
   };
   const prompt = Math.min(s.prompt, m.maxCtx);
-  const perToken = 2 * m.active / (tf * c.fl * (moe ? c.moeF : 1)) + attnFlops(m, prompt * (1 + (s.cached || 0)) / 2) / (tf * c.attE); // the uncached rest is at the end of the prompt
+  const perToken = 2 * m.active * passes / (tf * c.fl * (moe ? c.moeF : 1)) + attnFlops(m, prompt * (1 + (s.cached || 0)) / 2) / (tf * c.attE); // the uncached rest is at the end of the prompt
   const prefill = prompt * (1 - (s.cached || 0)) * perToken + (fit === 'off' ? mem.W * off / cbw : 0);
   const boost = n => s.spec && fit !== 'off' ? specBoost(m, n) : 1; // with weights in RAM the gain is not predictable
   const gen = step(N) / boost(N), tpsAgg = N / (gen + (s.out ? N * prefill / s.out : 0));

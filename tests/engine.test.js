@@ -243,3 +243,18 @@ test('several GPUs: independent copies when the model fits on one', () => {
   const big = E.modelFromEntry(entry('unsloth/Llama-3.3-70B-Instruct')), s1 = scen(), m1 = E.memory(big, Q('q8'), s1), two = { ...one, mem: 96, bw: 2688, tf: 516, n: 2, link: 'pcie' };
   near(E.perf(big, Q('q8'), s1, m1, two).tps1, E.perf(big, Q('q8'), s1, m1, { ...one, bw: 1344, tf: 258 }).tps1, 1e-9, 'layer split');
 });
+
+test('looped transformer: repeated layers cost speed, not memory', () => {
+  // GLM-5.4: 26 + 28 + 24 layers, the middle block runs twice = 106 layer passes; the second pass keeps a 128-token window (SGLang cookbook)
+  const c = { hidden_size: 6144, num_hidden_layers: 78, num_attention_heads: 64, intermediate_size: 12288, vocab_size: 154880, max_position_embeddings: 1048576, kv_lora_rank: 512, qk_head_dim: 256, qk_rope_head_dim: 64,
+    n_routed_experts: 256, num_experts_per_tok: 8, n_shared_experts: 1, num_nextn_predict_layers: 1, moe_intermediate_size: 2048, first_k_dense_replace: 3, layer_types: Array(78).fill('indexed_attention') };
+  const st = { total: 754e9, totalFileSize: 780e9 }, big = { kind: 'gpu', vendor: 'nvidia', mem: 2304, bw: 64000, tf: 40000, n: 8 }, s = scen({ ctx: 10000 });
+  const [flat, loop] = [c, { ...c, loop_layers: 28, loop_cycles: 2, loop_swa_window: 128 }].map(x => E.normalize(E.trimConfig(x), st, 'x/y'));
+  const [mf, ml] = [flat, loop].map(m => E.memory(m, Q('native'), s));
+  assert.equal(ml.W, mf.W);
+  assert.equal(ml.kvTotal - mf.kvTotal, 28 * (512 + 64) * 2 * 128);
+  near(loop.active * 106 / 78 / 1e9, 56, 0.05, 'compute-equivalent active parameters');
+  const [pf, pl] = [E.perf(flat, Q('native'), s, mf, big), E.perf(loop, Q('native'), s, ml, big)];
+  assert.ok(pl.tps1 < pf.tps1 && pl.tps1 > pf.tps1 * 78 / 106 * 0.98, 'slower by at most the extra passes');
+  near(pl.ttft / pf.ttft, 106 / 78, 0.02, 'prompt processing');
+});

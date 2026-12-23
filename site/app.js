@@ -323,7 +323,7 @@ function drawModel() {
     ['Parametry celkem', bn(m.total)],
     ['Aktivní na token', m.E ? bn(m.active) + ` (${esc(m.activeSrc)})` : 'vše (dense)'],
     ['Architektura', m.E ? `MoE ${nf(m.k)} z ${nf(m.E)}${m.shared ? ' + ' + nf(m.shared) + ' sdílený' : ''}` : 'Dense'],
-    ['Vrstvy', `${nf(m.L)}: ${kinds}`],
+    ['Vrstvy', `${nf(m.L)}: ${kinds}${m.loop ? ` · ${nf(m.L + m.loop)} průchodů na token` : ''}`],
     ['Max. kontext', nf(m.maxCtx) + ' tok.'],
     ['KV cache na token', mem.kvPerTok ? nf(mem.kvPerTok / 1024, 1) + ' KB' : 'jen okno'],
     ['Nativní soubory', (m.fileSize ? gb(m.fileSize) + ' · ' : '') + esc(String(m.dtype))],
@@ -331,7 +331,7 @@ function drawModel() {
   ];
   $('facts').innerHTML = F.map(f => `<div><dt>${f[0]}</dt><dd>${f[1]}</dd></div>`).join('');
   const notes = [...m.notes];
-  if (m.E) notes.push(`Rychlost generování odpovídá ~${bn(m.active)} aktivních parametrů, paměť ale musí pojmout všech ${bn(m.total)}.`);
+  if (m.E) notes.push(`Rychlost generování odpovídá ~${bn(m.active * (m.L + m.loop) / m.L)} aktivních parametrů${m.loop ? ' (včetně opakovaných průchodů)' : ''}, paměť ale musí pojmout všech ${bn(m.total)}.`);
   if (q.vllm && +$('kv').value < 1) notes.push('vLLM a SGLang umí KV cache nejvýš v FP8, počítá se proto s ní místo Q4.');
   if (m.lin) notes.push('Hybridní attention: KV cache roste jen ve vrstvách s plnou attention, proto je dlouhý kontext levný.');
   if (q.id !== 'native' && m.fileSize && mem.W > m.fileSize * 1.05) notes.push('Zvolená přesnost je vyšší než nativní soubory: zbytečné, model je už kvantizovaný.');
