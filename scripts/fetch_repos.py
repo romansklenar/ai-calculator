@@ -59,6 +59,7 @@ def candidates(mid, name):
 
 def one(mid):
     org, name = mid.split('/')
+    name = re.sub(r'-BF16$', '', name)  # NVIDIA adds the precision to the name, quantized versions leave it out
     cands = candidates(mid, name)
     r = {}
     for tag, p in PAT.items():
