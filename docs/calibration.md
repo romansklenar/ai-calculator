@@ -15,7 +15,7 @@ One decode step produces one token for each of the `N` users served at once:
 
 ```
 step(N) = weights read / (bandwidth · eff)
-        + layers · lay + MoE layers · moeLay
+        + layers · lay + MoE layers · moeLay + linear-attention layers · linLay + MLA layers · mlaLay
         + N · ( KV cache / (bandwidth · kvEff) + attention FLOPs / (TFLOPS · attD) + 2 · active parameters / (TFLOPS · tok) )
         + GPU synchronization
 ```
@@ -47,7 +47,8 @@ The same GPU behaves differently under different software, so every class has it
 | Name | Meaning |
 |---|---|
 | `eff`, `kvEff` | share of the memory bandwidth used when reading weights and KV cache |
-| `lay`, `moeLay` | fixed overhead per layer and per MoE layer (ms) |
+| `lay`, `moeLay`, `linLay`, `mlaLay` | fixed overhead per layer, and extra per MoE, linear-attention and MLA layer (ms) |
+| `range`, `rangeMulti` | interval that contained 80 % of the measurements, as multiples of the estimate, for one and for several users |
 | `attD`, `tok` | compute efficiency of attention and of the weights during generation |
 | `phi` | relative cost of additional experts in a MoE batch |
 | `fl`, `moeF`, `attE` | compute efficiency of prompt processing, its reduction for MoE, and of attention in prompts |
@@ -66,7 +67,7 @@ expert selection), `ppEff` 0.8 (cluster of machines) and `cpuEff` 0.55 (RAM band
    linearly, so a single odd measurement cannot bend the result.
 3. Every series (one model on one machine) has the same weight, however many points it has.
 4. Weak priors keep coefficients near plausible values where there are few data.
-5. A Nelder-Mead search with restarts minimizes the sum. The result is deterministic and takes about 30 seconds.
+5. A Nelder-Mead search with restarts minimizes the sum. The result is deterministic and takes under a minute.
 
 ## 5. Validation
 
@@ -74,22 +75,33 @@ Errors on the data used for fitting would be too optimistic. The published numbe
 left out, the coefficients are fitted on the others, and the model is then predicted. The same is done for each piece of hardware
 (`genNewHw`). `make check` fails when the error exceeds a limit, which also guards the weekly refresh.
 
+The 10th and 90th percentile of measured / predicted from this test give the interval shown under every speed on the page.
+
+An independent check in December 2026, before the data were added to the calibration: 352 measurements of Macs had a mean error of
+22 % (median ratio 0.99); 199 of GPUs, GB10 and Strix Halo with stock engines 29 % (22 % on GB10, 42 % on Strix Halo). Heavily
+modified engines differ much more and are not covered.
+
+Speculative decoding (`SPEC` in the engine) is a separate multiplier: the median of 159 published pairs with and without it.
+
 The current accuracy is printed by `make calibrate` and shown on the page under "Ověření odhadu proti publikovaným benchmarkům".
 
 ## 6. Limits
 
 - Weak data: Strix Halo, several GPUs over PCIe (RTX 3090 / 4090 mostly), MoE models on AMD MI300X / MI325X. No llama.cpp
   measurements with several users on discrete GPUs, no data for TPU and Inferentia.
-- Latency of a burst (`ttftMax`) is derived from the formula, not calibrated. Speculative decoding is not modelled.
+- Latency of a burst (`ttftMax`) is derived from the formula, not calibrated.
 - New engine versions get faster; measurements age.
 
 ## 7. Adding a measurement
 
-`data/benchmarks.json`, one object per series; `runs` are `[context tokens, users, total generation tok/s, prompt tok/s or null]`.
+`data/benchmarks.json`, one object per series; `out` = answer length, only when the speed is wall clock including the prompt; `runs` are `[context tokens, users, total generation tok/s, prompt tok/s or null]`.
 `hw` is an id from `data/hardware.base.json`; for other machines use `"spec": {"name", "kind", "bw", "tf"}` instead.
 
 `data/serving.json`, `runs` are `[users, total output tok/s, time to first token in s (optional)]`; `isl` / `osl` = input / output
 length, `kv` = bytes per KV cache value, `steady` = every request had its own prompt. The GPU must be listed in `gpus`.
+
+Leave the prompt speed out (`null`) for prompts under about 1,500 tokens: a fixed start-up time dominates there, mainly on Macs.
+Use stock builds of the engines only, not forks with custom kernels.
 
 Use output tokens only (not input + output), a fixed number of concurrent requests and runs without speculative decoding. The model
 must be in the catalog. Then run `make calibrate check` and compare the held-out error before and after.

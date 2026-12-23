@@ -242,6 +242,9 @@ const speedCls = t => t >= tpsMin() ? 's4' : t >= tpsMin() * 0.4 ? 's2' : 's1';
 const fast = r => usable(r) && r.p.tps1 >= tpsMin();
 // meter: full width = 1.5× the target, tick = the target
 const meter = t => `<span class="mt ${speedCls(t)}" title="${nf(t, 0)} z požadovaných ${nf(tpsMin(), 0)} tok/s"><i style="width:${Math.min(100, t / tpsMin() / 1.5 * 100).toFixed(1)}%"></i><b></b></span>`;
+// interval in which 80 % of published measurements of similar machines fell
+const rangeTxt = r => r ? `${nf(r[0], r[0] < 10 ? 1 : 0)}–${nf(r[1], r[1] < 10 ? 1 : 0)}` : '';
+const rangeSub = r => `<div class="sub">${r.p.range1 ? rangeTxt(r.p.range1) : r.p.fit === 'off' ? 'hrubý odhad' : 'neověřeno'}</div>`;
 const ttftTxt = t => t == null || !isFinite(t) ? '–' : t < 1 ? nf(t * 1000, 0) + ' ms' : nf(t, 1) + ' s';
 const fitTxt = r => r.p.fit === 'ok' ? (r.u > 1 ? `cluster ${r.u} strojů` : 'vejde se') : r.p.fit === 'queue' ? `naráz ${nf(r.p.active)} z ${nf(calc.s.users)} uživatelů` : r.p.fit === 'off' ? `offload ${nf(r.p.off * 100, 0)} % do RAM` : 'nevejde se';
 // Users served at once at the full context (more requests wait in a queue)
@@ -342,7 +345,7 @@ function draw() {
   drawPayback();
   const { recs, cs, s } = calc;
   if (!selHw || !selectedRow()) selHw = recs[0]?.[1].h.id || rows[0]?.h.id;
-  $('recs').innerHTML = recs.map(([k, r]) => `<div class="rec${r.h.id === selHw ? ' sel' : ''}" data-id="${esc(r.h.id)}" tabindex="0" role="button"><div class="k">${k}</div><div class="n">${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}</div><div class="sub">${esc(r.h.sub || '')}</div><div class="p">${kc(r.month)} / měs.</div><div class="sub">${r.api ? 'při zadaném objemu tokenů' : `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, 0)} tok/s</span> pro 1 uživatele${fast(r) ? '' : ` (požadavek ${nf(tpsMin(), 0)})`} · ${fitTxt(r)}`}</div>${r.api ? '' : meter(r.p.tps1)}</div>`).join('') || `<p>${calc.capped ? 'Zadaným cenovým stropům a filtrům nic nevyhovuje.' : 'Model se nevejde na žádný hardware v číselníku.'}</p>`;
+  $('recs').innerHTML = recs.map(([k, r]) => `<div class="rec${r.h.id === selHw ? ' sel' : ''}" data-id="${esc(r.h.id)}" tabindex="0" role="button"><div class="k">${k}</div><div class="n">${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}</div><div class="sub">${esc(r.h.sub || '')}</div><div class="p">${kc(r.month)} / měs.</div><div class="sub">${r.api ? 'při zadaném objemu tokenů' : `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, 0)} tok/s</span>${r.p.range1 ? ` (${rangeTxt(r.p.range1)})` : ''} pro 1 uživatele${fast(r) ? '' : `, požadavek ${nf(tpsMin(), 0)}`} · ${fitTxt(r)}`}</div>${r.api ? '' : meter(r.p.tps1)}</div>`).join('') || `<p>${calc.capped ? 'Zadaným cenovým stropům a filtrům nic nevyhovuje.' : 'Model se nevejde na žádný hardware v číselníku.'}</p>`;
 
   const col = COLS.find(c => c[0] === sortK) || COLS.find(c => c[0] === 'month');
   const shown = rows.filter(r => (!groups.size || groups.has(r.h.group)) && geoMatch(r) && (!$('onlyfit').checked || runs(r)) && (!$('onlyfast').checked || r.api || fast(r)))
@@ -355,7 +358,7 @@ function draw() {
       `<b>${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(h.name)}</b><div class="sub">${esc(h.sub || '')}</div>`,
       r.api ? '–' : gb(h.mem * r.u * 1e9),
       fitBadge(r),
-      usable(r) ? `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)}</span>${meter(r.p.tps1)}` : '–',
+      usable(r) ? `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)}</span>${meter(r.p.tps1)}${rangeSub(r)}` : '–',
       usable(r) ? ttftTxt(r.p.ttft) + (s.users > 1 ? `<div class="sub">nápor ${ttftTxt(r.p.ttftMax)}</div>` : '') : '–',
       usable(r) ? nf(r.p.tpsAgg, 0) + (s.users > 1 ? `<div class="sub">${nf(r.p.tpsAgg / (r.p.copies ? s.users : r.p.active), r.p.tpsAgg / (r.p.copies ? s.users : r.p.active) < 10 ? 1 : 0)} na uživ.</div>` : '') : '–',
       // cluster: show the total and the per-machine breakdown so the multiplication is visible
@@ -367,7 +370,7 @@ function draw() {
   }).join('') || '<tr><td colspan="9">Nic nevyhovuje. Zkuste nižší kvantizaci, kratší kontext, méně uživatelů nebo uvolněte cenové stropy a filtry.</td></tr>';
   const capTxt = isFinite(maxBuy()) ? `Vlastní HW dražší než ${kc(maxBuy())} je skrytý (${HW.hw.filter(h => h.buy && netKc(cs, h.buy, 'CZK', h.buyVat) > maxBuy()).length} položek). ` : '';
   const costTxt = calc.capped ? `Kvůli stropu měsíční ceny nebo ceny za 1M tokenů je skryto ${nf(calc.capped)} položek. ` : '';
-  $('hwFoot').textContent = capTxt + costTxt + `Ceny ${cs.vat ? 's DPH' : 'bez DPH'} v Kč, kurz ${HW.rates.date}: 1 € = ${nf(cs.rate.EUR, 3)} Kč, 1 $ = ${nf(cs.rate.USD, 3)} Kč. U API je Kč / 1M cena výstupních tokenů. Rychlosti jsou odhad pro generování při kontextu zaplněném z poloviny; „1. token“ je čas zpracování promptu o ${nf(s.prompt)} tokenech${s.cached ? ` (${nf(s.cached * 100)} % z cache)` : ''} pro jeden požadavek, „nápor“ platí, když pošlou prompt všichni naráz. „Celkem“ je trvalá propustnost všech uživatelů včetně zpracování jejich promptů při odpovědích o ${nf(s.out)} tokenech.${s.spec ? ' Rychlosti zahrnují obvyklý zisk ze spekulativního dekódování.' : ''}` +
+  $('hwFoot').textContent = capTxt + costTxt + `Ceny ${cs.vat ? 's DPH' : 'bez DPH'} v Kč, kurz ${HW.rates.date}: 1 € = ${nf(cs.rate.EUR, 3)} Kč, 1 $ = ${nf(cs.rate.USD, 3)} Kč. U API je Kč / 1M cena výstupních tokenů. Rychlosti jsou odhad pro generování při kontextu zaplněném z poloviny; rozmezí pod nimi pokrylo 80 % publikovaných měření na podobných strojích, při výběru proto počítejte spíš s jeho dolní hranicí; „1. token“ je čas zpracování promptu o ${nf(s.prompt)} tokenech${s.cached ? ` (${nf(s.cached * 100)} % z cache)` : ''} pro jeden požadavek, „nápor“ platí, když pošlou prompt všichni naráz. „Celkem“ je trvalá propustnost všech uživatelů včetně zpracování jejich promptů při odpovědích o ${nf(s.out)} tokenech.${s.spec ? ' Rychlosti zahrnují obvyklý zisk ze spekulativního dekódování.' : ''}` +
     (!calc.q.vllm && s.users >= 4 ? ' Zvolená kvantizace běží na llama.cpp nebo MLX. Na kartách NVIDIA a AMD Instinct zvládne víc uživatelů lépe vLLM: zvolte FP8, NVFP4 nebo AWQ.' : '');
   renderSw();
 }
@@ -693,7 +696,10 @@ function renderBench(B) {
   const S = B?.summary, R = B?.rows;
   if (!S || !Array.isArray(R) || !R.length) return;
   const C = S.classes, pct = v => v == null ? '–' : nf(v) + ' %';
-  $('benchNote').textContent = `Odhad je kalibrovaný na ${nf(S.points)} publikovaných měřeních (${nf(S.models)} modelů, ${nf(S.hardware)} typů hardwaru, 1 až 1024 uživatelů). Na modelech, které kalibrace neviděla, se odhad generování liší v průměru o ${pct(S.gen)}, při více uživatelích o ${pct(S.genMulti)} a zpracování promptu o ${pct(S.prompt)}. Na hardwaru, který kalibrace neviděla, je odchylka u vLLM ${pct(C.vllm?.genNewHw)} a u Maců ${pct(C.apple?.genNewHw)}. Slabší podklady jsou pro Strix Halo, víc karet přes PCIe a AMD Instinct, žádné pro TPU a Inferentii. Před nákupem ověřte na cílovém HW a s konkrétním runtime.`;
+  const cls = [['apple', 'Macy'], ['gpu', 'GPU s llama.cpp'], ['vllm', 'GPU s vLLM'], ['unified', 'NVIDIA GB10'], ['unifiedAmd', 'Strix Halo']];
+  $('benchNote').textContent = `Odhad je kalibrovaný na ${nf(S.points)} publikovaných měřeních (${nf(S.models)} modelů, ${nf(S.hardware)} typů hardwaru, 1 až 1024 uživatelů). Průměrná odchylka generování u modelů, které kalibrace neviděla: ` +
+    cls.filter(([k]) => C[k]).map(([k, n]) => `${n} ${pct(C[k].genHeldOut)}`).join(', ') + `. Zpracování promptu se odchyluje v průměru o ${pct(S.prompt)}. U úplně nových modelů, neobvyklého nastavení nebo upraveného softwaru bývá odchylka větší, při nezávislé zkoušce to bylo 22 až 42 %. ` +
+    'TPU a Inferentia ověřené nejsou vůbec, slabé podklady mají Strix Halo, víc karet přes PCIe a AMD Instinct. Před nákupem si nechte rezervu a najděte skutečné měření pro stejný model a stroj.';
   $('benchLead').textContent = `Každý řádek je jedna publikovaná série měření. Odchylka je průměr přes všechny její body, předpovězené kalibrací, která daný model neviděla. Vzorek ukazuje první a poslední bod série: uživatelé, naměřeno a odhad (součet za všechny uživatele).`;
   const name = id => HW.hw.find(h => h.id === id)?.name || id, rng = ([a, b], f = nf) => a === b ? f(a) : `${f(a)}–${f(b)}`;
   const k = v => v < 1024 ? nf(v) : nf(v / 1024, v < 10240 ? 1 : 0) + 'k', pt = ([u, , t, p]) => `${nf(u)}×: ${nf(t, 0)} / ${nf(p, 0)}`;
