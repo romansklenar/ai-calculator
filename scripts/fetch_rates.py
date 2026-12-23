@@ -4,7 +4,7 @@ from common import DATA, get, problem
 
 SRC = 'https://www.cnb.cz/cs/financni-trhy/devizovy-trh/kurzy-devizoveho-trhu/kurzy-devizoveho-trhu/'
 try:
-    lines = get(SRC + 'denni_kurz.txt', pause=0).decode('utf-8').strip().splitlines()
+    lines = get(SRC + 'denni_kurz.txt').decode('utf-8').strip().splitlines()
 except (urllib.error.URLError, TimeoutError) as e:
     problem(f'CNB unavailable ({e}), previous exchange rates kept.')
     sys.exit()

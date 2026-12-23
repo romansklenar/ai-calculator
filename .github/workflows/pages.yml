@@ -24,7 +24,7 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'   # main only: other branches must not write to main or deploy
     runs-on: ubuntu-latest
-    timeout-minutes: 40   # cap on GitHub Actions minutes; nothing is deployed when exceeded
+    timeout-minutes: 20   # cap on GitHub Actions minutes; nothing is deployed when exceeded
     permissions:
       contents: write
     outputs:
@@ -39,7 +39,7 @@ jobs:
 
       - name: Refresh data
         if: env.REFRESH == 'true'
-        timeout-minutes: 30   # HF downloads; may be slow without HF_TOKEN due to rate limits
+        timeout-minutes: 15   # normally about 2 minutes; waits for the Hugging Face API quota when it runs out
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}   # optional: higher Hugging Face API rate limits
           APPLE_PRICELIST_URL: ${{ secrets.APPLE_PRICELIST_URL }}   # optional: shared reseller price list, retail prices only

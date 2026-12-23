@@ -2,7 +2,7 @@
 Output: data/repos.json. Usage: python3 scripts/fetch_repos.py [org/model ...]  (no arguments = all models)"""
 import glob, json, os, re, sys, urllib.parse
 from collections import defaultdict
-from common import DATA, HF_API, get_json
+from common import DATA, HF_API, each, get_json, problem
 
 PAT = {'gguf': r'-gguf', 'mlx4': r'(-mlx)?-4bit', 'mlx8': r'(-mlx)?-8bit', 'fp8': r'-fp8(-dynamic|-block)?',
        'awq': r'-awq(-4bit|-int4)?', 'nvfp4': r'-nvfp4(-v\d)?'}
@@ -52,7 +52,7 @@ def candidates(mid, name):
     """Quantized derivatives via base_model metadata, complemented by a name search among trusted authors."""
     seen = {}
     for q in ({'filter': f'base_model:quantized:{mid}', 'limit': 200}, {'search': name, 'sort': 'downloads', 'limit': 100}):
-        for m in get_json(f'{HF_API}?' + urllib.parse.urlencode(q)):
+        for m in get_json(f'{HF_API}?' + urllib.parse.urlencode({**q, 'expand[]': ['downloads', 'safetensors']}, doseq=True)):
             seen.setdefault(m['id'], m)
     return list(seen.values())
 
@@ -73,9 +73,11 @@ def one(mid):
         else:
             c.sort(key=lambda m: (0 if m['id'].split('/')[0] in (org, 'nvidia') else 1, -m.get('downloads', 0)))
         repo = c[0]['id']
+        if tag != 'gguf':
+            r[tag] = {'repo': repo, 'size': (c[0].get('safetensors') or {}).get('totalFileSize')}
+            continue
         try:
-            r[tag] = {'repo': repo, **gguf_sizes(repo)} if tag == 'gguf' else \
-                     {'repo': repo, 'size': (get_json(f'{HF_API}/{repo}?expand[]=safetensors').get('safetensors') or {}).get('totalFileSize')}
+            r[tag] = {'repo': repo, **gguf_sizes(repo)}
         except Exception:
             r[tag] = {'repo': repo}
     return r
@@ -86,11 +88,21 @@ if __name__ == '__main__':
     ids = sys.argv[1:] or [json.load(open(f))['id'] for f in sorted(glob.glob(os.path.join(DATA, 'cfg', '*.api.json')))]
     old = json.load(open(out_path)) if os.path.exists(out_path) else {}
     res = dict(old) if sys.argv[1:] else {k: v for k, v in old.items() if k in ids}
-    for mid in ids:  # sequential: the anonymous HF API has strict rate limits
+    failed = []
+
+    def safe(mid):
         try:
-            res[mid] = one(mid)
-        except Exception as e:  # on error, keep the previous data
-            print('error', mid, e)
+            return one(mid)
+        except Exception as e:
+            return e
+
+    for mid, r in each(safe, ids):
+        if isinstance(r, Exception):  # keep the previous data
+            print('error', mid, r)
+            failed.append(mid)
             continue
+        res[mid] = r
         print(mid, {t: x.get('sizes') or round((x.get('size') or 0) / 1e9, 1) for t, x in res[mid].items()})
+    if failed:
+        problem(f'Quantized versions of {len(failed)} models could not be fetched, previous data kept: {", ".join(failed)}.')
     json.dump(res, open(out_path, 'w'), indent=0)

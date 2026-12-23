@@ -69,7 +69,7 @@ The optional `HF_TOKEN` environment variable raises Hugging Face API rate limits
 
 ## Automatic updates
 
-GitHub Actions runs `make refresh` every Monday, commits the refreshed data and deploys the site to GitHub Pages (also on every push to `main`). The job is capped at 40 minutes and uses the `HF_TOKEN` repository secret.
+GitHub Actions runs `make refresh` every Monday, commits the refreshed data and deploys the site to GitHub Pages (also on every push to `main`). A refresh takes about 2 minutes because the sources are fetched in parallel. The job is capped at 20 minutes and uses the `HF_TOKEN` repository secret.
 
 A model with implausible data (`scripts/check_model.js`) is left out instead of blocking the refresh. Left-out models, unavailable sources and failed runs are reported in a GitHub issue named *Data refresh problems*, which closes itself after a clean run; left-out models are also listed under the model table. The build stops when more than 10 % of the models fail.
 

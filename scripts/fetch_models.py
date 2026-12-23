@@ -2,10 +2,10 @@
 Saves config.json (or Mistral's native params.json when config.json is missing) and metadata to data/cfg/.
 Usage: python3 scripts/fetch_models.py [org/model ...]  (with arguments: only these models, popular.json untouched)"""
 import json, os, re, sys, urllib.error, urllib.parse
-from common import DATA, HF_API, get, get_json, problem
+from common import DATA, HF_API, each, get, get_json, problem
 
 CFG = os.path.join(DATA, 'cfg')
-EXPAND = ['safetensors', 'gated', 'likes', 'cardData', 'createdAt']
+EXPAND = ['safetensors', 'gated', 'likes', 'cardData', 'createdAt', 'siblings', 'evalResults']  # the last two are for fetch_meta.py
 BAD = re.compile(r'gguf|awq|gptq|fp8|nvfp4|mxfp4|int4|int8|bnb|4bit|8bit|mlx|exl|abliterat|uncensor|heretic|obliterat|distill|onnx|quant|-q\d|lora'
                  r'|tiny|test|random|ocr|parse|gpt2|bloomz|translate|florence|moondream|surya|chandra|dolphin|-base$|smol', re.I)
 CURATED = [l.strip() for l in open(os.path.join(os.path.dirname(__file__), 'curated.txt')) if l.strip() and not l.startswith('#')]
@@ -56,42 +56,51 @@ def file_size(mid):
 
 
 def fetch(mid, curated=False):
+    """Returns (status, files): status 'ok' or the reason for skipping, files = {suffix: content} for save()."""
     try:
         raw = config(mid)
         cfg = json.loads(raw)
         if not usable(cfg):
-            return 'skip (config without layer count / hidden_size)'
+            return 'skip (config without layer count / hidden_size)', None
         q = '&'.join(f'expand[]={e}' for e in EXPAND)
         meta = json.loads(get(f'{HF_API}/{mid}?{q}'))
         st = meta.get('safetensors')
         if not st and curated:
             meta['safetensors'] = {'totalFileSize': file_size(mid)}  # parameter count is then estimated from the config
     except Exception as e:
-        return f'skip ({e.__class__.__name__})'
+        return f'skip ({e.__class__.__name__})', None
     if not curated and (st or {}).get('total', 0) < 4e8:
-        return 'skip (< 0.4B)'
-    base = os.path.join(CFG, mid.replace('/', '_'))
-    open(base + '.config.json', 'wb').write(raw)
-    open(base + '.api.json', 'w').write(json.dumps(meta))
-    return 'ok'
+        return 'skip (< 0.4B)', None
+    return 'ok', {'.config.json': raw, '.api.json': json.dumps(meta).encode()}
+
+
+def save(mid, files):
+    for suffix, content in files.items():
+        with open(os.path.join(CFG, mid.replace('/', '_') + suffix), 'wb') as f:
+            f.write(content)
+
+
+def fetch_curated(ids):
+    for mid, (status, files) in each(lambda m: fetch(m, curated=True), ids):
+        print(mid, status)
+        if files:
+            save(mid, files)
+        else:
+            problem(f'Curated model {mid} could not be fetched: {status}.')
 
 
 if __name__ == '__main__':
     os.makedirs(CFG, exist_ok=True)
     if sys.argv[1:]:
-        for mid in sys.argv[1:]:
-            print(mid, fetch(mid, curated=True))
+        fetch_curated(sys.argv[1:])
         sys.exit()
-    pop = []
-    for mid in popular():
-        if len(pop) >= 50:
-            break
-        r = fetch(mid); print(mid, r)
-        if r == 'ok':
-            pop.append(mid)
-    for mid in CURATED:
-        if mid not in pop:
-            r = fetch(mid, curated=True); print(mid, r)
-            if r != 'ok':
-                problem(f'Curated model {mid} could not be fetched: {r}.')
+    pop, candidates = [], popular()
+    while candidates and len(pop) < 50:  # some are skipped, so take the next batch until there are 50
+        batch, candidates = candidates[:50 - len(pop)], candidates[50 - len(pop):]
+        for mid, (status, files) in each(fetch, batch):
+            print(mid, status)
+            if files:
+                save(mid, files)
+                pop.append(mid)
+    fetch_curated([m for m in CURATED if m not in pop])
     json.dump(pop, open(os.path.join(DATA, 'popular.json'), 'w'))

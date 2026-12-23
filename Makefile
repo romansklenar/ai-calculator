@@ -31,11 +31,14 @@ weekly: refresh check publish
 
 # problems that did not stop the refresh are collected in log/problems.md
 refresh: export REFRESH = 1
-refresh: clean-problems data calibrate
+refresh: clean-problems
+	@$(MAKE) --no-print-directory -j6 data
+	@$(MAKE) --no-print-directory calibrate
 
 clean-problems:
 	@rm -f log/problems.md
 
+# the sources are independent, so refresh runs them in parallel (repos, meta and bench wait for models)
 data: models repos meta bench rates prices
 
 models:

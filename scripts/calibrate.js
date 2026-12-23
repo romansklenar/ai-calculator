@@ -59,7 +59,7 @@ function nelderMead(f, x0) {
 }
 const robust = (a, b) => { const e = Math.abs(Math.log(a / b)); return e < 0.4 ? e * e : 0.8 * e - 0.16; }; // outliers count linearly
 // Fits a parameter group of a class to the given cases; leaves the result in E.CAL
-function fitGroup(cls, train, P, keys) {
+function fitGroup(cls, train, P, keys, start) {
   const K = Object.keys(P);
   const set = x => K.forEach((k, i) => { E.CAL[cls][k] = Math.min(P[k][2] ?? Infinity, Math.exp(x[i])); });
   const loss = x => {
@@ -68,25 +68,27 @@ function fitGroup(cls, train, P, keys) {
     for (const c of train) { const p = predict(c); for (const k of keys) if (c[k]) sum += (k === 'pp' && cls === 'vllm' ? 0.5 : c.w) * robust(p[k], c[k]); }
     return sum;
   };
-  let x = K.map(k => Math.log(P[k][0]));
-  for (let i = 0; i < 4; i++) x = nelderMead(loss, x); // restarts escape a collapsed simplex
+  let x = K.map(k => Math.log(start ? start[k] : P[k][0]));
+  for (let i = 0; i < (start ? 2 : 4); i++) x = nelderMead(loss, x); // restarts escape a collapsed simplex
   set(x);
 }
-const fit = (cls, train) => cls === 'vllm' ? fitGroup(cls, train, SERVE, ['tps', 'pp']) : (fitGroup(cls, train, GEN, ['tps']), fitGroup(cls, train, PROMPT, ['pp']));
+// start = coefficients to begin the search from (held-out fits begin at the full fit, which is close and saves time)
+const fit = (cls, train, start) => cls === 'vllm' ? fitGroup(cls, train, SERVE, ['tps', 'pp'], start) : (fitGroup(cls, train, GEN, ['tps'], start), fitGroup(cls, train, PROMPT, ['pp'], start));
 const mape = (cs, key, pred) => { const v = cs.filter(c => c[key] && c[pred]); return v.length ? Math.round(v.reduce((s, c) => s + Math.abs(c[pred][key] / c[key] - 1), 0) / v.length * 100) : null; };
 
 const fitted = {}, report = {};
 for (const cls of new Set(cases.map(c => c.cls))) {
   const own = cases.filter(c => c.cls === cls);
+  fit(cls, own);
+  const full = { ...E.CAL[cls] };
   for (const [by, key] of [[c => c.b.model, 'heldOut'], [c => c.group, 'heldHw']]) {
     const groups = [...new Set(own.map(by))];
     if (groups.length > 1) for (const g of groups) {
-      fit(cls, own.filter(c => by(c) !== g));
+      fit(cls, own.filter(c => by(c) !== g), full);
       for (const c of own) if (by(c) === g) c[key] = predict(c);
     }
   }
-  fit(cls, own);
-  fitted[cls] = Object.fromEntries(Object.entries(E.CAL[cls]).map(([k, v]) => [k, +v.toPrecision(3)]));
+  fitted[cls] = Object.fromEntries(Object.entries(full).map(([k, v]) => [k, +v.toPrecision(3)]));
   E.CAL[cls] = { ...fitted[cls] };
   for (const c of own) c.fit = predict(c);
   const multi = own.filter(c => (c.users || c.s.users) > 1);
