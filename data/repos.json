@@ -2382,25 +2382,5 @@
 }
 },
 "openeurollm/prelude-base": {},
-"openeurollm/prelude-sft-v0.1": {},
-"thinkingmachines/Inkling-2-Mini": {
-"gguf": {
-"repo": "unsloth/Inkling-2-Mini-GGUF",
-"sizes": {
-"Q8_0": 503889952,
-"Q4_K_M": 16610544608,
-"Q3_K_M": 13631779296,
-"Q2_K": 9138716608
-},
-"tags": {
-"Q4_K_M": "UD-Q4_K_M",
-"Q3_K_M": "UD-Q3_K_XL",
-"Q2_K": "UD-Q2_K_XL"
-}
-},
-"mlx4": {
-"repo": "mlx-community/Inkling-2-Mini-4bit",
-"size": 17308486976
-}
-}
+"openeurollm/prelude-sft-v0.1": {}
 }
