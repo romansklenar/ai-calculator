@@ -21,7 +21,7 @@ help:
 	@echo "make meta       HF evalResults and capabilities from chat templates -> data/meta.json"
 	@echo "make bench      Epoch Capabilities Index and LMArena Elo -> data/bench_ext.json"
 	@echo "make rates      CNB exchange rates -> data/rates.json"
-	@echo "make prices     Apple, Azure, AWS and OVHcloud prices -> data/prices.json"
+	@echo "make prices     hardware, cloud and hosted model prices -> data/prices.json"
 	@echo "make build      data/ -> site/catalog.json, site/hardware.json"
 	@echo "make calibrate  speed calibration against benchmarks -> data/calibration.json, site/benchmarks.json"
 	@echo "make check      syntax check of scripts and site + tests of the compute engine"

@@ -70,15 +70,17 @@ const prices = read(D('prices.json'), {});
 for (const a of hw.api) {
   const p = prices[`api-${a.provider}-${a.name}`];
   delete a.key; // only for the fetch script
-  if (p) Object.assign(a, { asOf: p.date, auto: true }, ...['pin', 'pout', 'pcache'].map(k => p[k] ? { [k]: p[k] } : {}));
+  if (!p) continue;
+  const { date, ...price } = p; // pin, pout, pcache
+  Object.assign(a, price, { asOf: date, auto: true });
 }
 for (const h of hw.hw) {
   const p = prices[h.id];
   delete h.key;
   if (!p) continue;
-  h.asOf = p.date; h.auto = true;
-  if (p.buy) h.buy = p.buy;
-  for (const k of ['hour', 'month']) if (p[k]) h.rent[k] = p[k];
+  const { date, ...price } = p; // buy, or hour, month and setup
+  Object.assign(h.rent || h, price);
+  Object.assign(h, { asOf: date, auto: true });
 }
 fs.writeFileSync(path.join(ROOT, 'site', 'hardware.json'), JSON.stringify(hw));
 if (dropped.length) console.warn('dropped implausible sizes:', dropped.join(', '));

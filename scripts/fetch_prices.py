@@ -8,7 +8,7 @@ A failing source keeps its last known prices; implausible changes (outside 0.4-2
 source are reported when they get old. Items are matched exactly (field "key" in hardware.base.json where the name is not enough).
 Usage: python3 scripts/fetch_prices.py [apple azure aws ovh hetzner gcp do own]"""
 import datetime, gzip, html, json, os, re, sys, time, urllib.parse
-from common import DATA, each, get, get_json, problem
+from common import DATA, FETCH_ERRORS, each, get, get_json, problem
 from airtable import shared_view
 
 VAT = 1.21
@@ -84,7 +84,10 @@ def apple():
 
 def apple_pricelist():
     prices = pricelist()
-    return {h['id']: {'buy': prices[apple_config(h)]} for h in of('apple') if apple_config(h) in prices}
+    out = {h['id']: {'buy': prices[apple_config(h)]} for h in of('apple') if apple_config(h) in prices}
+    if os.environ.get('APPLE_PRICELIST_URL') and not out:  # missing items are normal, but not all of them
+        raise ValueError('no known configuration in the price list')
+    return out
 
 
 def azure():
@@ -331,22 +334,32 @@ def in_shops():
     return [h for h in of('own') if h['src'].startswith(SHOPS)]
 
 
+def shop_price(url):
+    """Price with VAT from the structured data of a product page (Senetic without VAT, HelloComp with VAT), None when it is not there."""
+    raw = get(url, tries=3, headers=AGENT).decode('utf-8', 'replace')
+    price = None
+    if url.startswith(SHOPS[0]):
+        for block in re.findall(r'(?s)<script[^>]*application/ld\+json[^>]*>(.*?)</script>', raw):
+            d = json.loads(block)
+            offers = d.get('offers') if isinstance(d, dict) and d.get('@type') == 'Product' else None
+            for o in offers if isinstance(offers, list) else [offers] if offers else []:
+                if o.get('priceCurrency') == 'CZK' and 'Discontinued' not in o.get('availability', ''):
+                    price = float(o['price']) * VAT
+    elif '<meta property="product:price:currency" content="CZK"' in raw:
+        m = re.search(r'<meta property="product:price:amount" content="([\d.]+)"', raw)
+        price = m and float(m[1])
+    return price
+
+
 def shops():
-    """Complete machines sold by a single shop, from the structured data of the product page (Senetic without VAT, HelloComp with VAT)."""
+    """Complete machines sold by a single shop. A removed or broken page affects only its own item, which main() then reports as missing."""
     out = {}
     for h in in_shops():
-        raw = get(h['src'], tries=3, headers=AGENT).decode('utf-8', 'replace')
-        price = None
-        if h['src'].startswith(SHOPS[0]):
-            for block in re.findall(r'(?s)<script[^>]*application/ld\+json[^>]*>(.*?)</script>', raw):
-                d = json.loads(block)
-                offers = d.get('offers') if isinstance(d, dict) and d.get('@type') == 'Product' else None
-                for o in offers if isinstance(offers, list) else [offers] if offers else []:
-                    if o.get('priceCurrency') == 'CZK' and 'Discontinued' not in o.get('availability', ''):
-                        price = float(o['price']) * VAT
-        elif '<meta property="product:price:currency" content="CZK"' in raw:
-            m = re.search(r'<meta property="product:price:amount" content="([\d.]+)"', raw)
-            price = m and float(m[1])
+        try:
+            price = shop_price(h['src'])
+        except FETCH_ERRORS as e:
+            print(f"  {h['id']}: product page failed ({e.__class__.__name__})")
+            continue
         if price:
             out[h['id']] = {'buy': round(price)}
     return out
@@ -366,6 +379,11 @@ SOURCES = {
 MAX_AGE = 60  # days after which a price maintained by hand is reported as old
 
 
+def implausible(old, new):
+    """Outside 0.4-2.5x of the last price; a setup fee may drop to zero."""
+    return any(old[f] and not 0.4 <= v / old[f] <= 2.5 and not (f == 'setup' and v == 0) for f, v in new.items())
+
+
 def report_old(covered):
     """Prices without an automatic source: remind of them instead of letting them age silently."""
     limit = (datetime.date.today() - datetime.timedelta(days=MAX_AGE)).isoformat()
@@ -375,7 +393,9 @@ def report_old(covered):
 
 
 def current(h, field, saved):
-    return saved.get(h['id'], {}).get(field) or (h if field in ('buy', 'pin', 'pout', 'pcache') else h['rent']).get(field)
+    if field in saved.get(h['id'], {}):
+        return saved[h['id']][field]
+    return (h if field in ('buy', 'pin', 'pout', 'pcache') else h['rent']).get(field)
 
 
 def attempt(source):
@@ -400,7 +420,7 @@ def main():
             if not new:
                 continue
             old = {f: current(h, f, saved) for f in new}
-            if any(o and not 0.4 <= v / o <= 2.5 for o, v in zip(old.values(), new.values())):
+            if implausible(old, new):
                 problem(f"Implausible price change ignored: {h['id']} {old} -> {new}.")
                 continue
             if old != new:
@@ -413,9 +433,10 @@ def main():
         if gone and fetch is not apple_pricelist:
             problem(f'Price source {fetch.__name__} does not list {len(gone)} of {len(covered)} items, their last prices are kept: {", ".join(gone)}.')
         print(f'{fetch.__name__}: {len(found)} of {len(covered)} prices, {changes} changed')
-    report_old({x['id'] for group in SOURCES.values() for _, items in group for x in items()})
-    known = {x['id'] for x in HW + API}
-    json.dump({k: v for k, v in sorted(saved.items()) if k in known}, open(OUT, 'w'), indent=1, ensure_ascii=False)
+    automatic = {x['id'] for group in SOURCES.values() for _, items in group for x in items()}
+    report_old(automatic)
+    # an item that is no longer fetched goes back to its price in hardware.base.json
+    json.dump({k: v for k, v in sorted(saved.items()) if k in automatic}, open(OUT, 'w'), indent=1, ensure_ascii=False)
 
 
 if __name__ == '__main__':
