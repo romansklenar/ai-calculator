@@ -1,6 +1,10 @@
 # Curated models (always in the catalog). Llama and Gemma 3 through unsloth mirrors, the originals are gated.
 Aleph-Alpha/Bienenelfe-1
 Aleph-Alpha/Bienenelfe-Mini
+bottlecapai/ThinkingCap-gemma-4-26B-A4B-it
+bottlecapai/ThinkingCap-NVIDIA-Nemotron-3.5-Lightning-30B-A3B
+bottlecapai/ThinkingCap-Qwen3.8-27B-NVFP4
+bottlecapai/ThinkingCap-Qwen4-35B-A3B
 deepseek-ai/DeepSeek-R1
 deepseek-ai/DeepSeek-V3.2
 deepseek-ai/DeepSeek-V4-Pro
@@ -32,6 +36,7 @@ moonshotai/Kimi-K2.6
 moonshotai/Kimi-K3.1-Pro
 moonshotai/Kimi-K3
 moonshotai/Kimi-Linear-48B-A3B-Instruct
+nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
 nvidia/Nemotron-Labs-Cascade-3-30B-A3B
 openai/gpt-oss-120b
 openai/gpt-oss-20b

@@ -1767,7 +1767,46 @@
 "size": 30538750387
 }
 },
-"nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16": {},
+"nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16": {
+"gguf": {
+"repo": "unsloth/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF",
+"sizes": {
+"Q8_0": 128472991680,
+"Q6_K": 114751457216,
+"Q5_K_M": 107333699552,
+"Q4_K_M": 82541168480,
+"Q3_K_M": 61712254816,
+"Q2_K": 54656091968
+},
+"tags": {
+"Q6_K": "UD-Q6_K",
+"Q5_K_M": "UD-Q5_K_M",
+"Q4_K_M": "UD-Q4_K_M",
+"Q3_K_M": "UD-Q3_K_M",
+"Q2_K": "UD-Q2_K_XL"
+}
+},
+"mlx4": {
+"repo": "mlx-community/NVIDIA-Nemotron-3-Super-120B-A12B-4bit",
+"size": 68001074571
+},
+"mlx8": {
+"repo": "mlx-community/NVIDIA-Nemotron-3-Super-120B-A12B-8bit",
+"size": 128292098144
+},
+"fp8": {
+"repo": "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8",
+"size": 128362392432
+},
+"awq": {
+"repo": "cyankiwi/NVIDIA-Nemotron-3-Super-120B-A12B-AWQ-4bit",
+"size": 80671144320
+},
+"nvfp4": {
+"repo": "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4",
+"size": 80334582899
+}
+},
 "nvidia/Nemotron-Labs-Cascade-3-30B-A3B": {
 "gguf": {
 "repo": "bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF",
@@ -2444,5 +2483,81 @@
 "size": 465913694794
 }
 },
-"zai-org/GLM-5.4": {}
+"zai-org/GLM-5.4": {},
+"bottlecapai/ThinkingCap-gemma-4-26B-A4B-it": {
+"gguf": {
+"repo": "bottlecapai/ThinkingCap-gemma-4-26B-A4B-it-GGUF",
+"sizes": {
+"Q8_0": 26859861056,
+"Q6_K": 23295391040,
+"Q4_K_M": 17010980160
+}
+}
+},
+"bottlecapai/ThinkingCap-NVIDIA-Nemotron-3.5-Lightning-30B-A3B": {
+"gguf": {
+"repo": "bottlecapai/ThinkingCap-NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF",
+"sizes": {
+"Q4_K_M": 25430739712
+}
+},
+"fp8": {
+"repo": "bottlecapai/ThinkingCap-NVIDIA-Nemotron-3.5-Lightning-30B-A3B-FP8",
+"size": 34992680356
+}
+},
+"bottlecapai/ThinkingCap-Qwen4-35B-A3B": {
+"gguf": {
+"repo": "bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF",
+"sizes": {
+"Q8_0": 59993231808,
+"Q6_K": 51308756032,
+"Q5_K_M": 42378167360,
+"Q4_K_M": 35184587328
+}
+},
+"fp8": {
+"repo": "bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8",
+"size": 60172623830
+},
+"nvfp4": {
+"repo": "bottlecapai/ThinkingCap-Qwen4-35B-A3B-NVFP4",
+"size": 45727913908
+}
+},
+"nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16": {
+"gguf": {
+"repo": "unsloth/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF",
+"sizes": {
+"Q8_0": 35004643392,
+"Q6_K": 35004643392,
+"Q5_K_M": 30215272512,
+"Q4_K_M": 25266255936,
+"Q3_K_M": 21235202112
+},
+"tags": {
+"Q6_K": "UD-Q6_K_XL",
+"Q5_K_M": "UD-Q5_K_M",
+"Q4_K_M": "UD-Q4_K_M",
+"Q3_K_M": "UD-Q3_K_XL"
+}
+},
+"mlx4": {
+"repo": "mlx-community/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit",
+"size": 17775490769
+},
+"mlx8": {
+"repo": "mlx-community/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-8bit",
+"size": 33560028960
+},
+"fp8": {
+"repo": "RedHatAI/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-FP8",
+"size": 34966288131
+},
+"nvfp4": {
+"repo": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4",
+"size": 21563788202
+}
+},
+"bottlecapai/ThinkingCap-Qwen3.8-27B-NVFP4": {}
 }

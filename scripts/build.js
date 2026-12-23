@@ -8,6 +8,7 @@ if (!fs.existsSync(D('cfg'))) { console.error('data/cfg is missing (not in git):
 
 // Model-card overrides only where the config-based estimate fails (n-gram embeddings, packed FP4 weights, error > 10 %)
 const OV = {
+  'bottlecapai/ThinkingCap-Qwen3.8-27B-NVFP4': { total: 27.78 }, // packed FP4 again; the BF16 repository is gated
   'deepseek-ai/DeepSeek-V4-Flash-0731': { active: 13 },
   'deepseek-ai/DeepSeek-V4.1-Flash-1214': { active: 14, src: 'hrubý odhad' },
   'Qwen/Qwen3.8-Flash-Next': { active: 6 },

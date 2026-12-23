@@ -313,6 +313,9 @@
 "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16": {
 "arena": 1377
 },
+"nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16": {
+"arena": 1329
+},
 "openai/gpt-oss-120b": {
 "eci": 139.7,
 "eci_name": "gpt-oss-120b",

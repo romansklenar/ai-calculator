@@ -392,5 +392,25 @@
 "zai-org/GLM-5.4": {
 "tools": true,
 "thinking": true
+},
+"bottlecapai/ThinkingCap-gemma-4-26B-A4B-it": {
+"tools": true,
+"thinking": true
+},
+"bottlecapai/ThinkingCap-NVIDIA-Nemotron-3.5-Lightning-30B-A3B": {
+"tools": true,
+"thinking": true
+},
+"bottlecapai/ThinkingCap-Qwen4-35B-A3B": {
+"tools": true,
+"thinking": true
+},
+"nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16": {
+"tools": true,
+"thinking": true
+},
+"bottlecapai/ThinkingCap-Qwen3.8-27B-NVFP4": {
+"tools": true,
+"thinking": true
 }
 }
