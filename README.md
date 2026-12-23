@@ -12,10 +12,10 @@ Pick a model from Hugging Face, set the quantization, context length, number of 
 
 - **Model selection by requirements.** More than 90 preloaded models (the 50 most popular on Hugging Face plus a curated list) with filters for context length, image input, tool calling, reasoning, MoE, license and memory budget, sorted by the [Epoch Capabilities Index](https://epoch.ai/benchmarks) or [LMArena](https://lmarena.ai) Elo. Outside the claude.ai sandbox the search also covers all of Hugging Face live.
 - **Accurate memory model.** Weights use the actual file sizes of GGUF, MLX, FP8, AWQ and NVFP4 quantizations on Hugging Face. The KV cache only counts layers that need it: full attention, sliding windows, linear attention (Gated DeltaNet, KDA, Mamba), MLA latents and DeepSeek V4 compression are all handled from the config. MoE models need memory for all experts but run at the speed of the active ones.
-- **Calibrated speed estimates, including many users.** Generation, prompt processing and queueing are modelled from memory bandwidth, compute, KV cache, attention cost and GPU interconnect, fitted to about 1,570 published measurements (39 models, 39 kinds of hardware, 1 to 1024 concurrent users) separately for vLLM-class servers and for llama.cpp / MLX. Every speed comes with the interval that contained 80 % of the measurements. Cross-validated mean error on models the calibration never saw is 22 %, more for unusual setups. Speculative decoding can be switched on.
+- **Calibrated speed estimates, including many users.** Generation, prompt processing and queueing are modelled from memory bandwidth, compute, KV cache, attention cost and GPU interconnect, fitted to about 1,570 published measurements (39 models, 39 kinds of hardware, 1 to 1024 concurrent users) separately for vLLM-class servers and for llama.cpp / MLX. Speeds for one user come with the interval that contained 80 % of the measurements (none for TPU, Inferentia and offloading, where there are no data). Cross-validated mean error on models the calibration never saw is 22 %, more for unusual setups. Speculative decoding can be switched on.
 - **Shareable links.** *Sdílet nastavení* copies a link with the selected model, machine and all changed inputs, e.g. [`?model=Qwen/Qwen4-35B-A3B&users=8&hw=own-rtx5090`](https://ai-hardware.romansklenar.cz/?model=Qwen/Qwen4-35B-A3B&users=8&hw=own-rtx5090). Parameters are the ids of the form fields, so links can be written by hand. Pasted models and very long links are compressed into `?s=…` in the browser, no external shortener is involved (`site/share.js`).
 - **Payback.** When owned hardware pays off against renting and hosted APIs, and whether it can deliver the token volume you enter.
-- **Hardware and prices** across 124 options with region flags (🇪🇺 🇺🇸 🇨🇦 🇬🇧) and filters for region, purchase budget and speed:
+- **Hardware and prices** across more than 180 machines, instances and hosted APIs with region flags (🇪🇺 🇺🇸 🇨🇦 🇬🇧) and filters for region, purchase price, monthly cost, price per 1M tokens and speed:
   - owned: Apple Mac mini, Mac Studio and MacBook Pro (apple.com/cz), PCs with GeForce and RTX PRO GPUs, NVIDIA GB10 (DGX Spark), AMD Ryzen AI Max+ 395, multi-machine clusters;
   - rented: Hetzner, OVHcloud, Google Cloud (GPU and TPU), AWS, Azure, DigitalOcean;
   - hosted APIs: Hetzner Inference API, Amazon Bedrock, Microsoft Foundry, DigitalOcean Serverless Inference, OVHcloud AI Endpoints.
@@ -46,7 +46,7 @@ All sources and their dates are listed on the page. Estimates are indicative; ve
 
 | Path | Contents |
 |---|---|
-| `site/` | static page (`index.html`, `app.js`), compute engine (`engine.js`) and built data (`catalog.json`, `hardware.json`, `benchmarks.json`) |
+| `site/` | static page (`index.html`, `app.js`), compute engine (`engine.js`), shareable links (`share.js`) and built data (`catalog.json`, `hardware.json`, `benchmarks.json`) |
 | `scripts/` | data fetching (Hugging Face, Epoch AI, LMArena, CNB), build and calibration |
 | `tests/` | tests of the compute engine against hand-computed values, run by `make check` and CI |
 | `docs/` | [how the calibration works](docs/calibration.md), screenshots |
@@ -60,7 +60,7 @@ Tool versions are pinned in `mise.toml` (Python 3.13.18, Node.js 24.24.0) and lo
 ```sh
 make help       # list targets
 make refresh    # fetch models, quantizations, benchmarks, rates and prices, build data and recalibrate
-make build      # build site/ from data/ only
+make build      # build site/ from data/ (needs data/cfg, which is not in git: run make models first)
 make prices     # fetch hardware and cloud prices only
 make check      # syntax check and engine tests
 python3 -m http.server -d site 8000   # local preview at http://localhost:8000
@@ -70,7 +70,7 @@ The optional `HF_TOKEN` environment variable raises Hugging Face API rate limits
 
 ## Automatic updates
 
-GitHub Actions runs `make refresh` every Monday, commits the refreshed data and deploys the site to GitHub Pages (also on every push to `main`). A refresh takes about half a minute because the sources are fetched in parallel. The job is capped at 20 minutes and uses the `HF_TOKEN` repository secret.
+GitHub Actions runs `make refresh` every Monday, commits the refreshed data and deploys the site to GitHub Pages (also on every push to `main`). A refresh takes one to two minutes: the sources are fetched in parallel, then the speed model is recalibrated. The job is capped at 20 minutes and uses the `HF_TOKEN` repository secret.
 
 A model with implausible data (`scripts/check_model.js`) is left out instead of blocking the refresh. Left-out models, unavailable sources and failed runs are reported in a GitHub issue named *Data refresh problems*, which closes itself after a clean run; left-out models are also listed under the model table. The build stops when more than 10 % of the models fail.
 

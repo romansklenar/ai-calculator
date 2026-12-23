@@ -18,9 +18,8 @@ const SCEN_FIELDS = new Set(['quant', 'ctx', 'users', 'kv', 'prompt', 'out', 'ca
 const DRAW_ONLY = new Set(['onlyfit', 'onlyfast']);
 
 // Static options right away so saved values can be restored
-$('quant').innerHTML = QUANTS.map(q => `<option value="${q.id}">${esc(q.name)}</option>`).join('');
-$('ctx').innerHTML = CTX.map(c => `<option value="${c}">${c >= 1048576 ? '1M' : (c / 1024) + 'k'} tokenů</option>`).join('');
-$('quant').value = 'q4'; $('ctx').value = '32768';
+$('quant').innerHTML = QUANTS.map(q => `<option value="${q.id}"${q.id === 'q4' ? ' selected' : ''}>${esc(q.name)}</option>`).join('');
+$('ctx').innerHTML = CTX.map(c => `<option value="${c}"${c === 32768 ? ' selected' : ''}>${c >= 1048576 ? '1M' : (c / 1024) + 'k'} tokenů</option>`).join('');
 const midEl = Object.assign(document.createElement('input'), { type: 'hidden', id: 'mid' }); // restores the selection after a new page version
 document.body.append(midEl);
 
@@ -44,28 +43,38 @@ const CALCS = [
   ['llm-mem', 'https://pypi.org/project/llm-mem/', 'CLI (Python)', 'Načte config z Hubu, váhy + KV cache', 'Bez HW doporučení a cen'],
   ['hf-vram-calc', 'https://pypi.org/project/hf-vram-calc/', 'CLI (Python)', 'Navrhne tensor/pipeline paralelismus, export do JSON', 'Bez cen, bez Apple'],
   ['Flavio Copes LLM VRAM', 'https://flaviocopes.com/tools/llm-vram/', 'Web', 'Váhy, KV cache a režie, jednoduché', 'Autor sám uvádí, že nepočítá s GQA ani MLA'],
-  ['Tato kalkulačka', '#vysledek', 'Web', 'Typy vrstev z configu (full / sliding / lineární / MLA / komprese DeepSeek V4), skutečné velikosti kvantizací, rychlost kalibrovaná na benchmarcích, ceny Apple CZ, Hetzner, GCP, API, software', 'Pevný katalog, jiné modely přes vložený config.json']
+  ['Tato kalkulačka', '#vysledek', 'Web', 'Typy vrstev z configu (full / sliding / lineární / MLA / komprese DeepSeek V4), skutečné velikosti kvantizací, rychlost kalibrovaná na benchmarcích, ceny Apple CZ, Hetzner, GCP, API, software', 'Rychlost je odhad z publikovaných měření, část cen se udržuje ručně']
 ];
 $('calcs').tBodies[0].innerHTML = CALCS.map(c => `<tr><td><a href="${esc(c[1])}">${esc(c[0])}</a></td><td>${esc(c[2])}</td><td>${esc(c[3])}</td><td>${esc(c[4])}</td></tr>`).join('');
 $('tabs').innerHTML = GROUPS.map(([k, n]) => `<button type="button" class="ghost" data-g="${k}" aria-pressed="${k === 'all'}">${n}</button>`).join('');
 
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const scen = () => ({
-  ctx: +$('ctx').value, users: Math.max(1, +$('users').value || 1), kvBytes: +$('kv').value,
-  prompt: Math.max(1, +$('prompt').value || 1), wired: $('wired').checked, fill: 0.5,
-  spec: $('spec').value === '1', out: Math.max(1, +$('out').value || 500), cached: Math.min(100, Math.max(0, +$('cached').value || 0)) / 100
+  ctx: +$('ctx').value, users: clamp(Math.round(+$('users').value) || 1, 1, 10000), kvBytes: +$('kv').value,
+  prompt: clamp(+$('prompt').value || 1, 1, +$('ctx').value), wired: $('wired').checked, fill: 0.5,
+  spec: $('spec').value === '1', out: Math.max(1, +$('out').value || 500), cached: clamp(+$('cached').value || 0, 0, 100) / 100
 });
 const tpsMin = () => Math.max(1, +$('tpsMin').value || 60);
 // Cost inputs are read once per computation. Rate fields are optional: empty = current rate (CNB or web refresh).
 function costs() {
   const rate = Object.fromEntries(CURS.map(c => [c, +$(c.toLowerCase()).value > 0 ? +$(c.toLowerCase()).value : HW.rates[c]]));
   return {
-    rate, vat: $('vat').value === '1', hours: +$('hours').value, util: Math.max(1, +$('util').value || 30) / 100,
-    amort: Math.max(1, +$('amort').value || 36), kwh: +$('kwh').value || 0, tin: +$('tin').value || 0, tout: +$('tout').value || 0
+    rate, vat: $('vat').value === '1', hours: +$('hours').value, util: clamp(+$('util').value || 30, 1, 100) / 100,
+    amort: Math.max(1, +$('amort').value || 36), kwh: Math.max(0, +$('kwh').value || 0), tin: Math.max(0, +$('tin').value || 0), tout: Math.max(0, +$('tout').value || 0)
   };
 }
 // Rental rate per month or hour (CZK) for the column and sorting
 const rentRate = (cs, h, u) => h.rent.month ? { v: netKc(cs, h.rent.month * u, h.rent.cur, false), unit: '/měs.' } : { v: netKc(cs, h.rent.hour * u, h.rent.cur, false), unit: '/h' };
 
+// Adds a model from Hugging Face, a pasted config or a link and returns the entry to select. It never replaces a catalog model:
+// the same id from Hugging Face selects the catalog entry, other data under that id get a different name.
+function addEntry(e) {
+  const known = CAT.find(x => x.id === e.id && !x.custom);
+  if (known && e.hf) return known;
+  if (known) e = { ...e, id: e.id + ' (upravený)' };
+  CAT = [e, ...CAT.filter(x => x.id !== e.id)];
+  return e;
+}
 function pickModel(entry) {
   model = { entry, m: modelFromEntry(entry) };
   $('q').value = entry.id; midEl.value = entry.id; store.set('model', entry.custom ? entry : entry.id);
@@ -96,7 +105,7 @@ function drawList() {
 
 // ---- Live Hugging Face access (only outside the artifact sandbox, where the page can reach HF) ----
 const HF = 'https://huggingface.co';
-const HF_ID = /^[\w.-]+\/[\w.-]+$/;
+const HF_ID = MODEL_ID; // share.js
 let LIVE = false;
 async function liveSearch(s) {
   const seq = ++liveSeq;
@@ -126,7 +135,7 @@ async function fetchHfEntry(id) {
 }
 async function chooseLive(id) {
   $('q').value = 'Načítám ' + id + '…';
-  try { const e = await fetchHfEntry(id); CAT = [e, ...CAT.filter(x => x.id !== id)]; pickModel(e); }
+  try { pickModel(addEntry(await fetchHfEntry(id))); }
   catch (err) { $('q').value = model?.entry.id || ''; $('perr').textContent = 'Model se nepodařilo načíst: ' + err.message; $('custWrap')?.setAttribute('open', ''); }
 }
 // Detects whether the page can reach HF (blocked by the artifact sandbox) and adjusts the UI
@@ -155,14 +164,14 @@ $('q').addEventListener('blur', () => setTimeout(() => { close(); if (model && !
 // Custom model
 $('hfid').addEventListener('input', () => {
   const id = $('hfid').value.trim();
-  $('hflinks').innerHTML = /^[\w.-]+\/[\w.-]+$/.test(id)
+  $('hflinks').innerHTML = HF_ID.test(id)
     ? `<a href="https://huggingface.co/${esc(id)}/raw/main/config.json">1. config.json</a> · <a href="https://huggingface.co/api/models/${esc(id)}?expand[]=safetensors">2. API (parametry)</a> · <a href="https://huggingface.co/${esc(id)}">stránka modelu</a>`
     : 'Odkazy se objeví po zadání ID.';
 });
 $('pfetch').addEventListener('click', async () => {
   $('perr').textContent = '';
   const id = $('hfid').value.trim();
-  try { $('perr').textContent = 'Načítám…'; const e = await fetchHfEntry(id); CAT = [e, ...CAT.filter(x => x.id !== id)]; pickModel(e); $('perr').textContent = 'Načteno: ' + id + (e.st ? '' : ' (počet parametrů odhadnut z configu)'); }
+  try { $('perr').textContent = 'Načítám…'; const e = addEntry(await fetchHfEntry(id)); pickModel(e); $('perr').textContent = 'Načteno: ' + id + (e.st ? '' : ' (počet parametrů odhadnut z configu)'); }
   catch (err) { $('perr').textContent = 'Nepodařilo se načíst: ' + err.message; }
 });
 $('pload').addEventListener('click', () => {
@@ -175,9 +184,9 @@ $('pload').addEventListener('click', () => {
     const id = $('hfid').value.trim() || 'vlastní model';
     const entry = { id, c: trimConfig(cfg), st, ov, meta: {}, custom: true };
     if (!isUsableModel(normalize(entry.c, st, id, ov))) throw new Error('V configu chybí num_hidden_layers nebo hidden_size.');
-    CAT = [entry, ...CAT.filter(x => x.id !== id)];
-    pickModel(entry);
-    $('perr').textContent = 'Načteno: ' + id + (st ? '' : ' (počet parametrů odhadnut z configu)');
+    const added = addEntry(entry);
+    pickModel(added);
+    $('perr').textContent = 'Načteno: ' + added.id + (st ? '' : ' (počet parametrů odhadnut z configu)');
     $('vysledek').scrollIntoView();
   } catch (err) { $('perr').textContent = 'Nepodařilo se načíst: ' + err.message; }
 });
@@ -189,23 +198,24 @@ function fmtSupported(q, h) {
   if (h.kind === 'apple' || (h.vendor === 'amd' && !h.rocm)) return !q.vllm || q.id === 'native' || q.id === 'bf16';
   return q.need !== 'fp4' || !!h.fp4;
 }
-// Purchase price cap (CZK, with/without VAT as selected); empty = no limit. Does not apply to rentals or APIs.
+// Price caps (CZK, with/without VAT as selected); empty = no limit. Compared as displayed, so a row showing 35 Kč passes a cap of 35.
+// maxBuy applies to owned hardware only, maxMonth and maxTok to everything including rentals and APIs.
 const capOf = id => +$(id).value > 0 ? +$(id).value : Infinity;
 const maxBuy = () => capOf('maxBuy');
-// Caps on the monthly cost and on the price per 1M tokens apply to everything, including rentals and APIs
-// (compared as displayed, so a row showing 35 Kč passes a cap of 35).
 const asShown = x => x == null ? Infinity : x < 10 ? Math.round(x * 100) / 100 : Math.round(x);
+const overBuy = (cs, h, units = 1) => h.buy > 0 && asShown(netKc(cs, h.buy * units, 'CZK', h.buyVat)) > maxBuy();
 const withinCaps = r => asShown(r.month) <= capOf('maxMonth') && asShown(r.per1M) <= capOf('maxTok');
 function evalHw(m, q, s, mem, cs) {
-  const out = [], cap = maxBuy();
+  const out = [];
   for (const h of HW.hw) {
-    if (h.buy && netKc(cs, h.buy, 'CZK', h.buyVat) > cap) continue; // a single machine already exceeds the budget
+    if (overBuy(cs, h)) continue; // a single machine already exceeds the budget
     let best = null;
     for (let u = 1; u <= (h.maxUnits || 1); u++) {
       const p = perf(m, q, s, mem, h, u);
-      if (h.buy && netKc(cs, h.buy * u, 'CZK', h.buyVat) > cap) break; // cluster exceeds the budget
+      if (overBuy(cs, h, u)) break; // cluster exceeds the budget
       if (p.fit === 'ok') { best = { h, u, p }; break; }
-      if (u === 1) best = { h, u, p }; // offload or no fit: keep a single machine if a cluster does not help
+      // nothing holds everybody: keep a single machine if it runs at all, otherwise the cluster serving the most users at once
+      if (u === 1 || (best.p.fit === 'no' || best.u > 1) && p.fit === 'queue' && p.active > (best.p.fit === 'no' ? 0 : best.p.active)) best = { h, u, p };
     }
     const c = monthly(cs, h, best.u);
     out.push({ ...best, ...c, fmtOk: fmtSupported(q, h), per1M: best.p.fit === 'no' ? null : costPer1M(c.month, best.p.tpsAgg, cs) });
@@ -245,6 +255,7 @@ const meter = t => `<span class="mt ${speedCls(t)}" title="${nf(t, 0)} z požado
 // interval in which 80 % of published measurements of similar machines fell
 const rangeTxt = r => r ? `${nf(r[0], r[0] < 10 ? 1 : 0)}–${nf(r[1], r[1] < 10 ? 1 : 0)}` : '';
 const rangeSub = r => `<div class="sub">${r.p.range1 ? rangeTxt(r.p.range1) : r.p.fit === 'off' ? 'hrubý odhad' : 'neověřeno'}</div>`;
+const perUserTxt = r => { const v = r.p.tpsAgg / (r.p.copies ? calc.s.users : r.p.active); return nf(v, v < 10 ? 1 : 0); }; // users in a queue get nothing meanwhile
 const ttftTxt = t => t == null || !isFinite(t) ? '–' : t < 1 ? nf(t * 1000, 0) + ' ms' : nf(t, 1) + ' s';
 const fitTxt = r => r.p.fit === 'ok' ? (r.u > 1 ? `cluster ${r.u} strojů` : 'vejde se') : r.p.fit === 'queue' ? `naráz ${nf(r.p.active)} z ${nf(calc.s.users)} uživatelů` : r.p.fit === 'off' ? `offload ${nf(r.p.off * 100, 0)} % do RAM` : 'nevejde se';
 // Users served at once at the full context (more requests wait in a queue)
@@ -279,7 +290,9 @@ $('hwt').tHead.addEventListener('click', e => {
 
 // Computation (only when the model or inputs change) and rendering (also on row, group or sort selection)
 function compute() {
-  const m = model.m, q = QUANTS.find(x => x.id === $('quant').value) || QUANTS[6], s = scen(), mem = memory(m, q, s), cs = costs();
+  const m = model.m, q = QUANTS.find(x => x.id === $('quant').value) || QUANTS[6], s = scen();
+  if (q.vllm) s.kvBytes = Math.max(1, s.kvBytes); // vLLM and SGLang keep the KV cache in FP8 at best
+  const mem = memory(m, q, s), cs = costs();
   const all = evalHw(m, q, s, mem, cs);
   rows = all.filter(withinCaps).sort((a, b) => fitRank(a) - fitRank(b) || a.month - b.month);
   const cheapest = (g, test) => rows.filter(r => g.includes(r.h.group) && geoMatch(r) && test(r)).sort((a, b) => a.month - b.month)[0];
@@ -288,7 +301,7 @@ function compute() {
   const recs = [
     ['Nejlevnější vlastní', bestOf(OWNED)],
     ['Nejlevnější pronájem', bestOf(RENTED)],
-    ['Nejrychlejší vlastní HW', rows.filter(r => fitsVram(r) && OWNED.includes(r.h.group)).sort((a, b) => b.p.tps1 - a.p.tps1 || a.month - b.month)[0]],
+    ['Nejrychlejší vlastní HW', rows.filter(r => fitsVram(r) && geoMatch(r) && OWNED.includes(r.h.group)).sort((a, b) => b.p.tps1 - a.p.tps1 || a.month - b.month)[0]],
     ['Hostované API', rows.filter(r => r.api && geoMatch(r)).sort((a, b) => a.month - b.month)[0]]
   ].filter(r => r[1]);
   calc = { m, q, s, mem, cs, recs, capped: all.filter(r => (r.api || runs(r)) && !withinCaps(r)).length };
@@ -319,6 +332,7 @@ function drawModel() {
   $('facts').innerHTML = F.map(f => `<div><dt>${f[0]}</dt><dd>${f[1]}</dd></div>`).join('');
   const notes = [...m.notes];
   if (m.E) notes.push(`Rychlost generování odpovídá ~${bn(m.active)} aktivních parametrů, paměť ale musí pojmout všech ${bn(m.total)}.`);
+  if (q.vllm && +$('kv').value < 1) notes.push('vLLM a SGLang umí KV cache nejvýš v FP8, počítá se proto s ní místo Q4.');
   if (m.lin) notes.push('Hybridní attention: KV cache roste jen ve vrstvách s plnou attention, proto je dlouhý kontext levný.');
   if (q.id !== 'native' && m.fileSize && mem.W > m.fileSize * 1.05) notes.push('Zvolená přesnost je vyšší než nativní soubory: zbytečné, model je už kvantizovaný.');
   $('mNotes').textContent = notes.join(' ');
@@ -334,7 +348,7 @@ function drawPayback() {
     const span = n => n < 1 ? 'za méně než měsíc' : n <= 120 ? `za ${nf(n, n < 10 ? 1 : 0)} měsíce`.replace(/^za ([\d\s]+) měsíce$/, 'za $1 měsíců') : 'prakticky nikdy (víc než 10 let)';
     if (rent) out.push(`<li><b>Proti pronájmu</b> ${name(rent)} (${kc(rent.month)} / měs.) se ${name(own)} za ${kc(own.buy)} zaplatí <b>${span(months(rent))}</b>.${own.p.tps1 < rent.p.tps1 * 0.5 ? ` Pronájem je ale výrazně rychlejší (${nf(rent.p.tps1, 0)} proti ${nf(own.p.tps1, 0)} tok/s).` : ''}</li>`);
     if (api && api.month > 0) out.push(`<li><b>Proti API</b> ${esc(api.h.name)} (${kc(api.month)} / měs. při ${nf(cs.tin)} + ${nf(cs.tout)} mil. tokenů) se zaplatí <b>${span(months(api))}</b>. Měsíční náklady se vyrovnají zhruba při ${nf(own.month / api.month, 1)}násobku zadaného objemu.</li>`);
-    const capacity = own.p.tpsGen * 3600 * cs.hours / 1e6, load = (cs.tout / capacity) + cs.tin * 1e6 * own.p.ttft / calc.s.prompt / (3600 * cs.hours);
+    const capacity = own.p.tpsGen * 3600 * cs.hours / 1e6, load = (cs.tout / capacity) + cs.tin * 1e6 * own.p.ttft / calc.s.prompt / (own.p.copies || 1) / (3600 * cs.hours);
     if (cs.tin + cs.tout > 0) out.push(`<li><b>Kapacita:</b> zadaný objem (${nf(cs.tin)} mil. vstup, ${nf(cs.tout)} mil. výstup) vytíží ${name(own)} na ${nf(load * 100, 0)} % doby provozu${load > 1 ? ', <b>nestačí tedy</b>: potřebujete rychlejší stroj, víc strojů nebo API' : ''}.</li>`);
   }
   $('payback').innerHTML = out.length ? `<h3>Kdy se vyplatí vlastní hardware</h3><ul class="req">${out.join('')}</ul>` : '';
@@ -360,7 +374,7 @@ function draw() {
       fitBadge(r),
       usable(r) ? `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)}</span>${meter(r.p.tps1)}${rangeSub(r)}` : '–',
       usable(r) ? ttftTxt(r.p.ttft) + (s.users > 1 ? `<div class="sub">nápor ${ttftTxt(r.p.ttftMax)}</div>` : '') : '–',
-      usable(r) ? nf(r.p.tpsAgg, 0) + (s.users > 1 ? `<div class="sub">${nf(r.p.tpsAgg / (r.p.copies ? s.users : r.p.active), r.p.tpsAgg / (r.p.copies ? s.users : r.p.active) < 10 ? 1 : 0)} na uživ.</div>` : '') : '–',
+      usable(r) ? `<span title="${r.p.rangeAgg ? 'obvyklé rozmezí ' + rangeTxt(r.p.rangeAgg) : 'neověřeno'}">${nf(r.p.tpsAgg, 0)}</span>` + (s.users > 1 ? `<div class="sub">${perUserTxt(r)} na uživ.</div>` : '') : '–',
       // cluster: show the total and the per-machine breakdown so the multiplication is visible
       r.buy ? kc(r.buy) + (r.u > 1 ? `<div class="sub">${r.u}× ${kc(r.buy / r.u)}</div>` : '') : rr ? kc(rr.v) + rr.unit + (r.u > 1 ? `<div class="sub">${r.u}× ${kc(rr.v / r.u)}${rr.unit}</div>` : '') : '–',
       `<b>${kc(r.month)}</b>`,
@@ -368,7 +382,7 @@ function draw() {
     ];
     return `<tr data-id="${esc(h.id)}" class="${h.id === selHw ? 'sel' : ''}">${cells.map((c, i) => `<td class="${COLS[i][2]}" data-l="${L[i]}">${c}</td>`).join('')}</tr>`;
   }).join('') || '<tr><td colspan="9">Nic nevyhovuje. Zkuste nižší kvantizaci, kratší kontext, méně uživatelů nebo uvolněte cenové stropy a filtry.</td></tr>';
-  const capTxt = isFinite(maxBuy()) ? `Vlastní HW dražší než ${kc(maxBuy())} je skrytý (${HW.hw.filter(h => h.buy && netKc(cs, h.buy, 'CZK', h.buyVat) > maxBuy()).length} položek). ` : '';
+  const capTxt = isFinite(maxBuy()) ? `Vlastní HW dražší než ${kc(maxBuy())} je skrytý (${HW.hw.filter(h => overBuy(cs, h)).length} položek). ` : '';
   const costTxt = calc.capped ? `Kvůli stropu měsíční ceny nebo ceny za 1M tokenů je skryto ${nf(calc.capped)} položek. ` : '';
   $('hwFoot').textContent = capTxt + costTxt + `Ceny ${cs.vat ? 's DPH' : 'bez DPH'} v Kč, kurz ${HW.rates.date}: 1 € = ${nf(cs.rate.EUR, 3)} Kč, 1 $ = ${nf(cs.rate.USD, 3)} Kč. U API je Kč / 1M cena výstupních tokenů. Rychlosti jsou odhad pro generování při kontextu zaplněném z poloviny; rozmezí pod nimi pokrylo 80 % publikovaných měření na podobných strojích, při výběru proto počítejte spíš s jeho dolní hranicí; „1. token“ je čas zpracování promptu o ${nf(s.prompt)} tokenech${s.cached ? ` (${nf(s.cached * 100)} % z cache)` : ''} pro jeden požadavek, „nápor“ platí, když pošlou prompt všichni naráz. „Celkem“ je trvalá propustnost všech uživatelů včetně zpracování jejich promptů při odpovědích o ${nf(s.out)} tokenech.${s.spec ? ' Rychlosti zahrnují obvyklý zisk ze spekulativního dekódování.' : ''}` +
     (!calc.q.vllm && s.users >= 4 ? ' Zvolená kvantizace běží na llama.cpp nebo MLX. Na kartách NVIDIA a AMD Instinct zvládne víc uživatelů lépe vLLM: zvolte FP8, NVFP4 nebo AWQ.' : '');
@@ -376,12 +390,14 @@ function draw() {
 }
 
 // Software
-const repoOf = tag => { const v = model.entry.r?.[tag]?.repo; return typeof v === 'string' && /^[\w.-]+\/[\w.-]+$/.test(v) ? v : null; };
+const repoOf = tag => { const v = model.entry.r?.[tag]?.repo; return typeof v === 'string' && HF_ID.test(v) ? v : null; };
 function renderSw() {
   const r = selectedRow();
   if (!r) { $('req').innerHTML = ''; $('cmds').innerHTML = ''; return; }
   const { m, q, s, mem } = calc, h = r.h, id = MODEL_ID.test(model.entry.id) ? model.entry.id : '<model>', name = id.split('/').pop(); // goes into shell commands
   const req = [], cmds = [];
+  const slots = r.p.copies ? Math.ceil(s.users / r.p.copies) : r.p.active || s.users; // users one server instance handles at once
+  const gb10 = r.u > 1 && h.unified && h.vendor === 'nvidia' && q.vllm; // linked GB10 machines split every layer
   const created = model.entry.meta?.created ? new Date(model.entry.meta.created + 'T12:00:00') : null;
   const fresh = created && (Date.now() - created) / 864e5 < 120;
   $('swTitle').textContent = 'Software pro ' + (r.u > 1 ? r.u + '× ' : '') + h.name;
@@ -390,7 +406,7 @@ function renderSw() {
   const kvArg = s.kvBytes === 1 ? ' --cache-type-k q8_0 --cache-type-v q8_0' : s.kvBytes < 1 ? ' --cache-type-k q4_0 --cache-type-v q4_0' : '';
   const nCpuMoe = r.p.fit === 'off' && m.E ? Math.min(m.L, Math.ceil(r.p.off * m.moeL * 1.1)) : 0;
   const ngl = r.p.fit === 'off' && !m.E ? Math.max(0, Math.floor(m.L * (1 - r.p.off) * 0.95)) : 99;
-  const llama = (bin = 'llama-server') => `${bin} -hf ${gg}:${ggufQ} \\\n  -c ${ctx * s.users} -np ${s.users} -ngl ${ngl} -fa on${nCpuMoe ? ' --n-cpu-moe ' + nCpuMoe : ''}${kvArg} --jinja --port 8080`;
+  const llama = (bin = 'llama-server') => `${bin} -hf ${gg}:${ggufQ} \\\n  -c ${ctx * slots} -np ${slots} -ngl ${ngl} -fa on${nCpuMoe ? ' --n-cpu-moe ' + nCpuMoe : ''}${kvArg} --jinja --port 8080`;
   const ollama = ['Ollama', `ollama run hf.co/${gg}:${ggufQ}`];
   const disk = `Disk: NVMe, min. ${gb((h.kind === 'apple' || h.vendor === 'amd' ? 0 : m.fileSize || 0) + mem.W * 1.2)} volného místa.`;
   for (const n of h.swNotes || []) req.push(esc(n));
@@ -401,26 +417,27 @@ function renderSw() {
     if (a.endpoint) cmds.push(['curl', `curl ${a.endpoint}/chat/completions \\\n  -H "Authorization: Bearer $API_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model": "…", "messages": [{"role": "user", "content": "Ahoj"}]}'`]);
     if (a.endpoint) cmds.push(['Python (OpenAI SDK)', `from openai import OpenAI\nclient = OpenAI(base_url="${a.endpoint}", api_key="…")\nr = client.chat.completions.create(model="…", messages=[{"role": "user", "content": "Ahoj"}])`]);
   } else if (h.kind === 'apple') {
-    const bits = q.mlx || 8, mlx = repoOf('mlx' + bits) || repoOf('mlx4') || repoOf('mlx8');
+    // MLX has 4bit and 8bit builds; the other GGUF sizes run on llama.cpp only, so the command matches the computed memory
+    const bits = q.id === 'q8' ? 8 : q.id === 'q4' ? 4 : 0, full = q.id === 'bf16' || q.id === 'native', mlx = bits ? repoOf('mlx' + bits) : full ? id : null;
     req.push(`macOS 26 (Tahoe) nebo novější, čip ${esc(h.chip || 'Apple Silicon')}.`);
     req.push(`Runtime: <b>MLX</b> (<code>mlx-lm</code>${m.vision ? ', pro obraz <code>mlx-vlm</code>' : ''}) je na Macu nejrychlejší. Alternativy jsou <b>llama.cpp</b>, <b>LM Studio</b> a <b>Ollama</b> s GGUF.`);
-    req.push(`Formát: MLX ${bits}bit (mlx-community) nebo GGUF ${ggufQ}. FP8, NVFP4 a AWQ na Macu nefungují.`);
+    req.push(`Formát: ${bits ? `MLX ${bits}bit (mlx-community) nebo ` : full ? 'původní váhy v MLX nebo ' : ''}GGUF ${ggufQ}${bits || full ? '' : ' v llama.cpp (MLX tuto velikost nemá)'}. FP8, NVFP4 a AWQ na Macu nefungují.`);
     if (mem.need > usableBytes(h, r.u)) req.push(`Model potřebuje víc než výchozích 75 % paměti: <code>sudo sysctl iogpu.wired_limit_mb=${Math.round(h.mem * 0.9 * 1024)}</code> (platí do restartu).`);
     if (r.u > 1) req.push(`Cluster ${r.u} Maců: propojení Thunderbolt 5, distribuovaná inference přes <code>mlx.launch</code> / exo nebo llama.cpp RPC.`);
     req.push(disk);
-    cmds.push(mlx ? ['MLX server (OpenAI API na portu 8080)', `pip install -U mlx-lm${m.vision ? ' mlx-vlm' : ''}\nmlx_lm.server --model ${mlx} --port 8080`]
+    if (mlx || bits) cmds.push(mlx ? ['MLX server (OpenAI API na portu 8080)', `pip install -U mlx-lm${m.vision ? ' mlx-vlm' : ''}\nmlx_lm.server --model ${mlx} --port 8080`]
       : ['MLX server · MLX verze nenalezena, převod', `pip install -U mlx-lm\nmlx_lm.convert --hf-path ${id} -q --q-bits ${bits} --mlx-path ./${name}-mlx\nmlx_lm.server --model ./${name}-mlx --port 8080`]);
     cmds.push(['llama.cpp', `brew install llama.cpp\n${llama()}`], ollama);
   } else if (h.kind === 'tpu') {
     req.push('Google Cloud TPU VM nebo GKE s TPU node poolem, image <code>vllm/vllm-tpu</code> (případně SGLang/JAX).');
     req.push('Váhy BF16 nebo FP8 (TPU7x). GGUF, AWQ a NVFP4 na TPU nefungují.');
     if (fresh) req.push(`Model je nový (${esc(csDate(model.entry.meta.created))}), ověřte podporu architektury <code>${esc(m.type)}</code> ve vLLM TPU.`);
-    cmds.push(['vLLM na TPU', `docker run --privileged --net host --shm-size=16G vllm/vllm-tpu:latest \\\n  vllm serve ${id} --tensor-parallel-size ${h.n * r.u} --max-model-len ${ctx} --max-num-seqs ${r.p.copies ? Math.ceil(s.users / r.p.copies) : r.p.active}`]);
+    cmds.push(['vLLM na TPU', `docker run --privileged --net host --shm-size=16G vllm/vllm-tpu:latest \\\n  vllm serve ${id} --tensor-parallel-size ${h.n * r.u} --max-model-len ${ctx} --max-num-seqs ${slots}`]);
   } else if (h.kind === 'npu') {
     req.push('AWS Neuron SDK (Inferentia2) a vLLM s backendem Neuron (Deep Learning AMI / kontejner Neuron DLC). Model se předem kompiluje pro Neuron, podporované jsou hlavně rozšířené architektury.');
     req.push('Váhy BF16. GGUF, AWQ, FP8 a NVFP4 na Inferentii nefungují.');
     if (fresh) req.push(`Model je nový (${esc(csDate(model.entry.meta.created))}), ověřte podporu architektury <code>${esc(m.type)}</code> v Neuron SDK.`);
-    cmds.push(['vLLM na Inferentii (Neuron)', `vllm serve ${id} --device neuron --tensor-parallel-size ${h.n * 2} --max-model-len ${ctx} --max-num-seqs ${r.p.copies ? Math.ceil(s.users / r.p.copies) : r.p.active}`]);
+    cmds.push(['vLLM na Inferentii (Neuron)', `vllm serve ${id} --device neuron --tensor-parallel-size ${h.n * 2} --max-model-len ${ctx} --max-num-seqs ${slots}`]);
   } else if (h.vendor === 'amd' && !h.rocm) {
     req.push(`Runtime: <b>llama.cpp</b> s backendem Vulkan (nejspolehlivější) nebo ROCm, případně <b>LM Studio</b> / <b>Ollama</b>. Formát GGUF ${ggufQ}. vLLM a FP8/NVFP4 tu nemají smysl.`);
     if (r.u > 1) req.push('Dva stroje: llama.cpp RPC (<code>rpc-server</code>) přes 5–10 GbE / USB4, rychlost klesne.');
@@ -443,7 +460,8 @@ function renderSw() {
     if (m.mla) req.push('MLA attention: vLLM/SGLang používají FlashMLA (Hopper/Blackwell), na starších GPU pomalejší Triton backend.');
     if (m.lin) req.push(`Hybridní lineární attention vyžaduje aktuální vLLM/SGLang. V llama.cpp ověřte podporu typu <code>${esc(m.type)}</code>.`);
     if (m.vision) req.push('Model zpracuje i obrázky: v llama.cpp je potřeba soubor <code>mmproj</code>, ve vLLM <code>--limit-mm-per-prompt</code>.');
-    if (r.u > 1) req.push(`Víc strojů (${r.u}): síť 200–400 Gb/s s RDMA (InfiniBand/RoCE, na GCP GPUDirect), vLLM s Ray nebo SGLang multi-node.`);
+    if (gb10) req.push(`${r.u} stroje spojené přes ConnectX-7, vLLM s Ray rozdělí každou vrstvu mezi všechny (<code>--tensor-parallel-size ${r.u}</code>). S llama.cpp se sečte jen paměť, rychlost neporoste.`);
+    else if (r.u > 1) req.push(`Víc strojů (${r.u}): síť 200–400 Gb/s s RDMA (InfiniBand/RoCE, na GCP GPUDirect), vLLM s Ray nebo SGLang multi-node.`);
     else if (r.p.copies) req.push(`Model se vejde na jednu kartu: spusťte na každé z ${h.n} GPU samostatnou kopii (<code>--gpus device=0</code>, <code>1</code>… a jiný port) a před ně dejte load balancer (nginx, LiteLLM). Víc uživatelů tak obslouží rychleji než model rozdělený mezi karty.`);
     else if (h.n > 1) req.push(r.p.engine === 'vllm' ? `Tensor parallel přes ${h.n} GPU (<code>--tensor-parallel-size ${h.n}</code>).${h.link === 'pcie' ? ' Karty jsou propojené jen přes PCIe, zrychlení při více uživatelích je proto malé.' : ''}` : `llama.cpp rozdělí vrstvy mezi ${h.n} GPU: sečte se paměť, rychlost zůstane na úrovni jedné karty.`);
     req.push(disk);
@@ -451,7 +469,7 @@ function renderSw() {
       const repo = q.repo ? (repoOf(q.repo) || (q.id === 'fp8' ? id : `<${q.repo.toUpperCase()} repo pro ${name}>`)) : id;
       const qArg = q.id === 'fp8' && !repoOf('fp8') ? ' \\\n  --quantization fp8' : '';
       const docker = h.rocm ? 'docker run --device /dev/kfd --device /dev/dri --group-add video --ipc=host -p 8000:8000 \\\n  -v ~/.cache/huggingface:/root/.cache/huggingface \\\n  rocm/vllm:latest vllm serve \\\n' : `docker run --gpus ${r.p.copies ? 'device=0' : 'all'}` + ' --ipc=host -p 8000:8000 \\\n  -v ~/.cache/huggingface:/root/.cache/huggingface \\\n  vllm/vllm-openai:latest \\\n';
-      cmds.push([h.rocm ? 'vLLM na ROCm (OpenAI API na portu 8000)' : 'vLLM (OpenAI API na portu 8000)', `${docker}  --model ${repo} \\\n  --tensor-parallel-size ${r.p.copies ? 1 : h.n} ${r.u > 1 ? `--pipeline-parallel-size ${r.u} ` : ''}--max-model-len ${ctx} --max-num-seqs ${r.p.copies ? Math.ceil(s.users / r.p.copies) : r.p.active} \\\n  --gpu-memory-utilization 0.92${s.kvBytes <= 1 ? ' --kv-cache-dtype fp8' : ''}${qArg}`]);
+      cmds.push([h.rocm ? 'vLLM na ROCm (OpenAI API na portu 8000)' : 'vLLM (OpenAI API na portu 8000)', `${docker}  --model ${repo} \\\n  --tensor-parallel-size ${gb10 ? r.u : r.p.copies ? 1 : h.n} ${r.u > 1 && !gb10 ? `--pipeline-parallel-size ${r.u} ` : ''}--max-model-len ${ctx} --max-num-seqs ${slots} \\\n  --gpu-memory-utilization 0.92${s.kvBytes <= 1 ? ' --kv-cache-dtype fp8' : ''}${qArg}`]);
     }
     cmds.push([q.gguf ? 'llama.cpp' : `llama.cpp (alternativa s GGUF ${ggufQ})`, llama()]);
   }
@@ -537,6 +555,7 @@ function saveInputs() { if (!restoring) store.set('inputs', Object.fromEntries(p
 function restoreInputs(saved) {
   if (!saved || typeof saved !== 'object') return;
   restoring = true;
+  for (const o of $('ctx').options) o.disabled = false; // limited to the previous model; pickModel limits them again
   for (const e of persistable()) {
     if (!(e.id in saved)) continue;
     const v = saved[e.id];
@@ -555,17 +574,16 @@ async function prefsDoc() {
   const id = await user?.id?.().catch?.(() => null);
   return db && id ? db.doc(`data/users/${id}/prefs`) : null;
 }
-async function savePrefs() { if (!prefsLoaded) return; try { await (await prefsDoc())?.set({ v: JSON.stringify(MEM), at: new Date().toISOString() }); } catch { } }
-async function loadPrefs() {
-  if (LS_OK) return false;
-  setTimeout(() => { prefsLoaded = true; }, 12000); // start saving later even if the db never answers
-  try {
-    const s = await withTimeout((await prefsDoc())?.get(), 10000);
-    if (!s?.exists) return false;
-    Object.assign(MEM, JSON.parse(s.data().v || '{}'));
-    return true;
-  } catch { return false; } finally { prefsLoaded = true; }
+async function readPrefs() { // merges the stored record under the settings made meanwhile; throws when the db does not answer
+  const doc = await prefsDoc(), s = doc && await withTimeout(doc.get(), 10000);
+  if (!s) throw new Error('db unavailable');
+  if (s.exists) Object.assign(MEM, { ...JSON.parse(s.data().v || '{}'), ...MEM });
+  prefsLoaded = true;
+  return !!s.exists;
 }
+// never saves over a record that could not be read
+async function savePrefs() { try { if (!prefsLoaded) await readPrefs(); await (await prefsDoc()).set({ v: JSON.stringify(MEM), at: new Date().toISOString() }); } catch { } }
+async function loadPrefs() { if (LS_OK) return false; try { return await readPrefs(); } catch { return false; } }
 
 // Markdown export of the page: all rows, not only the visible ones
 addEventListener('claude:export', e => e.detail?.setRows?.('#hwt', rows.map(r => ({ Hardware: (r.u > 1 ? r.u + '× ' : '') + r.h.name, Popis: r.h.sub || '', Region: geoOf(r).map(g => (GEO[g] || GEO['?'])[1]).join(', '), 'Vejde se': r.api ? 'API' : fitTxt(r), 'tok/s 1 uživ.': r.api ? '' : nf(r.p.tps1, 1), 'Kč/měsíc': nf(r.month, 0), 'Kč/1M tok.': r.per1M == null ? '' : nf(r.per1M, 2), Zdroj: r.h.src || '' }))));
@@ -583,8 +601,8 @@ const PRICE = {
 const fieldOf = x => x.buy ? 'buy' : x.rent?.month ? 'month' : 'hour';
 const ASK = {
   buy: x => 'retail price in the Czech Republic in CZK incl. VAT' + (x.group === 'own' ? ' of the GPU card or complete system named (cheapest common offer, e.g. zbozi.cz, alza.cz)' : ' on apple.com/cz'),
-  month: x => `monthly price in EUR excl. VAT on ${x.group === 'ovh' ? 'ovhcloud.com' : 'hetzner.com'}`,
-  hour: x => `on-demand (pay-as-you-go) Linux price of the whole instance/VM in USD per hour on ${({ gcp: 'Google Cloud', aws: 'AWS EC2', azure: 'Microsoft Azure', do: 'DigitalOcean', ovh: 'OVHcloud Public Cloud' })[x.group] || 'the provider'}, region as given (GPU + vCPU + RAM)`
+  month: x => `monthly price in ${x.rent.cur} excl. VAT on ${x.group === 'ovh' ? 'ovhcloud.com' : 'hetzner.com'}`,
+  hour: x => `on-demand (pay-as-you-go) Linux price of the whole instance/VM in ${x.rent.cur} per hour, excl. VAT, on ${({ gcp: 'Google Cloud', aws: 'AWS EC2', azure: 'Microsoft Azure', do: 'DigitalOcean', ovh: 'OVHcloud Public Cloud' })[x.group] || 'the provider'}, region as given (GPU + vCPU + RAM)`
 };
 function refItems(g) {
   if (g === 'api') return HW.api.map(a => ({ id: 'api:' + a.provider + ':' + a.name, label: `${a.provider}: ${a.name}`, field: 'api', cur: a.cur, cur0: { pin: a.pin, pout: a.pout }, src: a.src, ask: `price per 1M input tokens and per 1M output tokens, ${a.cur} excl. VAT, ${a.name}` }));
@@ -603,24 +621,27 @@ function applyOverrides(o) {
   for (const [id, v] of Object.entries(items)) {
     if (!v || typeof v !== 'object') continue;
     if (id.startsWith('api:')) { const a = HW.api.find(x => 'api:' + x.provider + ':' + x.name === id); if (a && sane(+v.pin, a.pin) && sane(+v.pout, a.pout)) { a.pin = +v.pin; a.pout = +v.pout; } continue; }
-    const x = HW.hw.find(h => h.id === id), p = PRICE[v.field];
+    const x = HW.hw.find(h => h.id === id), p = Object.hasOwn(PRICE, v.field) ? PRICE[v.field] : null;
     if (x && x.asOf && !(String(v.date) >= x.asOf)) continue; // the weekly refresh has a newer price
     if (x && p && sane(+v.value, p.get(x))) p.set(x, +v.value);
   }
+  const isoOf = d => String(d || '').split('.').map(x => x.trim().padStart(2, '0')).reverse().join('-'); // '3.12.2026' -> '2026-12-03'
+  const freshRates = isoOf(OVR?.rates?.date) >= isoOf(BASE.rates.date); // otherwise the weekly refresh has newer rates
   for (const c of CURS) {
-    const v = +OVR?.rates?.[c];
+    const v = freshRates ? +OVR.rates[c] : 0;
     if (v > 0 && Math.abs(v / BASE.rates[c] - 1) < 0.25) HW.rates[c] = v;
     $(c.toLowerCase()).placeholder = nf(HW.rates[c], 3);
   }
-  if (OVR?.rates?.date) HW.rates.date = String(OVR.rates.date).slice(0, 20);
+  if (freshRates) HW.rates.date = String(OVR.rates.date).slice(0, 20);
   const n = Object.keys(items).length;
   $('refReset').hidden = !n && !OVR?.rates;
   $('refStatus').textContent = OVR?.updated ? `Ceny ${n ? `(${n} položek) ` : ''}aktualizovány z webu ${csDate(String(OVR.updated))}${OVR.shared ? ', uloženo pro všechny' : ', uloženo jen v tomto prohlížeči'}.` : '';
 }
 async function loadOverrides() {
-  const db = await useCap('db');
-  if (db) { try { const s = await withTimeout(db.doc('prices/current').get(), 10000); if (s?.exists) return { ...s.data(), shared: true }; } catch { } }
-  return store.get('ovr');
+  const db = await useCap('db'), own = store.get('ovr');
+  let shared = null;
+  if (db) { try { const s = await withTimeout(db.doc('prices/current').get(), 10000); if (s?.exists) shared = { ...s.data(), shared: true }; } catch { } }
+  return shared && !(String(own?.updated || '') > String(shared.updated || '')) ? shared : own; // the newer of the two
 }
 // Only the owner and editors may write the shared db (db rules); others save to their browser only.
 async function saveOverrides(o) {
@@ -795,7 +816,8 @@ function applyStored() {
 
 // ---- Shareable link (format and validation in share.js) ----
 const readInput = e => e.type === 'checkbox' ? e.checked : e.value;
-const DEFAULTS = Object.fromEntries(persistable().map(e => [e.id, readInput(e)])); // fresh page, before anything is restored
+// values of a fresh page from the markup (the current ones may already be restored by the browser)
+const DEFAULTS = Object.fromEntries(persistable().map(e => [e.id, e.type === 'checkbox' ? e.defaultChecked : e.tagName === 'SELECT' ? ([...e.options].find(o => o.defaultSelected) || e.options[0]).value : e.defaultValue]));
 const PUBLIC_URL = 'https://ai-hardware.romansklenar.cz/';
 // links made in the claude.ai artifact (a private sandboxed frame) lead to the public site
 const shareBase = () => /(^|\.)romansklenar\.cz$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) ? location.origin + location.pathname : PUBLIC_URL;
@@ -819,10 +841,9 @@ async function applyShared(sh) {
   if (!store.get('mine')) store.set('mine', snapshot());
   restoreInputs({ ...DEFAULTS, ...sh.inputs }); saveInputs();
   setGroups(sh.groups || []); store.set('groups', [...groups]);
-  let entry = sh.entry || CAT.find(x => x.id === sh.model) || null, text = 'Zobrazuje se nastavení ze sdíleného odkazu.';
-  if (sh.entry) CAT.unshift(sh.entry);
-  else if (sh.model && !entry) {
-    try { entry = await withTimeout(fetchHfEntry(sh.model), 10000); if (entry) CAT.unshift(entry); } catch { }
+  let entry = sh.entry ? addEntry(sh.entry) : CAT.find(x => x.id === sh.model) || null, text = 'Zobrazuje se nastavení ze sdíleného odkazu.';
+  if (sh.model && !entry) {
+    try { entry = await withTimeout(fetchHfEntry(sh.model), 10000); if (entry) entry = addEntry(entry); } catch { }
     if (!entry) text += ` Model ${sh.model} se nepodařilo načíst, zobrazuje se jiný.`;
   }
   $('sharedTxt').textContent = text; $('sharedBar').hidden = false;
@@ -834,8 +855,7 @@ $('sharedBack').addEventListener('click', () => {
   store.set('mine', null); $('sharedBar').hidden = true;
   restoreInputs({ ...DEFAULTS, ...mine.inputs }); saveInputs();
   setGroups(mine.groups || []); store.set('groups', [...groups]);
-  const m = mine.model, own = m && typeof m === 'object' && m.c ? { ...m, c: trimConfig(m.c) } : CAT.find(x => x.id === m);
-  if (own && !CAT.some(x => x.id === own.id)) CAT.unshift(own);
+  const m = mine.model, own = m && typeof m === 'object' && m.c ? addEntry({ ...m, c: trimConfig(m.c) }) : CAT.find(x => x.id === m);
   pickModel(own || CAT.find(x => x.id === DEFAULT_MODEL) || CAT[0]);
   if (mine.selHw && rows.some(r => r.h.id === mine.selHw)) selectHw(mine.selHw);
 });
@@ -858,7 +878,7 @@ async function boot() {
   // the settings are stored now: a clean address lets later edits survive a reload
   if (location.search) { try { history.replaceState(null, '', location.pathname + location.hash); } catch { } }
   if (entry) { /* from the link */ }
-  else if (saved && typeof saved === 'object' && saved.c) { saved.c = trimConfig(saved.c); CAT.unshift(saved); entry = saved; }
+  else if (saved && typeof saved === 'object' && saved.c) entry = addEntry({ ...saved, c: trimConfig(saved.c) });
   else entry = CAT.find(x => x.id === (midEl.value || saved)) || CAT.find(x => x.id === DEFAULT_MODEL) || CAT[0];
   const sh = shared ? shared.hw : store.get('selHw');
   pickModel(entry); if (sh && rows.some(r => r.h.id === sh)) selectHw(sh);

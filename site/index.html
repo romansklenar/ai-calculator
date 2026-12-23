@@ -48,7 +48,7 @@ th.r button.th{justify-content:flex-end}
 .caps>div{display:flex;flex-direction:column;justify-content:flex-end}
 @media(max-width:760px){.caps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.caps{grid-template-columns:1fr}}
-.sp{font-weight:800}.s1{color:var(--bad)}.s2{color:var(--warn)}.s3{color:var(--ok)}
+.sp{font-weight:800}.s1{color:var(--bad)}.s2{color:var(--warn)}
 details.speed{margin-top:22px;border-top:1px solid var(--line);padding-top:8px}
 details.speed summary{cursor:pointer;font-weight:800;font-size:18px;min-height:44px;display:flex;align-items:center}
 .chks{display:flex;flex-wrap:wrap;gap:0 24px}
@@ -159,7 +159,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
     <label class="chk"><input type="checkbox" id="ftools"> Volání nástrojů (agenti)</label>
     <label class="chk"><input type="checkbox" id="fthink"> Reasoning (přemýšlení)</label>
     <label class="chk"><input type="checkbox" id="fmoe"> Jen MoE (rychlejší generování)</label>
-    <label class="chk"><input type="checkbox" id="flic"> Jen volná licence (Apache 2.0, MIT)</label>
+    <label class="chk"><input type="checkbox" id="flic"> Jen volná licence (Apache 2.0, MIT, BSD…)</label>
   </div>
   <div class="scroll"><table class="stack" id="mt"><thead><tr></tr></thead><tbody></tbody></table></div>
   <p class="small" id="mtFoot"></p>
@@ -314,7 +314,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
         <li><b>Váhy</b> = skutečná velikost souborů dané kvantizace na Hugging Face (GGUF, MLX, FP8, AWQ, NVFP4), kde existuje. Jinak všechny parametry × bity na váhu ÷ 8. U MoE se načítají všichni experti, nejen aktivní.</li>
         <li><b>KV cache</b> = tokeny kontextu × uživatelé × bajty na token. Bajty na token se počítají jen z vrstev s plnou attention. Sliding-window vrstvy drží jen okno, lineární vrstvy (Gated DeltaNet, KDA, Mamba) mají místo cache konstantní stav. U MLA (DeepSeek, Kimi, GLM) se ukládá komprimovaný latentní vektor (kv_lora_rank + rope).</li>
         <li><b>Rezerva runtime</b> = 1 GB + 6 % vah: CUDA/Metal kontext, aktivace, buffery.</li>
-        <li><b>Použitelná paměť</b>: kapacity výrobců jsou v GiB (64 GB Mac = 68,7 mld. bajtů), velikosti modelů v desítkových GB. GPU 92 % VRAM (stejně jako <code>--gpu-memory-utilization 0.92</code> v příkazu), u L4, L40S a A10 minus 6 % na ECC. Mac 75 % unified paměti, po zvýšení limitu <code>iogpu.wired_limit_mb</code> 90 %.</li>
+        <li><b>Použitelná paměť</b>: kapacity výrobců jsou v GiB (64 GB Mac = 68,7 mld. bajtů), velikosti modelů v desítkových GB. GPU, NVIDIA GB10, Strix Halo a TPU 92 % paměti (stejně jako <code>--gpu-memory-utilization 0.92</code> v příkazu), u L4, L40S a A10 minus 6 % na ECC. Mac 75 % unified paměti, po zvýšení limitu <code>iogpu.wired_limit_mb</code> 90 %.</li>
       </ul>
       <label class="chk"><input type="checkbox" id="wired"> Na Macu počítat se zvýšeným limitem GPU paměti (90 %)</label>
       <h3 style="margin-top:16px">Jak se počítá rychlost a cena</h3>
@@ -326,7 +326,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
         <li><b>Offload</b> (llama.cpp <code>--n-cpu-moe</code>): část vah v systémové RAM se čte rychlostí RAM.</li>
         <li><b>Cluster</b>: když se model nevejde na jeden stroj, kalkulačka zkusí 2–4 stejné. Paměť se sčítá. Počítače s NVIDIA GB10 a formáty pro vLLM se zrychlí (dva asi 1,7×, čtyři asi 2,8×), ostatní si vrstvy předávají postupně a běží asi o 20 % pomaleji než jeden stroj.</li>
         <li><b>Spekulativní dekódování</b>: pomocný model navrhuje tokeny dopředu a hlavní je jen kontroluje, kvalita se nemění. Počítá se s mediánem ze 159 publikovaných dvojic měření: pro jednoho uživatele asi 2,1× u dense a 1,4× u MoE modelů. S počtem uživatelů zisk mizí, u MoE s mnoha uživateli může i zpomalit. U kódu bývá vyšší, u volného textu nižší. Model k tomu potřebuje MTP vrstvy nebo pomocný model.</li>
-        <li><b>Kč / měsíc</b>: vlastní HW = cena ÷ odpis + elektřina, pronájem = hodinová sazba × hodiny (Hetzner měsíční paušál + setup ÷ odpis), API = tokeny × cena.</li>
+        <li><b>Kč / měsíc</b>: vlastní HW = cena ÷ odpis + elektřina, pronájem = hodinová sazba × hodiny (kde existuje měsíční paušál, použije se levnější varianta; k tomu setup ÷ odpis), API = tokeny × cena.</li>
         <li><b>Kč / 1M tokenů</b> = měsíční náklad ÷ (celková propustnost × hodiny × vytížení).</li>
       </ul>
       <details class="speed">

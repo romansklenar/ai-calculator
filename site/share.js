@@ -52,7 +52,7 @@ async function readShare(search, defaults) {
   const out = { model: null, entry: null, hw: null, groups: null, inputs: {} };
   // the id ends up in copyable shell commands, so nothing but a plain org/name may pass, for pasted models too
   if (MODEL_ID.test(text(raw.model) || '')) out.model = raw.model;
-  if (/^[\w./ -]+$/.test(text(raw.hw) || '')) out.hw = raw.hw;
+  out.hw = text(raw.hw) || null; // only compared with known rows
   if (text(raw.groups)) out.groups = raw.groups.split(',');
   for (const [k, d] of Object.entries(defaults)) {
     const v = Object.hasOwn(raw, k) ? text(raw[k]) : null;
@@ -60,12 +60,13 @@ async function readShare(search, defaults) {
   }
   const e = raw.entry, num = x => (typeof x === 'number' && isFinite(x) && x > 0 ? x : undefined);
   if (e && typeof e === 'object' && e.c && typeof e.c === 'object') {
-    const trim = typeof trimConfig === 'function' ? trimConfig : require('./engine.js').trimConfig;
+    const E = typeof trimConfig === 'function' ? { trimConfig, normalize, isUsableModel } : require('./engine.js');
     out.entry = {
-      id: out.model || 'vlastní model', c: trim(e.c), custom: true, meta: {},
+      id: out.model || 'vlastní model', c: E.trimConfig(e.c), custom: true, meta: {},
       st: num(e.st?.total) ? { total: e.st.total, totalFileSize: num(e.st.totalFileSize) || 0 } : null,
       ov: { ...(num(e.ov?.total) ? { total: e.ov.total } : {}), ...(num(e.ov?.active) ? { active: e.ov.active, src: 'zadáno' } : {}) }
     };
+    if (!E.isUsableModel(E.normalize(out.entry.c, out.entry.st, out.entry.id, out.entry.ov))) throw new Error('unusable model');
   }
   return out.model || out.entry || out.hw || out.groups || Object.keys(out.inputs).length ? out : null;
 }

@@ -58,7 +58,8 @@ The same GPU behaves differently under different software, so every class has it
 | `amdMoe` | relative MoE speed of AMD MI300X / MI325X |
 
 The last three rows and `nv`, `pcie` exist only in `vllm`. Constants that are not fitted: `beta` 0.95 (independence of users in
-expert selection), `ppEff` 0.8 (cluster of machines) and `cpuEff` 0.55 (RAM bandwidth when offloading).
+expert selection), `ppEff` 0.8 (cluster of machines that pass layers on), `TP_UNITS` 0.75 (linked GB10 machines with vLLM formats: speed
+grows with units^0.75), `SPEC` (speculative decoding) and `cpuEff` 0.55 (RAM bandwidth when offloading).
 
 ## 4. Fitting
 
@@ -75,7 +76,7 @@ Errors on the data used for fitting would be too optimistic. The published numbe
 left out, the coefficients are fitted on the others, and the model is then predicted. The same is done for each piece of hardware
 (`genNewHw`). `make check` fails when the error exceeds a limit, which also guards the weekly refresh.
 
-The 10th and 90th percentile of measured / predicted from this test give the interval shown under every speed on the page.
+The 10th and 90th percentile of measured / predicted from this test give the interval shown under the speed for one user (and as a tooltip of the total speed). TPU, Inferentia and offloading have none.
 
 An independent check in December 2026, before the data were added to the calibration: 352 measurements of Macs had a mean error of
 22 % (median ratio 0.99); 199 of GPUs, GB10 and Strix Halo with stock engines 29 % (22 % on GB10, 42 % on Strix Halo). Heavily
@@ -87,7 +88,7 @@ The current accuracy is printed by `make calibrate` and shown on the page under 
 
 ## 6. Limits
 
-- Weak data: Strix Halo, several GPUs over PCIe (RTX 3090 / 4090 mostly), MoE models on AMD MI300X / MI325X. No llama.cpp
+- Weak data: Strix Halo, several GPUs over PCIe (RTX 3090 / 4090 mostly), MoE models on AMD MI300X / MI325X. Few llama.cpp
   measurements with several users on discrete GPUs, no data for TPU and Inferentia.
 - Latency of a burst (`ttftMax`) is derived from the formula, not calibrated.
 - New engine versions get faster; measurements age.
