@@ -3,6 +3,7 @@
 //   compressed  ?s=<deflate + base64url of the same data as JSON>  for pasted models and links over MAX_URL characters
 // Everything read from a URL is untrusted: only known keys and short plain values pass, a model config goes through trimConfig.
 const MAX_URL = 1800; // chat apps and older proxies cut links at about 2,000 characters
+const MODEL_ID = /^\w[\w.-]*\/\w[\w.-]*$/;
 const MAX_PACKED = 20000, MAX_JSON = 200000; // limits when reading, against oversized or bomb-like input
 
 const b64url = {
@@ -49,7 +50,8 @@ async function readShare(search, defaults) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('invalid link');
   const text = v => (typeof v === 'string' && v.length <= 200 ? v : null);
   const out = { model: null, entry: null, hw: null, groups: null, inputs: {} };
-  if (/^[\w.-]+\/[\w.-]+$/.test(text(raw.model) || '') || raw.entry) out.model = text(raw.model);
+  // the id ends up in copyable shell commands, so nothing but a plain org/name may pass, for pasted models too
+  if (MODEL_ID.test(text(raw.model) || '')) out.model = raw.model;
   if (/^[\w./ -]+$/.test(text(raw.hw) || '')) out.hw = raw.hw;
   if (text(raw.groups)) out.groups = raw.groups.split(',');
   for (const [k, d] of Object.entries(defaults)) {

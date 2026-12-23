@@ -370,7 +370,7 @@ const repoOf = tag => { const v = model.entry.r?.[tag]?.repo; return typeof v ==
 function renderSw() {
   const r = selectedRow();
   if (!r) { $('req').innerHTML = ''; $('cmds').innerHTML = ''; return; }
-  const { m, q, s, mem } = calc, h = r.h, id = model.entry.id, name = id.split('/').pop();
+  const { m, q, s, mem } = calc, h = r.h, id = MODEL_ID.test(model.entry.id) ? model.entry.id : '<model>', name = id.split('/').pop(); // goes into shell commands
   const req = [], cmds = [];
   const created = model.entry.meta?.created ? new Date(model.entry.meta.created + 'T12:00:00') : null;
   const fresh = created && (Date.now() - created) / 864e5 < 120;
