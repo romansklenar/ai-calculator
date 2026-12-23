@@ -42,7 +42,12 @@ th.r button.th{justify-content:flex-end}
 .bs small{font-weight:500;color:var(--mute)}
 #mt tbody tr.sel{outline:2px solid var(--ink);outline-offset:-2px}
 .upd{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:18px}
+.upd[hidden]{display:none}
 .upd>div{min-width:200px}
+.caps{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:14px}
+.caps>div{display:flex;flex-direction:column;justify-content:flex-end}
+@media(max-width:760px){.caps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.caps{grid-template-columns:1fr}}
 .sp{font-weight:800}.s1{color:var(--bad)}.s2{color:var(--warn)}.s3{color:var(--ok)}
 details.speed{margin-top:22px;border-top:1px solid var(--line);padding-top:8px}
 details.speed summary{cursor:pointer;font-weight:800;font-size:18px;min-height:44px;display:flex;align-items:center}
@@ -198,6 +203,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
     <div><label for="prompt">Délka promptu (tokeny)</label><input id="prompt" type="number" min="1" value="4000"></div>
     <div><label for="out">Délka odpovědi (tokeny)</label><input id="out" type="number" min="1" value="500"></div>
     <div><label for="cached">Prompt z cache (%)</label><input id="cached" type="number" min="0" max="100" value="0"></div>
+    <div><label for="spec">Spekulativní dekódování</label><select id="spec"><option value="0">vypnuto</option><option value="1">zapnuto (MTP, DFlash)</option></select></div>
     <div><label for="tpsMin">Požadovaná rychlost (tok/s)</label><input id="tpsMin" type="number" min="1" value="60"></div>
   </div>
   <div class="hero">
@@ -226,19 +232,23 @@ code{overflow-wrap:anywhere;font-size:.92em}
   <h2>Hardware a ceny</h2>
   <p class="lead">Řazení změníte kliknutím na záhlaví sloupce. Kliknutím na řádek zobrazíte software a příkazy pro daný stroj.</p>
   <div class="grid ctl">
-    <div><label for="maxBuy">Max. pořizovací cena (Kč)</label><input id="maxBuy" type="number" min="0" step="1000" placeholder="bez omezení"></div>
     <div><label for="hours">Provoz</label><select id="hours"><option value="730">Nonstop (730 h/měs.)</option><option value="352">16 h denně (352 h)</option><option value="176">Pracovní doba (176 h)</option><option value="40">Občasně (40 h)</option></select></div>
     <div><label for="util">Vytížení v provozu (%)</label><input id="util" type="number" min="1" max="100" value="30"></div>
     <div><label for="amort">Odpis HW (měsíce)</label><input id="amort" type="number" min="1" value="36"></div>
     <div><label for="kwh">Elektřina (Kč/kWh)</label><input id="kwh" type="number" min="0" step="0.1" value="6"></div>
-    <div><label for="vat">Ceny</label><select id="vat"><option value="0">Bez DPH</option><option value="1">S DPH 21 %</option></select></div>
     <div><label for="eur">Kurz EUR (Kč)</label><input id="eur" type="number" step="0.001"></div>
     <div><label for="usd">Kurz USD (Kč)</label><input id="usd" type="number" step="0.001"></div>
     <div><label for="gbp">Kurz GBP (Kč)</label><input id="gbp" type="number" step="0.001"></div>
     <div><label for="tin">API vstup (mil. tokenů/měs.)</label><input id="tin" type="number" min="0" value="200"></div>
     <div><label for="tout">API výstup (mil. tokenů/měs.)</label><input id="tout" type="number" min="0" value="20"></div>
   </div>
-  <div class="upd">
+  <div class="grid caps">
+    <div><label for="vat">Ceny</label><select id="vat"><option value="0">Bez DPH</option><option value="1">S DPH 21 %</option></select></div>
+    <div><label for="maxBuy">Max. pořizovací cena (Kč)</label><input id="maxBuy" type="number" min="0" step="1000" placeholder="bez omezení"></div>
+    <div><label for="maxMonth">Max. provozní cena (Kč / měsíc)</label><input id="maxMonth" type="number" min="0" step="100" placeholder="bez omezení"></div>
+    <div><label for="maxTok">Max. cena za 1M tok. (Kč)</label><input id="maxTok" type="number" min="0" step="1" placeholder="bez omezení"></div>
+  </div>
+  <div class="upd" id="updBox" hidden>
     <div><label for="refGroup">Aktualizovat ceny z webu</label><select id="refGroup"><option value="rates">Kurzy ČNB</option><option value="apple">Apple Mac</option><option value="own">Vlastní PC / GPU</option><option value="hetzner">Hetzner</option><option value="gcp">Google Cloud</option><option value="aws">AWS</option><option value="azure">Azure</option><option value="do">DigitalOcean</option><option value="ovh">OVHcloud</option><option value="api">Hostované API</option></select></div>
     <button id="refresh" type="button">Vyhledat aktuální ceny</button>
     <button id="refReset" type="button" class="ghost" hidden>Vrátit výchozí ceny</button>
@@ -314,7 +324,8 @@ code{overflow-wrap:anywhere;font-size:.92em}
         <li><b>Víc GPU</b>: model rozdělený mezi karty ztrácí čas synchronizací, přes PCIe výrazně víc než přes NVLink. Když se model vejde na jednu kartu a je to rychlejší, počítá se samostatná kopie na každé z nich.</li>
         <li><b>Čas do 1. tokenu</b> = délka promptu × (2 × aktivní parametry ÷ efektivní výkon + výpočet attention, který roste s délkou promptu). U MoE je zpracování promptu méně efektivní než u dense modelů. Všechny účinnosti jsou kalibrované na publikovaných měřeních, zvlášť pro každý typ hardwaru a softwaru. Pole Prompt z cache zkrátí zpracování o část, kterou server už zná (historie chatu, systémový prompt, agenti).</li>
         <li><b>Offload</b> (llama.cpp <code>--n-cpu-moe</code>): část vah v systémové RAM se čte rychlostí RAM.</li>
-        <li><b>Cluster</b>: když se model nevejde na jeden stroj, kalkulačka zkusí 2–4 stejné (Mac, DGX Spark, Strix Halo, Hetzner, 8-GPU stroje Google Cloud). Počítá se jako pipeline parallel: paměť se sčítá, rychlost generování i zpracování promptu zůstává na úrovni jednoho stroje, minus 20 % na síť.</li>
+        <li><b>Cluster</b>: když se model nevejde na jeden stroj, kalkulačka zkusí 2–4 stejné. Paměť se sčítá. Počítače s NVIDIA GB10 a formáty pro vLLM se zrychlí (dva asi 1,7×, čtyři asi 2,8×), ostatní si vrstvy předávají postupně a běží asi o 20 % pomaleji než jeden stroj.</li>
+        <li><b>Spekulativní dekódování</b>: pomocný model navrhuje tokeny dopředu a hlavní je jen kontroluje, kvalita se nemění. Počítá se s mediánem ze 159 publikovaných dvojic měření: pro jednoho uživatele asi 2,1× u dense a 1,4× u MoE modelů. S počtem uživatelů zisk mizí, u MoE s mnoha uživateli může i zpomalit. U kódu bývá vyšší, u volného textu nižší. Model k tomu potřebuje MTP vrstvy nebo pomocný model.</li>
         <li><b>Kč / měsíc</b>: vlastní HW = cena ÷ odpis + elektřina, pronájem = hodinová sazba × hodiny (Hetzner měsíční paušál + setup ÷ odpis), API = tokeny × cena.</li>
         <li><b>Kč / 1M tokenů</b> = měsíční náklad ÷ (celková propustnost × hodiny × vytížení).</li>
       </ul>

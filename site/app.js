@@ -13,8 +13,8 @@ const CURS = ['EUR', 'USD', 'GBP'];
 const CTX = [4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576];
 const GROUPS = [['all', 'Vše'], ['apple', 'Apple Mac'], ['own', 'Vlastní PC / GPU'], ['hetzner', 'Hetzner'], ['gcp', 'Google Cloud'], ['aws', 'AWS'], ['azure', 'Azure'], ['do', 'DigitalOcean'], ['ovh', 'OVHcloud'], ['api', 'Hostované API']];
 const OWNED = ['apple', 'own'], RENTED = ['hetzner', 'gcp', 'aws', 'azure', 'do', 'ovh'];
-const FIELDS = ['quant', 'ctx', 'users', 'kv', 'prompt', 'out', 'cached', 'tpsMin', 'onlyfast', 'maxBuy', 'geo', 'hours', 'util', 'amort', 'kwh', 'vat', 'eur', 'usd', 'gbp', 'tin', 'tout', 'wired', 'onlyfit'];
-const SCEN_FIELDS = new Set(['quant', 'ctx', 'users', 'kv', 'prompt', 'out', 'cached', 'wired']);
+const FIELDS = ['quant', 'ctx', 'users', 'kv', 'prompt', 'out', 'cached', 'spec', 'tpsMin', 'onlyfast', 'maxBuy', 'maxMonth', 'maxTok', 'geo', 'hours', 'util', 'amort', 'kwh', 'vat', 'eur', 'usd', 'gbp', 'tin', 'tout', 'wired', 'onlyfit'];
+const SCEN_FIELDS = new Set(['quant', 'ctx', 'users', 'kv', 'prompt', 'out', 'cached', 'spec', 'wired']);
 const DRAW_ONLY = new Set(['onlyfit', 'onlyfast']);
 
 // Static options right away so saved values can be restored
@@ -52,7 +52,7 @@ $('tabs').innerHTML = GROUPS.map(([k, n]) => `<button type="button" class="ghost
 const scen = () => ({
   ctx: +$('ctx').value, users: Math.max(1, +$('users').value || 1), kvBytes: +$('kv').value,
   prompt: Math.max(1, +$('prompt').value || 1), wired: $('wired').checked, fill: 0.5,
-  out: Math.max(1, +$('out').value || 500), cached: Math.min(100, Math.max(0, +$('cached').value || 0)) / 100
+  spec: $('spec').value === '1', out: Math.max(1, +$('out').value || 500), cached: Math.min(100, Math.max(0, +$('cached').value || 0)) / 100
 });
 const tpsMin = () => Math.max(1, +$('tpsMin').value || 60);
 // Cost inputs are read once per computation. Rate fields are optional: empty = current rate (CNB or web refresh).
@@ -190,7 +190,12 @@ function fmtSupported(q, h) {
   return q.need !== 'fp4' || !!h.fp4;
 }
 // Purchase price cap (CZK, with/without VAT as selected); empty = no limit. Does not apply to rentals or APIs.
-const maxBuy = () => +$('maxBuy').value > 0 ? +$('maxBuy').value : Infinity;
+const capOf = id => +$(id).value > 0 ? +$(id).value : Infinity;
+const maxBuy = () => capOf('maxBuy');
+// Caps on the monthly cost and on the price per 1M tokens apply to everything, including rentals and APIs
+// (compared as displayed, so a row showing 35 Kč passes a cap of 35).
+const asShown = x => x == null ? Infinity : x < 10 ? Math.round(x * 100) / 100 : Math.round(x);
+const withinCaps = r => asShown(r.month) <= capOf('maxMonth') && asShown(r.per1M) <= capOf('maxTok');
 function evalHw(m, q, s, mem, cs) {
   const out = [], cap = maxBuy();
   for (const h of HW.hw) {
@@ -272,7 +277,8 @@ $('hwt').tHead.addEventListener('click', e => {
 // Computation (only when the model or inputs change) and rendering (also on row, group or sort selection)
 function compute() {
   const m = model.m, q = QUANTS.find(x => x.id === $('quant').value) || QUANTS[6], s = scen(), mem = memory(m, q, s), cs = costs();
-  rows = evalHw(m, q, s, mem, cs).sort((a, b) => fitRank(a) - fitRank(b) || a.month - b.month);
+  const all = evalHw(m, q, s, mem, cs);
+  rows = all.filter(withinCaps).sort((a, b) => fitRank(a) - fitRank(b) || a.month - b.month);
   const cheapest = (g, test) => rows.filter(r => g.includes(r.h.group) && geoMatch(r) && test(r)).sort((a, b) => a.month - b.month)[0];
   // prefer hardware meeting the target speed, then a single machine over a cluster
   const bestOf = g => cheapest(g, r => fast(r) && fitsVram(r) && r.u === 1) || cheapest(g, r => fast(r) && fitsVram(r)) || cheapest(g, r => fitsVram(r) && r.u === 1) || cheapest(g, fitsVram) || cheapest(g, runs);
@@ -282,7 +288,7 @@ function compute() {
     ['Nejrychlejší vlastní HW', rows.filter(r => fitsVram(r) && OWNED.includes(r.h.group)).sort((a, b) => b.p.tps1 - a.p.tps1 || a.month - b.month)[0]],
     ['Hostované API', rows.filter(r => r.api && geoMatch(r)).sort((a, b) => a.month - b.month)[0]]
   ].filter(r => r[1]);
-  calc = { m, q, s, mem, cs, recs };
+  calc = { m, q, s, mem, cs, recs, capped: all.filter(r => (r.api || runs(r)) && !withinCaps(r)).length };
 }
 function render() { if (model) { compute(); drawModel(); draw(); } }
 
@@ -336,7 +342,7 @@ function draw() {
   drawPayback();
   const { recs, cs, s } = calc;
   if (!selHw || !selectedRow()) selHw = recs[0]?.[1].h.id || rows[0]?.h.id;
-  $('recs').innerHTML = recs.map(([k, r]) => `<div class="rec${r.h.id === selHw ? ' sel' : ''}" data-id="${esc(r.h.id)}" tabindex="0" role="button"><div class="k">${k}</div><div class="n">${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}</div><div class="sub">${esc(r.h.sub || '')}</div><div class="p">${kc(r.month)} / měs.</div><div class="sub">${r.api ? 'při zadaném objemu tokenů' : `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, 0)} tok/s</span> pro 1 uživatele${fast(r) ? '' : ` (požadavek ${nf(tpsMin(), 0)})`} · ${fitTxt(r)}`}</div>${r.api ? '' : meter(r.p.tps1)}</div>`).join('') || '<p>Model se nevejde na žádný hardware v číselníku.</p>';
+  $('recs').innerHTML = recs.map(([k, r]) => `<div class="rec${r.h.id === selHw ? ' sel' : ''}" data-id="${esc(r.h.id)}" tabindex="0" role="button"><div class="k">${k}</div><div class="n">${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}</div><div class="sub">${esc(r.h.sub || '')}</div><div class="p">${kc(r.month)} / měs.</div><div class="sub">${r.api ? 'při zadaném objemu tokenů' : `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, 0)} tok/s</span> pro 1 uživatele${fast(r) ? '' : ` (požadavek ${nf(tpsMin(), 0)})`} · ${fitTxt(r)}`}</div>${r.api ? '' : meter(r.p.tps1)}</div>`).join('') || `<p>${calc.capped ? 'Zadaným cenovým stropům a filtrům nic nevyhovuje.' : 'Model se nevejde na žádný hardware v číselníku.'}</p>`;
 
   const col = COLS.find(c => c[0] === sortK) || COLS.find(c => c[0] === 'month');
   const shown = rows.filter(r => (!groups.size || groups.has(r.h.group)) && geoMatch(r) && (!$('onlyfit').checked || runs(r)) && (!$('onlyfast').checked || r.api || fast(r)))
@@ -358,9 +364,10 @@ function draw() {
       r.per1M == null ? '–' : kc(r.per1M)
     ];
     return `<tr data-id="${esc(h.id)}" class="${h.id === selHw ? 'sel' : ''}">${cells.map((c, i) => `<td class="${COLS[i][2]}" data-l="${L[i]}">${c}</td>`).join('')}</tr>`;
-  }).join('') || '<tr><td colspan="9">V této skupině nic nevyhovuje. Zkuste nižší kvantizaci, kratší kontext nebo méně uživatelů.</td></tr>';
+  }).join('') || '<tr><td colspan="9">Nic nevyhovuje. Zkuste nižší kvantizaci, kratší kontext, méně uživatelů nebo uvolněte cenové stropy a filtry.</td></tr>';
   const capTxt = isFinite(maxBuy()) ? `Vlastní HW dražší než ${kc(maxBuy())} je skrytý (${HW.hw.filter(h => h.buy && netKc(cs, h.buy, 'CZK', h.buyVat) > maxBuy()).length} položek). ` : '';
-  $('hwFoot').textContent = capTxt + `Ceny ${cs.vat ? 's DPH' : 'bez DPH'} v Kč, kurz ${HW.rates.date}: 1 € = ${nf(cs.rate.EUR, 3)} Kč, 1 $ = ${nf(cs.rate.USD, 3)} Kč. U API je Kč / 1M cena výstupních tokenů. Rychlosti jsou odhad pro generování při kontextu zaplněném z poloviny; „1. token“ je čas zpracování promptu o ${nf(s.prompt)} tokenech${s.cached ? ` (${nf(s.cached * 100)} % z cache)` : ''} pro jeden požadavek, „nápor“ platí, když pošlou prompt všichni naráz. „Celkem“ je trvalá propustnost všech uživatelů včetně zpracování jejich promptů při odpovědích o ${nf(s.out)} tokenech.` +
+  const costTxt = calc.capped ? `Kvůli stropu měsíční ceny nebo ceny za 1M tokenů je skryto ${nf(calc.capped)} položek. ` : '';
+  $('hwFoot').textContent = capTxt + costTxt + `Ceny ${cs.vat ? 's DPH' : 'bez DPH'} v Kč, kurz ${HW.rates.date}: 1 € = ${nf(cs.rate.EUR, 3)} Kč, 1 $ = ${nf(cs.rate.USD, 3)} Kč. U API je Kč / 1M cena výstupních tokenů. Rychlosti jsou odhad pro generování při kontextu zaplněném z poloviny; „1. token“ je čas zpracování promptu o ${nf(s.prompt)} tokenech${s.cached ? ` (${nf(s.cached * 100)} % z cache)` : ''} pro jeden požadavek, „nápor“ platí, když pošlou prompt všichni naráz. „Celkem“ je trvalá propustnost všech uživatelů včetně zpracování jejich promptů při odpovědích o ${nf(s.out)} tokenech.${s.spec ? ' Rychlosti zahrnují obvyklý zisk ze spekulativního dekódování.' : ''}` +
     (!calc.q.vllm && s.users >= 4 ? ' Zvolená kvantizace běží na llama.cpp nebo MLX. Na kartách NVIDIA a AMD Instinct zvládne víc uživatelů lépe vLLM: zvolte FP8, NVFP4 nebo AWQ.' : '');
   renderSw();
 }
@@ -445,6 +452,7 @@ function renderSw() {
     }
     cmds.push([q.gguf ? 'llama.cpp' : `llama.cpp (alternativa s GGUF ${ggufQ})`, llama()]);
   }
+  if (s.spec && !r.api) req.push(`Spekulativní dekódování: ověřte, že model má MTP vrstvy nebo pomocný model (DFlash, EAGLE), a zapněte ho (${r.p.engine === 'vllm' ? 'vLLM <code>--speculative-config</code>' : 'llama.cpp <code>--spec-type draft-mtp</code>'}).${r.p.fit === 'off' ? ' Při offloadu do RAM se zisk nepočítá.' : ''}`);
   const note = model.entry.meta?.note;
   if (note?.text && !r.api) req.push(`${esc(note.text)}${httpsUrl(note.url) ? ` <a href="${esc(note.url)}">Návod</a>` : ''}`);
   if (!r.api) {
@@ -678,6 +686,7 @@ $('refPanel').addEventListener('click', async e => {
   await saveOverrides(o);
 });
 $('refresh').addEventListener('click', refresh);
+$('updBox').hidden = !window.claude?.use; // web search is available only inside claude.ai; the public site refreshes prices weekly
 $('refReset').addEventListener('click', async () => { await saveOverrides({ items: {}, rates: null }); $('refStatus').textContent = 'Obnoveny výchozí ceny.'; });
 
 function renderBench(B) {
