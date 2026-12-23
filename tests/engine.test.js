@@ -175,6 +175,17 @@ test('several users: KV cache limits, queueing and prompt share', () => {
   near(run({}).ttftMax, 8 * run({}).ttft, 1e-9, 'the last of 8 simultaneous prompts waits for all');
 });
 
+test('n-gram table may stay in system RAM', () => {
+  // Qwen4-35B-A3B: 10M rows of 2048 values; published llama.cpp Q4_K_M runs on one 32 GB RTX 5090 reach 169-231 tok/s
+  const m = E.modelFromEntry(entry('Qwen/Qwen4-35B-A3B')), s = scen({ ctx: 16384 }), mem = E.memory(m, Q('q4'), s);
+  assert.equal(m.ngram, 10e6 * 2048);
+  const gpu = { kind: 'gpu', vendor: 'nvidia', mem: 32, bw: 1792, tf: 419, n: 1, ram: 64 };
+  const p = E.perf(m, Q('q4'), s, mem, gpu);
+  assert.equal(p.fit, 'ok');
+  assert.ok(p.tps1 > 150 && p.tps1 < 235, `${p.tps1} tok/s`);
+  assert.equal(E.perf(m, Q('q4'), s, mem, { ...gpu, ram: 8 }).fit, 'off', 'without RAM for the whole table only a partial offload is left');
+});
+
 test('several GPUs: independent copies when the model fits on one', () => {
   const m = E.modelFromEntry(entry('openai/gpt-oss-20b')), q = Q('native'), s = scen({ users: 64, ctx: 8192, out: 500 }), mem = E.memory(m, q, s);
   const one = { kind: 'gpu', vendor: 'nvidia', mem: 96, bw: 1792, tf: 503.8, n: 1 }, four = { ...one, mem: 384, bw: 7168, tf: 2015.2, n: 4, link: 'pcie' };

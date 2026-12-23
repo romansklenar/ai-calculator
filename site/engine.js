@@ -1,5 +1,5 @@
 // Calculator core: normalizes HF config.json and estimates memory and speed.
-const KEEP = ['model_type','architectures','num_hidden_layers','n_layer','num_layers','hidden_size','d_model','num_attention_heads','num_key_value_heads','head_dim','qk_head_dim','global_head_dim','num_global_key_value_heads','kv_lora_rank','qk_rope_head_dim','qk_nope_head_dim','v_head_dim','sliding_window','use_sliding_window','layer_types','linear_attn_config','hybrid_override_pattern','num_kv_shared_layers','num_experts','n_routed_experts','num_local_experts','num_experts_per_tok','num_experts_per_token','top_k_experts','moe_topk','n_shared_experts','num_shared_experts','shared_expert_intermediate_size','moe_intermediate_size','intermediate_size','routed_expert_hidden_size','moe_latent_size','moe_shared_expert_intermediate_size','mlp_hidden_act','moe_layer_freq','mlp_layer_types','first_k_dense_replace','num_nextn_predict_layers','mtp_num_hidden_layers','max_position_embeddings','vocab_size','torch_dtype','dtype','quantization_config','compress_ratios','index_topk','index_head_dim','linear_num_value_heads','linear_num_key_heads','linear_key_head_dim','linear_value_head_dim','linear_conv_kernel_dim','mamba_num_heads','mamba_head_dim','ssm_state_size','enable_moe_block','full_attention_interval','sliding_window_pattern','attention_chunk_size','no_rope_layers','kv_source_layers','q_lora_rank','ngram_vocab_size_base','transformers_version','vision_config','audio_config'];
+const KEEP = ['model_type','architectures','num_hidden_layers','n_layer','num_layers','hidden_size','d_model','num_attention_heads','num_key_value_heads','head_dim','qk_head_dim','global_head_dim','num_global_key_value_heads','kv_lora_rank','qk_rope_head_dim','qk_nope_head_dim','v_head_dim','sliding_window','use_sliding_window','layer_types','linear_attn_config','hybrid_override_pattern','num_kv_shared_layers','num_experts','n_routed_experts','num_local_experts','num_experts_per_tok','num_experts_per_token','top_k_experts','moe_topk','n_shared_experts','num_shared_experts','shared_expert_intermediate_size','moe_intermediate_size','intermediate_size','routed_expert_hidden_size','moe_latent_size','moe_shared_expert_intermediate_size','mlp_hidden_act','moe_layer_freq','mlp_layer_types','first_k_dense_replace','num_nextn_predict_layers','mtp_num_hidden_layers','max_position_embeddings','vocab_size','torch_dtype','dtype','quantization_config','compress_ratios','index_topk','index_head_dim','linear_num_value_heads','linear_num_key_heads','linear_key_head_dim','linear_value_head_dim','linear_conv_kernel_dim','mamba_num_heads','mamba_head_dim','ssm_state_size','enable_moe_block','full_attention_interval','sliding_window_pattern','attention_chunk_size','no_rope_layers','kv_source_layers','q_lora_rank','ngram_vocab_size_base','ple_embed_dim','transformers_version','vision_config','audio_config'];
 
 const num = x => (typeof x === 'number' && isFinite(x) ? x : null);
 const STR = new Set(['mlp_hidden_act', 'model_type', 'torch_dtype', 'dtype', 'transformers_version', 'hybrid_override_pattern']);
@@ -154,13 +154,15 @@ function normalize(c, st, id, ov) {
     const expert = mats * eh * mi, emb = (c.vocab_size || 0) * h;
     active = E && k && mi ? Math.max(total * 0.02, total - (moeL - mtp) * (E - k) * expert - mtp * (E + shared) * expert - emb) : total;
   }
-  if (num(c.ngram_vocab_size_base)) notes.push('Soubory obsahují i velkou tabulku n-gramových embeddingů a MTP vrstvy, proto má model víc parametrů, než uvádí název. Na rychlost vliv nemají, paměť ano.');
+  if (num(c.ngram_vocab_size_base)) notes.push('Soubory obsahují i velkou tabulku n-gramových embeddingů a MTP vrstvy, proto má model víc parametrů, než uvádí název. Tabulka může na PC s kartou zůstat v systémové RAM bez ztráty rychlosti.');
+  // n-gram embedding table: a few rows are looked up per token, so runtimes can keep it in host memory
+  const ngram = (num(c.ngram_vocab_size_base) || 0) * (num(c.ple_embed_dim) || 0);
   const maxCtx = g('max_position_embeddings') || 32768;
   const dtype = c.quantization_config?.quant_method ? c.quantization_config.quant_method.toUpperCase() : (c.torch_dtype || c.dtype || 'bfloat16');
 
   return {
     id, L, h, nH, nKV, hd, E, k, shared, mi, moeL, full, slide, lin, linKind, win, mla, kvFull, kvSlide, compress,
-    linState, total, active, activeSrc, fileSize, maxCtx, dtype, notes,
+    linState, total, active, activeSrc, ngram: ngram < total ? ngram : 0, fileSize, maxCtx, dtype, notes,
     vision: !!c.vision_config, audio: !!c.audio_config, tv: c.transformers_version || null, type: c.model_type || '?'
   };
 }
@@ -276,6 +278,16 @@ const maxUsers = (mem, hw, units = 1, wired = false) => Math.max(0, Math.floor((
 // units > 1 = cluster of identical machines (pipeline parallel): memory adds up, speed is that of a single machine minus the network overhead.
 // Returns fit (ok | queue = only `active` users fit at once | off = weights partly in RAM | no), tps1 (one user alone), tpsAgg (all users in steady load), ttft (single request), ttftMax (all users at once, the last one).
 function perf(m, q, s, mem, hw, units = 1) {
+  const table = m.ngram * mem.bpw; // bytes of the n-gram table
+  if (table && mem.need > usableBytes(hw, units, s.wired) && hw.kind === 'gpu' && !hw.unified && (hw.ram || 0) * units * GIB * 0.85 >= table) {
+    const inVram = { ...mem, W: mem.W - table, overhead: mem.overhead - 0.06 * table, need: mem.need - 1.06 * table };
+    const p = perfAll({ ...m, ngram: 0 }, q, s, inVram, { ...hw, ram: hw.ram - table / GIB }, units);
+    return p.fit === 'no' ? p : { ...p, tableInRam: table };
+  }
+  return perfAll(m, q, s, mem, hw, units);
+}
+// Chooses between one instance over all GPUs and independent copies
+function perfAll(m, q, s, mem, hw, units) {
   const whole = perfSplit(m, q, s, mem, hw, units), n = hw.n || 1;
   // A model that fits on one GPU is better served by an independent copy on each of them (users divided among the copies)
   if (n < 2 || units > 1 || hw.kind !== 'gpu' || s.engine) return whole;
@@ -283,14 +295,15 @@ function perf(m, q, s, mem, hw, units = 1) {
   const copy = perfSplit(m, q, each, memory(m, q, each), one), copies = Math.min(n, s.users);
   if (copy.fit !== 'ok') return whole;
   const tpsAgg = copy.tpsAgg / each.users * s.users;
-  return tpsAgg > whole.tpsAgg || whole.fit !== 'ok' ? { ...copy, tpsAgg, tpsGen: copy.tpsGen / each.users * s.users, copies } : whole;
+  return tpsAgg > whole.tpsAgg || whole.fit !== 'ok' ? { ...copy, tpsAgg, tpsGen: copy.tpsGen / each.users * s.users, copies, room: copy.room * n } : whole;
 }
 // One model instance over all GPUs of the machine
 function perfSplit(m, q, s, mem, hw, units) {
   const usable = usableBytes(hw, units, s.wired);
+  const room = maxUsers(mem, hw, units, s.wired); // users whose KV cache fits
   let fit = 'ok', off = 0, N = s.users; // N = users served at once
   if (!isFinite(mem.need)) fit = 'no';
-  else if (mem.need > usable && maxUsers(mem, hw, units, s.wired) > 0) { fit = 'queue'; N = maxUsers(mem, hw, units, s.wired); } // the rest waits
+  else if (mem.need > usable && room > 0) { fit = 'queue'; N = room; } // the rest waits
   else if (mem.need > usable) {
     const spare = hw.kind === 'apple' ? 0 : (hw.ram || 0) * units * GIB * 0.85; // on Macs system RAM is the same memory
     if (spare && mem.need <= usable + spare && hw.offload !== false) {
@@ -306,7 +319,7 @@ function perfSplit(m, q, s, mem, hw, units) {
   const tf = (hw.tf || 10) * 1e12 * amd * (split ? V.tpC ** Math.log2(n) : 1 / n);
   const cbw = (hw.cpubw || 60) * 1e9 * CAL.cpuEff;
   const activeB = m.active * mem.bpw, kr = moe ? m.k / m.E : 0;
-  const inactiveB = moe ? Math.max(0, mem.W - activeB) : 0; // inactive experts (bytes)
+  const inactiveB = moe ? Math.max(0, mem.W - activeB - m.ngram * mem.bpw) : 0; // inactive experts (bytes)
   const L = m.L || 32, pcie = hw.link === 'pcie', sync = split && n > 1;
   const fixed = (L * (c.lay + (sync ? (pcie ? V.pcie : V.nv) : 0)) + (moe ? m.moeL * c.moeLay : 0)) / 1000;
   const depth = mem.ctx * s.fill;
@@ -324,7 +337,7 @@ function perfSplit(m, q, s, mem, hw, units) {
   // last request of a burst: its own batch of prompts, plus the queue when not everybody fits at once
   const ttftMax = N * prefill + (s.users > N ? (s.users - N) * (s.out || 500) / tpsAgg : 0);
   // tpsGen = generation only, tpsAgg includes the time spent on prompts of the other users
-  return { fit, off, engine, tps1: 1 / step(1), tpsGen: N / step(N), tpsAgg, ttft: prefill, ttftMax, active: N };
+  return { fit, off, engine, tps1: 1 / step(1), tpsGen: N / step(N), tpsAgg, ttft: prefill, ttftMax, active: N, room };
 }
 
 // ---- Prices and costs (cs = cost inputs: rate, vat, hours, util, amort, kwh) ----

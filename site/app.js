@@ -240,7 +240,7 @@ const meter = t => `<span class="mt ${speedCls(t)}" title="${nf(t, 0)} z požado
 const ttftTxt = t => t == null || !isFinite(t) ? '–' : t < 1 ? nf(t * 1000, 0) + ' ms' : nf(t, 1) + ' s';
 const fitTxt = r => r.p.fit === 'ok' ? (r.u > 1 ? `cluster ${r.u} strojů` : 'vejde se') : r.p.fit === 'queue' ? `naráz ${nf(r.p.active)} z ${nf(calc.s.users)} uživatelů` : r.p.fit === 'off' ? `offload ${nf(r.p.off * 100, 0)} % do RAM` : 'nevejde se';
 // Users served at once at the full context (more requests wait in a queue)
-const roomFor = r => r.p.copies ? maxUsers(calc.mem, { ...r.h, mem: r.h.mem / r.h.n }) * r.h.n : maxUsers(calc.mem, r.h, r.u, calc.s.wired);
+const roomFor = r => r.p.room || 0;
 function fitBadge(r) {
   if (r.api) return '<span class="b ok">API</span>';
   if (!r.fmtOk) return '<span class="b no">formát nelze</span><div class="sub">zvolte jinou kvantizaci</div>';
@@ -419,6 +419,7 @@ function renderSw() {
   } else {
     req.push(h.rocm ? 'Linux (Ubuntu 22.04/24.04), AMD ROCm ≥ 6.4 (MI300X/MI325X) nebo ≥ 7 (MI350X), Docker s přístupem k /dev/kfd a /dev/dri.'
       : `Linux (Ubuntu 22.04/24.04), NVIDIA driver ${h.blackwell || h.fp4 ? '≥ 570 a CUDA ≥ 12.8 (Blackwell)' : '≥ 550 a CUDA ≥ 12.4'}, Docker s NVIDIA Container Toolkit.`);
+    if (r.p.tableInRam) req.push(`Tabulka n-gramových embeddingů (${gb(r.p.tableInRam)}) zůstane v systémové RAM, na kartě by se model jinak nevešel. Rychlost to neovlivní, runtime to ale musí podporovat (vLLM a llama.cpp ano).`);
     if (r.p.fit === 'off') {
       req.push(m.E ? `Model se nevejde do VRAM: použijte <b>llama.cpp</b> a odložte ${nf(r.p.off * 100, 0)} % vah (MoE expertů) do systémové RAM přes <code>--n-cpu-moe ${nCpuMoe}</code>. Rychlost pak určuje propustnost RAM.` : `Model se nevejde do VRAM: <b>llama.cpp</b> s částečným offloadem vrstev (<code>-ngl ${nf(ngl)}</code> z ${nf(m.L)}). U dense modelu je to výrazně pomalé.`);
       req.push(`Systémová RAM: min. ${gb(mem.W * r.p.off + 16e9)}.`);
