@@ -49,7 +49,7 @@ All sources and their dates are listed on the page. Estimates are indicative; ve
 | Path | Contents |
 |---|---|
 | `site/` | static page (`index.html`, `app.js`), compute engine (`engine.js`), shareable links (`share.js`) and built data (`catalog.json`, `hardware.json`, `benchmarks.json`) |
-| `scripts/` | data fetching (Hugging Face, Epoch AI, LMArena, CNB), build and calibration |
+| `scripts/` | data fetching (Hugging Face, Epoch AI, LMArena, CNB, hardware and cloud prices), build and calibration |
 | `tests/` | tests of the compute engine against hand-computed values, run by `make check` and CI |
 | `docs/` | [how the calibration works](docs/calibration.md), screenshots |
 | `data/` | source data: hardware price lists, calibration benchmarks, fetched intermediates |

@@ -85,11 +85,14 @@ function costs() {
 const rentRate = (cs, h, u) => h.rent.month ? { v: netKc(cs, h.rent.month * u, h.rent.cur, false), unit: '/měs.' } : { v: netKc(cs, h.rent.hour * u, h.rent.cur, false), unit: '/h' };
 
 // Adds a model from Hugging Face, a pasted config or a link and returns the entry to select. It never replaces a catalog model:
-// the same id from Hugging Face selects the catalog entry, other data under that id get a different name.
+// the same id from Hugging Face selects the catalog entry, other data under that id get a different name. Two different pasted
+// configs under one name are numbered, because the comparison refers to models by id.
 function addEntry(e) {
   const known = CAT.find(x => x.id === e.id && !x.custom);
   if (known && e.hf) return known;
   if (known) e = { ...e, id: e.id + ' (upravený)' };
+  const data = x => JSON.stringify([x.c, x.st, x.ov || {}]), base = e.id;
+  for (let i = 2; !e.hf && CAT.some(x => x.id === e.id && data(x) !== data(e)); i++) e = { ...e, id: `${base} (${i})` };
   CAT = [e, ...CAT.filter(x => x.id !== e.id)];
   return e;
 }
@@ -100,7 +103,7 @@ function pickModel(entry) {
   const maxIdx = Math.max(1, CTX.filter(c => c <= model.m.maxCtx).length);
   [...$('ctx').options].forEach((o, i) => o.disabled = i >= maxIdx);
   if (+$('ctx').value > model.m.maxCtx) $('ctx').value = String(CTX[maxIdx - 1]);
-  selHw = null; render(); renderModels();
+  selHw = null; render();
 }
 
 // Search: item labels are computed once
@@ -308,7 +311,7 @@ function compute() {
   ].filter(r => r[1]);
   calc = { m, q, s, mem, cs, recs, capped: all.filter(r => (r.api || runs(r)) && !withinCaps(r)).length };
 }
-function render() { if (model) { compute(); drawModel(); draw(); if (myHw()) renderModels(); } }
+function render() { if (model) { compute(); drawModel(); draw(); renderModels(); } }
 
 function drawModel() {
   const { m, q, s, mem } = calc, e = model.entry;
@@ -404,7 +407,7 @@ function renderSw() {
   const created = model.entry.meta?.created ? new Date(model.entry.meta.created + 'T12:00:00') : null;
   const fresh = created && (Date.now() - created) / 864e5 < 120;
   $('swTitle').textContent = 'Software pro ' + (r.u > 1 ? r.u + '× ' : '') + h.name;
-  const it = r.api || h, priceTxt = ` Cena k ${csDate(it.asOf || HW.read)}, ${it.auto ? 'obnovuje se každý týden' : 'udržovaná ručně'}.`;
+  const it = r.api || h, priceTxt = ` Cena k ${csDate(it.asOf || HW.read)}, ${it.auto ? 'obnovuje se každý týden' : 'automaticky se neobnovuje'}.`;
   $('swLead').textContent = (r.api ? 'Hostované API nepotřebuje vlastní hardware, stačí HTTP klient kompatibilní s OpenAI nebo Anthropic API.' : `Model ${id}, ${q.name}, kontext ${nf(mem.ctx)} tokenů, ${s.users} souběžných uživatelů. Výběr stroje změníte kliknutím do tabulky.`) + priceTxt;
   const gg = repoOf('gguf') || `<GGUF repo pro ${name}>`, ggufQ = model.entry.r?.gguf?.tags?.[q.gguf || 'Q4_K_M'] || q.gguf || 'Q4_K_M', ctx = mem.ctx;
   const kvArg = s.kvBytes === 1 ? ' --cache-type-k q8_0 --cache-type-v q8_0' : s.kvBytes < 1 ? ' --cache-type-k q4_0 --cache-type-v q4_0' : '';
@@ -631,10 +634,10 @@ function applyOverrides(o) {
   for (const [id, v] of Object.entries(items)) {
     if (!v || typeof v !== 'object') continue;
     if (id.startsWith('api:')) { const a = HW.api.find(x => 'api:' + x.provider + ':' + x.name === id); if (a && a.asOf && !(String(v.date) >= a.asOf)) continue; // the weekly refresh has a newer price
-      if (a && sane(+v.pin, a.pin) && sane(+v.pout, a.pout)) { a.pin = +v.pin; a.pout = +v.pout; } continue; }
+      if (a && sane(+v.pin, a.pin) && sane(+v.pout, a.pout)) { a.pin = +v.pin; a.pout = +v.pout; a.asOf = String(v.date); a.auto = false; } continue; }
     const x = HW.hw.find(h => h.id === id), p = Object.hasOwn(PRICE, v.field) ? PRICE[v.field] : null;
     if (x && x.asOf && !(String(v.date) >= x.asOf)) continue; // the weekly refresh has a newer price
-    if (x && p && sane(+v.value, p.get(x))) p.set(x, +v.value);
+    if (x && p && sane(+v.value, p.get(x))) { p.set(x, +v.value); x.asOf = String(v.date); x.auto = false; }
   }
   const isoOf = d => String(d || '').split('.').map(x => x.trim().padStart(2, '0')).reverse().join('-'); // '3.12.2026' -> '2026-12-03'
   const freshRates = isoOf(OVR?.rates?.date) >= isoOf(BASE.rates.date); // otherwise the weekly refresh has newer rates
@@ -798,8 +801,9 @@ function renderModels() {
     $('fhwInfo').innerHTML = `Na <b>${unitsOf(h) > 1 ? `až ${unitsOf(h)}× ` : ''}${esc(h.name)}</b> poběží <b>${nf(mine.size)}</b> z ${nf(all.length)} modelů odpovídajících filtrům. Počítá se se <a href="#zatez">zátěží zadanou níže</a>: kontext ${nf(s.ctx / 1024)}k, ${nf(s.users)} naráz, prompt ${nf(s.prompt)} tokenů, požadavek ${nf(tpsMin())} tok/s. Vybírá se nejpřesnější kvantizace, která požadavek splní; když ho nesplní žádná, tak nejrychlejší z těch s aspoň 4 bity.`;
   }
   const cols = mcols(), col = cols.find(c => c[0] === msortK) || cols.find(c => c[0] === 'eci') || cols[1];
-  const list = found.map(e => [col[3](e), e]).sort(([x, a], [y, b]) => (x < y ? -1 : x > y ? 1 : 0) * msortDir || a.id.localeCompare(b.id)).map(([, e]) => e);
-  $('mt').tHead.rows[0].innerHTML = cols.map(([k, n, cl]) => `<th class="${cl}" aria-sort="${k === col[0] ? (msortDir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="th" data-k="${k}">${esc(n)}</button></th>`).join('');
+  const dir = col[0] === msortK ? msortDir : -1; // the chosen column may be missing in this mode: best models first
+  const list = found.map(e => [col[3](e), e]).sort(([x, a], [y, b]) => (x < y ? -1 : x > y ? 1 : 0) * dir || a.id.localeCompare(b.id)).map(([, e]) => e);
+  $('mt').tHead.rows[0].innerHTML = cols.map(([k, n, cl]) => `<th class="${cl}" aria-sort="${k === col[0] ? (dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="th" data-k="${k}">${esc(n)}</button></th>`).join('');
   const L = cols.map(c => esc(c[1])), defs = benchDefs();
   $('mt').tBodies[0].innerHTML = list.map(e => {
     const { m, need, need8, need16 } = minfo(e);
@@ -823,7 +827,7 @@ function renderModels() {
     return `<tr data-id="${esc(e.id)}" class="${model?.entry.id === e.id ? 'sel' : ''}">${cells.map((c, i) => `<td class="${cols[i][2]}" data-l="${L[i]}">${c}</td>`).join('')}</tr>`;
   }).join('') || `<tr><td colspan="${cols.length}">Žádný model nesplňuje filtry.</td></tr>`;
   const out = Array.isArray(HW.rejected) ? HW.rejected : [];
-  $('mtFoot').textContent = `${list.length} z ${CAT.filter(e => !e.custom).length} modelů. ${out.length ? `Vynecháno kvůli chybným údajům na Hugging Face: ${out.map(r => r.id).join(', ')}. ` : ''}Paměť je odhad pro kvantizace Q4, Q8 a BF16/FP16 a kontext 8k pro 1 uživatele. ` +
+  $('mtFoot').textContent = `${list.length} z ${CAT.filter(e => !e.custom).length} modelů. ${out.length ? `Vynecháno kvůli chybným údajům na Hugging Face: ${out.map(r => r.id).join(', ')}. ` : ''}${h ? 'Paměť platí pro uvedenou kvantizaci a zátěž zadanou níže, filtr paměti pro Q4 a kontext 8k.' : 'Paměť je odhad pro kvantizace Q4, Q8 a BF16/FP16 a kontext 8k pro 1 uživatele.'} ` +
     defs.map(b => b.desc).join(' ') + ' Benchmarky platí pro plnou přesnost modelu, kvantizace je mírně snižuje. „≈“ = hodnota jiného checkpointu téhož modelu, „–“ = model v žebříčku není. Schopnosti „nástroje“ a „reasoning“ jsou odvozené z chat šablony modelu.';
 }
 $('mt').tHead.addEventListener('click', e => {
@@ -842,18 +846,19 @@ $('mt').tBodies[0].addEventListener('click', e => {
   $('vysledek').scrollIntoView();
 });
 for (const id of ['fq', 'fctx', 'fmem', 'fsize', 'fvis', 'ftools', 'fthink', 'fmoe', 'flic', 'ffast']) $(id).addEventListener('input', renderModels);
-for (const id of ['fhw', 'fhwn']) $(id).addEventListener('input', () => { render(); renderModels(); });
+for (const id of ['fhw', 'fhwn']) $(id).addEventListener('input', render);
 function fillMyHw() {
   $('fhw').innerHTML = '<option value="">nezadáno</option>' + GROUPS.filter(([g]) => g !== 'all' && g !== 'api').map(([g, n]) => `<optgroup label="${esc(n)}">${HW.hw.filter(h => h.group === g).map(h => `<option value="${esc(h.id)}">${esc(h.name)}${h.sub ? ' · ' + esc(h.sub.slice(0, 70)) : ''}</option>`).join('')}</optgroup>`).join('');
 }
 
 // ---- Comparison of up to 4 combinations (model + quantization + machine) under the same load and prices ----
-let cmp = []; // [{ model, quant, hw }]
+let cmp = [], cmpLoads = 0; // [{ model, quant, hw }], number of loadCompare() calls
+const cmpModels = new WeakMap(); // entry -> normalized model; not a field of the entry, entries of pasted models are stored
 const cmpKey = c => [c.model, c.quant, c.hw].join('~');
 const current = hw => ({ model: model.entry.id, quant: hw.startsWith('api-') ? 'native' : $('quant').value, hw });
 const inCompare = hw => cmp.some(c => cmpKey(c) === cmpKey(current(hw)));
 // pasted models are kept with their config, the rest by id
-const setCompare = list => { cmp = list.slice(0, MAX_CMP); store.set('cmp', cmp.map(c => { const e = CAT.find(x => x.id === c.model); return e?.custom ? { ...c, entry: e } : c; })); draw(); };
+const setCompare = list => { cmp = list.slice(0, MAX_CMP); store.set('cmp', cmp.map(c => { const e = CAT.find(x => x.id === c.model); return e?.custom ? { ...c, entry: e } : c; })); $('cmpMsg').textContent = ''; draw(); };
 function toggleCompare(hw) {
   const c = current(hw), rest = cmp.filter(x => cmpKey(x) !== cmpKey(c));
   if (rest.length === cmp.length && cmp.length >= MAX_CMP) { $('cmpBarTxt').textContent = `Porovnat jde nejvýš ${MAX_CMP} kombinace, nejdřív některou odeberte.`; return; }
@@ -862,7 +867,8 @@ function toggleCompare(hw) {
 function cmpRow(c, cs) {
   const e = CAT.find(x => x.id === c.model), q = QUANTS.find(x => x.id === c.quant);
   if (!e || !q) return null;
-  const m = e === model?.entry ? model.m : e._cmp ??= modelFromEntry(e);
+  if (!cmpModels.has(e)) cmpModels.set(e, modelFromEntry(e));
+  const m = cmpModels.get(e);
   if (c.hw.startsWith('api-')) { const a = HW.api.find(a => a.model === e.id && c.hw === 'api-' + a.provider + '-' + a.name); return a ? { c, e, m, q, ...apiRow(a, cs) } : null; }
   const h = HW.hw.find(h => h.id === c.hw); if (!h) return null;
   const s = kvScen(q, scen()), mem = memory(m, q, s);
@@ -902,6 +908,7 @@ $('cmpt').addEventListener('input', e => {
   const i = e.target.dataset?.q; if (i == null) return;
   const next = { ...shownCmp[i], quant: e.target.value }, dup = cmp.some(c => cmpKey(c) === cmpKey(next));
   setCompare(dup ? cmp.filter(c => c !== shownCmp[i]) : cmp.map(c => c === shownCmp[i] ? next : c));
+  $('cmpt').querySelector(`[data-q="${i}"]`)?.focus(); // the table is drawn again, the keyboard must stay in the list
 });
 $('cmpt').addEventListener('click', e => {
   const d = e.target.closest('[data-del]'), o = e.target.closest('[data-open]');
@@ -910,24 +917,29 @@ $('cmpt').addEventListener('click', e => {
   if (!x) return;
   if (!c.hw.startsWith('api-')) $('quant').value = c.quant;
   saveInputs(); pickModel(x);
-  if (rows.some(r => r.h.id === c.hw)) selectHw(c.hw);
-  $('vysledek').scrollIntoView();
+  const found = rows.some(r => r.h.id === c.hw);
+  $('cmpMsg').textContent = found ? '' : 'Výpočet pro tento stroj nejde zobrazit, skrývají ho cenové stropy v sekci Hardware a ceny.';
+  if (!found) return;
+  selectHw(c.hw); $('vysledek').scrollIntoView();
 });
 $('cmpClear').addEventListener('click', () => setCompare([]));
 $('cmpAdd').addEventListener('click', () => { if (selHw && !inCompare(selHw)) toggleCompare(selHw); $('porovnani').scrollIntoView(); });
 // Restores a stored or shared list; models outside the catalog are loaded from Hugging Face
 async function loadCompare(list) {
-  const items = [];
-  let missing = 0;
-  for (const c of (Array.isArray(list) ? list : []).slice(0, MAX_CMP)) {
-    if (!c || typeof c.model !== 'string' || typeof c.hw !== 'string') continue;
-    if (!CAT.some(x => x.id === c.model)) {
-      try { addEntry(c.entry?.c ? { ...c.entry, c: trimConfig(c.entry.c) } : await withTimeout(fetchHfEntry(c.model), 10000)); } catch { }
-    }
-    if (CAT.some(x => x.id === c.model)) items.push({ model: c.model, quant: c.quant, hw: c.hw }); else missing++;
-  }
-  setCompare(items);
-  $('cmpMsg').textContent = missing ? `Modely, které se nepodařilo načíst (${missing}), v porovnání chybí.` : '';
+  const load = ++cmpLoads, want = (Array.isArray(list) ? list : []).slice(0, MAX_CMP).filter(c => typeof c?.model === 'string' && typeof c.hw === 'string');
+  cmp = []; // whatever the visitor adds while models are loading is kept
+  const items = await Promise.all(want.map(async ({ model, quant, hw, entry }) => {
+    try {
+      if (entry?.c) model = addEntry({ ...entry, c: trimConfig(entry.c) }).id; // another config may already use the name
+      else if (!CAT.some(x => x.id === model)) addEntry(await withTimeout(fetchHfEntry(model), 10000));
+    } catch { }
+    return { model, quant, hw };
+  }));
+  if (load !== cmpLoads) return; // another list was requested meanwhile
+  // an item that cannot be shown (unknown model, quantization or machine) would take one of the places invisibly
+  const cs = costs(), ok = items.filter(c => cmpRow(c, cs));
+  setCompare([...new Map([...ok, ...cmp].map(c => [cmpKey(c), c])).values()]);
+  $('cmpMsg').textContent = ok.length < items.length ? `Některé kombinace v porovnání chybí (${items.length - ok.length}): model se nepodařilo načíst nebo stroj už není v nabídce.` : '';
 }
 
 // Restores saved fields (new key 'inputs', older 'f' for backward compatibility), group and sorting
