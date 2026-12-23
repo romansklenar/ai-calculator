@@ -6,7 +6,7 @@ RUN  := $(if $(MISE),mise exec --,)
 PY   ?= $(RUN) python3
 NODE ?= $(RUN) node
 
-.PHONY: help weekly refresh data models repos meta bench rates prices build calibrate check publish
+.PHONY: help weekly refresh clean-problems data models repos meta bench rates prices build calibrate check publish
 
 # claude.ai artifact the site is published to
 ARTIFACT ?= 1d8f8528-a307-4d42-8242-3834d33e812f
@@ -29,7 +29,12 @@ help:
 
 weekly: refresh check publish
 
-refresh: data calibrate
+# problems that did not stop the refresh are collected in log/problems.md
+refresh: export REFRESH = 1
+refresh: clean-problems data calibrate
+
+clean-problems:
+	@rm -f log/problems.md
 
 data: models repos meta bench rates prices
 
@@ -64,6 +69,7 @@ check:
 	$(NODE) --check site/app.js
 	$(NODE) --check scripts/build.js
 	$(NODE) --check scripts/calibrate.js
+	$(NODE) --check scripts/check_model.js
 	$(PY) -m py_compile scripts/common.py scripts/fetch_models.py scripts/fetch_repos.py scripts/fetch_meta.py scripts/fetch_bench.py scripts/fetch_rates.py scripts/fetch_prices.py scripts/airtable.py
 	$(NODE) --test tests/*.test.js
 	@rm -rf scripts/__pycache__

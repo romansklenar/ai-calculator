@@ -6,7 +6,7 @@ configurations take precedence. The URL is not public: keep it in the environmen
 A failing source keeps its last known prices; implausible changes (outside 0.4-2.5x) are ignored.
 Usage: python3 scripts/fetch_prices.py [apple azure aws ovh]"""
 import datetime, gzip, json, os, re, sys, urllib.parse
-from common import DATA, get, get_json
+from common import DATA, get, get_json, problem
 from airtable import shared_view
 
 VAT = 1.21
@@ -125,7 +125,7 @@ def main():
             try:
                 found = fetch()
             except Exception as e:  # the class only: messages may contain the private price list URL
-                print(f'{fetch.__name__}: failed ({e.__class__.__name__}), keeping known prices')
+                problem(f'Price source {fetch.__name__} failed ({e.__class__.__name__}), previous prices kept.')
                 continue
             changes = 0
             for h in of(group):
@@ -134,12 +134,14 @@ def main():
                     continue
                 old = {f: current(h, f, saved) for f in new}
                 if any(o and not 0.4 <= v / o <= 2.5 for o, v in zip(old.values(), new.values())):
-                    print('  implausible change ignored:', h['id'], old, '->', new)
+                    problem(f"Implausible price change ignored: {h['id']} {old} -> {new}.")
                     continue
                 if old != new:
                     changes += 1
                     print('  changed:', h['id'], old, '->', new)
                 saved[h['id']] = {**new, 'date': today}
+            if not found and fetch is not apple_pricelist:
+                problem(f'Price source {fetch.__name__} returned no prices, its format may have changed.')
             print(f'{fetch.__name__}: {len(found)} of {len(of(group))} prices, {changes} changed')
     json.dump(dict(sorted(saved.items())), open(OUT, 'w'), indent=1)
 

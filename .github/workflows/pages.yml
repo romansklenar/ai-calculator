@@ -46,6 +46,13 @@ jobs:
       - name: Check
         run: make check
 
+      - name: Hand over collected problems
+        if: always() && env.REFRESH == 'true' && hashFiles('log/problems.md') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: problems
+          path: log/problems.md
+
       - name: Commit refreshed data
         if: env.REFRESH == 'true'
         run: |
@@ -62,6 +69,42 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+
+  # Tells the owner about problems: opens or updates one GitHub issue (GitHub sends the e-mail) and closes it when everything is fine again.
+  # Runs no repository code; the build hands over the collected problems as an artifact.
+  report:
+    needs: build
+    if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@v8
+        continue-on-error: true   # no artifact = no problems were collected
+        with:
+          name: problems
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.build.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Data refresh problems"
+          touch problems.md
+          if [ "$RESULT" != "success" ]; then
+            echo "- **The refresh failed ($RESULT)**: no new data were saved or published." >> problems.md
+          fi
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")
+          if [ -s problems.md ]; then
+            { cat problems.md; echo; echo "Run: $RUN"; } > body.md
+            if [ -n "$number" ]; then gh issue comment "$number" --body-file body.md
+            else gh issue create --title "$title" --assignee "$GITHUB_REPOSITORY_OWNER" --body-file body.md; fi
+            cat body.md >> "$GITHUB_STEP_SUMMARY"
+          elif [ -n "$number" ]; then
+            gh issue close "$number" --comment "The last refresh had no problems: $RUN"
+          fi
 
   # Publishes the artifact. Runs no repository code and holds only the Pages permissions.
   deploy:

@@ -4,6 +4,7 @@ import json, os, time, urllib.error, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HF_API = 'https://huggingface.co/api/models'
 DATA = os.path.join(ROOT, 'data')
+PROBLEMS = os.path.join(ROOT, 'log', 'problems.md')  # collected during a refresh, reported by the workflow as a GitHub issue
 
 
 def get(url, tries=6, pause=0.6, headers=None):
@@ -27,3 +28,11 @@ def get(url, tries=6, pause=0.6, headers=None):
 
 def get_json(url, **kw):
     return json.loads(get(url, **kw))
+
+
+def problem(text):
+    """Records a problem that did not stop the refresh, so that it does not go unnoticed."""
+    print('::warning::' + text)
+    os.makedirs(os.path.dirname(PROBLEMS), exist_ok=True)
+    with open(PROBLEMS, 'a') as f:
+        f.write(f'- {text}\n')

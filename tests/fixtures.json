@@ -1,0 +1,483 @@
+[
+{
+"id": "openai/gpt-oss-20b",
+"c": {
+"model_type": "gpt_oss",
+"architectures": [
+"GptOssForCausalLM"
+],
+"num_hidden_layers": 24,
+"hidden_size": 2880,
+"num_attention_heads": 64,
+"num_key_value_heads": 8,
+"head_dim": 64,
+"sliding_window": 128,
+"layer_types": [
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention"
+],
+"num_local_experts": 32,
+"num_experts_per_tok": 4,
+"intermediate_size": 2880,
+"max_position_embeddings": 131072,
+"vocab_size": 201088,
+"quantization_config": {
+"quant_method": "mxfp4",
+"fmt": null,
+"bits": null
+},
+"transformers_version": "4.55.0.dev0"
+},
+"st": {
+"total": 20914757184,
+"totalFileSize": 13761353259
+},
+"r": {
+"gguf": {
+"repo": "unsloth/gpt-oss-20b-GGUF",
+"sizes": {
+"Q2_K": 11468317888,
+"Q3_K_M": 11506103488,
+"Q4_K_M": 11624759488,
+"Q5_K_M": 11717357248,
+"Q6_K": 12041000128,
+"Q8_0": 12109567168
+}
+}
+},
+"meta": {
+"likes": 5360,
+"created": "2025-08-04",
+"license": "apache-2.0",
+"pop": 5,
+"tools": true,
+"thinking": true
+}
+},
+{
+"id": "Qwen/Qwen3-8B",
+"c": {
+"model_type": "qwen3",
+"architectures": [
+"Qwen3ForCausalLM"
+],
+"num_hidden_layers": 36,
+"hidden_size": 4096,
+"num_attention_heads": 32,
+"num_key_value_heads": 8,
+"head_dim": 128,
+"use_sliding_window": false,
+"intermediate_size": 12288,
+"max_position_embeddings": 40960,
+"vocab_size": 151936,
+"torch_dtype": "bfloat16",
+"transformers_version": "4.51.0"
+},
+"st": {
+"total": 8190735360,
+"totalFileSize": 16381549654
+},
+"r": {
+"gguf": {
+"repo": "Qwen/Qwen3-8B-GGUF",
+"sizes": {
+"Q4_K_M": 5027783488,
+"Q5_K_M": 5851112224,
+"Q6_K": 6725899040,
+"Q8_0": 8709518112
+}
+},
+"mlx4": {
+"repo": "mlx-community/Qwen3-8B-4bit",
+"size": 4607835174
+},
+"mlx8": {
+"repo": "mlx-community/Qwen3-8B-8bit",
+"size": 8703126666
+},
+"fp8": {
+"repo": "Qwen/Qwen3-8B-FP8",
+"size": 9436684631
+},
+"awq": {
+"repo": "Qwen/Qwen3-8B-AWQ",
+"size": 6098655893
+},
+"nvfp4": {
+"repo": "nvidia/Qwen3-8B-NVFP4",
+"size": 6397171463
+}
+},
+"meta": {
+"likes": 1586,
+"created": "2025-04-27",
+"license": "apache-2.0",
+"pop": 7,
+"tools": true,
+"thinking": true
+}
+},
+{
+"id": "deepseek-ai/DeepSeek-R1",
+"c": {
+"model_type": "deepseek_v3",
+"architectures": [
+"DeepseekV3ForCausalLM"
+],
+"num_hidden_layers": 61,
+"hidden_size": 7168,
+"num_attention_heads": 128,
+"num_key_value_heads": 128,
+"kv_lora_rank": 512,
+"qk_rope_head_dim": 64,
+"qk_nope_head_dim": 128,
+"v_head_dim": 128,
+"n_routed_experts": 256,
+"num_experts_per_tok": 8,
+"n_shared_experts": 1,
+"moe_intermediate_size": 2048,
+"intermediate_size": 18432,
+"first_k_dense_replace": 3,
+"num_nextn_predict_layers": 1,
+"max_position_embeddings": 163840,
+"vocab_size": 129280,
+"torch_dtype": "bfloat16",
+"quantization_config": {
+"quant_method": "fp8",
+"fmt": "e4m3",
+"bits": null
+},
+"q_lora_rank": 1536,
+"transformers_version": "4.46.3"
+},
+"st": {
+"total": 684489845504,
+"totalFileSize": 688595626077
+},
+"r": {
+"gguf": {
+"repo": "unsloth/DeepSeek-R1-GGUF",
+"sizes": {
+"Q2_K": 244028343936,
+"Q3_K_M": 319198395744,
+"Q4_K_M": 404430187616,
+"Q5_K_M": 475396558144,
+"Q6_K": 550798326880,
+"Q8_0": 713286514368
+}
+},
+"mlx4": {
+"repo": "mlx-community/DeepSeek-R1-4bit",
+"size": 419539764444
+}
+},
+"meta": {
+"likes": 13738,
+"created": "2025-01-20",
+"license": "mit",
+"pop": 21,
+"tools": true,
+"thinking": true
+}
+},
+{
+"id": "openai/gpt-oss-120b",
+"c": {
+"model_type": "gpt_oss",
+"architectures": [
+"GptOssForCausalLM"
+],
+"num_hidden_layers": 36,
+"hidden_size": 2880,
+"num_attention_heads": 64,
+"num_key_value_heads": 8,
+"head_dim": 64,
+"sliding_window": 128,
+"layer_types": [
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention",
+"sliding_attention",
+"full_attention"
+],
+"num_local_experts": 128,
+"num_experts_per_tok": 4,
+"intermediate_size": 2880,
+"max_position_embeddings": 131072,
+"vocab_size": 201088,
+"quantization_config": {
+"quant_method": "mxfp4",
+"fmt": null,
+"bits": null
+},
+"transformers_version": "4.55.0.dev0"
+},
+"st": {
+"total": 116829156672,
+"totalFileSize": 65248947695
+},
+"r": {
+"gguf": {
+"repo": "unsloth/gpt-oss-120b-GGUF",
+"sizes": {
+"Q2_K": 62570256992,
+"Q3_K_M": 62626843232,
+"Q4_K_M": 62768723552,
+"Q5_K_M": 62889522272,
+"Q6_K": 63284496960,
+"Q8_0": 63387347520
+}
+},
+"mlx4": {
+"repo": "mlx-community/gpt-oss-120b-4bit",
+"size": 65774614975
+}
+},
+"meta": {
+"likes": 5538,
+"created": "2025-08-04",
+"license": "apache-2.0",
+"pop": 27,
+"tools": true,
+"thinking": true
+}
+},
+{
+"id": "Qwen/Qwen3-30B-A3B",
+"c": {
+"model_type": "qwen3_moe",
+"architectures": [
+"Qwen3MoeForCausalLM"
+],
+"num_hidden_layers": 48,
+"hidden_size": 2048,
+"num_attention_heads": 32,
+"num_key_value_heads": 4,
+"head_dim": 128,
+"use_sliding_window": false,
+"num_experts": 128,
+"num_experts_per_tok": 8,
+"moe_intermediate_size": 768,
+"intermediate_size": 6144,
+"max_position_embeddings": 40960,
+"vocab_size": 151936,
+"torch_dtype": "bfloat16",
+"transformers_version": "4.51.0"
+},
+"st": {
+"total": 30532122624,
+"totalFileSize": 61068275406
+},
+"r": {
+"gguf": {
+"repo": "unsloth/Qwen3-30B-A3B-GGUF",
+"sizes": {
+"Q2_K": 11258610240,
+"Q3_K_M": 14711847488,
+"Q4_K_M": 18556686912,
+"Q5_K_M": 21725581888,
+"Q6_K": 25092532800,
+"Q8_0": 32483932736
+}
+},
+"mlx4": {
+"repo": "mlx-community/Qwen3-30B-A3B-4bit",
+"size": 17174900225
+},
+"mlx8": {
+"repo": "mlx-community/Qwen3-30B-A3B-8bit",
+"size": 32440856156
+},
+"fp8": {
+"repo": "Qwen/Qwen3-30B-A3B-FP8",
+"size": 32453053438
+},
+"nvfp4": {
+"repo": "nvidia/Qwen3-30B-A3B-NVFP4",
+"size": 18103429799
+}
+},
+"meta": {
+"likes": 983,
+"created": "2025-04-27",
+"license": "apache-2.0",
+"pop": 36,
+"tools": true,
+"thinking": true
+}
+},
+{
+"id": "mistralai/Mistral-Large-3-675B-Instruct-2512",
+"c": {
+"model_type": "mistral (params.json)",
+"num_hidden_layers": 61,
+"hidden_size": 7168,
+"num_attention_heads": 128,
+"num_key_value_heads": 128,
+"kv_lora_rank": 512,
+"qk_rope_head_dim": 64,
+"qk_nope_head_dim": 128,
+"v_head_dim": 128,
+"n_routed_experts": 128,
+"num_experts_per_tok": 4,
+"n_shared_experts": 1,
+"moe_intermediate_size": 4096,
+"intermediate_size": 16384,
+"first_k_dense_replace": 3,
+"max_position_embeddings": 294912,
+"vocab_size": 131072,
+"quantization_config": {
+"quant_method": "compressed-tensors",
+"fmt": null,
+"bits": null
+},
+"q_lora_rank": 1536,
+"vision_config": true
+},
+"st": {
+"totalFileSize": 681504807752
+},
+"r": {
+"gguf": {
+"repo": "unsloth/Mistral-Large-3-675B-Instruct-2512-GGUF",
+"sizes": {
+"Q2_K": 247110065152,
+"Q3_K_M": 321845570720,
+"Q4_K_M": 406989520384,
+"Q5_K_M": 477969661536,
+"Q6_K": 553317879616,
+"Q8_0": 715677646752
+}
+},
+"mlx4": {
+"repo": "mlx-community/Mistral-Large-3-675B-Instruct-2512-mlx-4bit",
+"size": 386730514384
+},
+"nvfp4": {
+"repo": "mistralai/Mistral-Large-3-675B-Instruct-2512-NVFP4",
+"size": null
+}
+},
+"meta": {
+"likes": 253,
+"created": "2025-11-28",
+"license": "apache-2.0",
+"pop": null,
+"tools": true,
+"thinking": true
+}
+},
+{
+"id": "unsloth/Llama-3.3-70B-Instruct",
+"c": {
+"model_type": "llama",
+"architectures": [
+"LlamaForCausalLM"
+],
+"num_hidden_layers": 80,
+"hidden_size": 8192,
+"num_attention_heads": 64,
+"num_key_value_heads": 8,
+"head_dim": 128,
+"intermediate_size": 28672,
+"max_position_embeddings": 131072,
+"vocab_size": 128256,
+"torch_dtype": "bfloat16",
+"transformers_version": "4.57.1"
+},
+"st": {
+"total": 70553706496,
+"totalFileSize": 141107557487
+},
+"r": {
+"gguf": {
+"repo": "unsloth/Llama-3.3-70B-Instruct-GGUF",
+"sizes": {
+"Q2_K": 26375113312,
+"Q3_K_M": 34267499104,
+"Q4_K_M": 42520398432,
+"Q5_K_M": 49949821536,
+"Q6_K": 57888148288,
+"Q8_0": 74975054240
+}
+},
+"mlx4": {
+"repo": "mlx-community/Llama-3.3-70B-Instruct-4bit",
+"size": 39688725932
+},
+"mlx8": {
+"repo": "mlx-community/Llama-3.3-70B-Instruct-8bit",
+"size": 74964919692
+},
+"fp8": {
+"repo": "nvidia/Llama-3.3-70B-Instruct-FP8",
+"size": 72656756014
+},
+"nvfp4": {
+"repo": "nvidia/Llama-3.3-70B-Instruct-NVFP4",
+"size": 42709544656
+}
+},
+"meta": {
+"likes": 51,
+"created": "2024-12-06",
+"license": "llama3.3",
+"pop": null,
+"tools": true,
+"thinking": false
+}
+}
+]

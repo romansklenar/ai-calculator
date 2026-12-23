@@ -5,7 +5,9 @@ const E = require('../site/engine.js');
 const cat = require('../site/catalog.json'), HW = require('../site/hardware.json'), BENCH = require('../site/benchmarks.json');
 E.setCal(HW.cal);
 
-const entry = id => cat.find(e => e.id === id);
+// fixed copies of reference models: the tests must not depend on what is in the catalog this week
+const entry = id => require('./fixtures.json').find(e => e.id === id);
+const problems = require('../scripts/check_model.js');
 const Q = id => E.QUANTS.find(q => q.id === id);
 const hw = id => HW.hw.find(h => h.id === id);
 const scen = (o = {}) => ({ ctx: 32768, users: 1, kvBytes: 2, prompt: 4000, wired: false, fill: 0.5, ...o });
@@ -98,14 +100,19 @@ test('decode never beats the bandwidth limit', () => {
   }
 });
 
-test('every catalog model is plausible', () => {
-  for (const e of cat) {
-    const m = E.modelFromEntry(e), need = q => E.memory(m, Q(q), scen()).need;
-    assert.ok(m.total > 1e8 && m.active > 0 && m.active <= m.total, `${e.id}: parameters`);
-    assert.ok(m.full + m.slide + m.lin > 0 && m.full + m.slide + m.lin <= m.L, `${e.id}: layer types ${m.full}+${m.slide}+${m.lin} of ${m.L}`);
-    assert.ok(E.memory(m, Q('q4'), scen()).kvTotal + m.linState > 0, `${e.id}: no KV cache at all`);
-    assert.ok(need('q4') < need('q8') * 1.02 && need('q8') < need('bf16') * 1.02, `${e.id}: Q4 < Q8 < BF16`);
-  }
+test('the catalog contains only plausible models', () => {
+  for (const e of cat) assert.deepEqual(problems(e), [], e.id);
+  assert.ok(cat.length > 60, `only ${cat.length} models`);
+});
+
+test('a model with bad data is recognized', () => {
+  const good = entry('Qwen/Qwen3-8B'), bad = change => { const e = structuredClone(good); change(e); return problems(e).join('; '); };
+  assert.equal(problems(good).length, 0);
+  assert.match(bad(e => { e.r.gguf.sizes.Q4_K_M = e.st.total * 9.7 / 8; }), /not increasing/, 'double-counted file');
+  assert.match(bad(e => { delete e.c.num_hidden_layers; }), /layer count/);
+  assert.match(bad(e => { e.st = { total: 5 }; }), /parameter count/);
+  assert.match(bad(e => { e.c.layer_types = Array(99).fill('full_attention'); }), /layer types/);
+  assert.match(bad(e => { e.id = 'x/Model-700B'; e.st = null; }), /differs from the name/);
 });
 
 test('costs: VAT, exchange rate, depreciation, electricity', () => {

@@ -2,7 +2,7 @@
 Saves config.json (or Mistral's native params.json when config.json is missing) and metadata to data/cfg/.
 Usage: python3 scripts/fetch_models.py [org/model ...]  (with arguments: only these models, popular.json untouched)"""
 import json, os, re, sys, urllib.error, urllib.parse
-from common import DATA, HF_API, get, get_json
+from common import DATA, HF_API, get, get_json, problem
 
 CFG = os.path.join(DATA, 'cfg')
 EXPAND = ['safetensors', 'gated', 'likes', 'cardData', 'createdAt']
@@ -91,5 +91,7 @@ if __name__ == '__main__':
             pop.append(mid)
     for mid in CURATED:
         if mid not in pop:
-            print(mid, fetch(mid, curated=True))
+            r = fetch(mid, curated=True); print(mid, r)
+            if r != 'ok':
+                problem(f'Curated model {mid} could not be fetched: {r}.')
     json.dump(pop, open(os.path.join(DATA, 'popular.json'), 'w'))
