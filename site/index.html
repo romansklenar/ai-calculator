@@ -44,10 +44,13 @@ th.r button.th{justify-content:flex-end}
 .upd{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:18px}
 .upd[hidden]{display:none}
 .upd>div{min-width:200px}
-.caps{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:14px}
-.caps>div{display:flex;flex-direction:column;justify-content:flex-end}
-@media(max-width:760px){.caps{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:420px){.caps{grid-template-columns:1fr}}
+.caps{grid-template-columns:repeat(4,minmax(0,1fr))}
+.caps6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.grid+.caps{margin-top:14px}
+.caps>div,.caps6>div{display:flex;flex-direction:column;justify-content:flex-end}
+@media(max-width:1100px){.caps6{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.caps,.caps6{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.caps,.caps6{grid-template-columns:1fr}}
 .sp{font-weight:800}.s1{color:var(--bad)}.s2{color:var(--warn)}
 details.speed{margin-top:22px;border-top:1px solid var(--line);padding-top:8px}
 details.speed summary{cursor:pointer;font-weight:800;font-size:18px;min-height:44px;display:flex;align-items:center}
@@ -231,22 +234,25 @@ code{overflow-wrap:anywhere;font-size:.92em}
 <div class="wrap">
   <h2>Hardware a ceny</h2>
   <p class="lead">Řazení změníte kliknutím na záhlaví sloupce. Kliknutím na řádek zobrazíte software a příkazy pro daný stroj.</p>
-  <div class="grid ctl">
+  <div class="grid caps6">
     <div><label for="hours">Provoz</label><select id="hours"><option value="730">Nonstop (730 h/měs.)</option><option value="352">16 h denně (352 h)</option><option value="176">Pracovní doba (176 h)</option><option value="40">Občasně (40 h)</option></select></div>
+    <div><label for="geo">Region provozu</label><select id="geo"><option value="">všechny regiony</option><option value="EU">🇪🇺 EU (a vlastní HW)</option><option value="US">🇺🇸 USA</option><option value="other">ostatní (🇨🇦 🇬🇧 🌐)</option></select></div>
     <div><label for="util">Vytížení v provozu (%)</label><input id="util" type="number" min="1" max="100" value="30"></div>
     <div><label for="amort">Odpis HW (měsíce)</label><input id="amort" type="number" min="1" value="36"></div>
-    <div><label for="kwh">Elektřina (Kč/kWh)</label><input id="kwh" type="number" min="0" step="0.1" value="6"></div>
-    <div><label for="eur">Kurz EUR (Kč)</label><input id="eur" type="number" step="0.001"></div>
-    <div><label for="usd">Kurz USD (Kč)</label><input id="usd" type="number" step="0.001"></div>
-    <div><label for="gbp">Kurz GBP (Kč)</label><input id="gbp" type="number" step="0.001"></div>
     <div><label for="tin">API vstup (mil. tokenů/měs.)</label><input id="tin" type="number" min="0" value="200"></div>
     <div><label for="tout">API výstup (mil. tokenů/měs.)</label><input id="tout" type="number" min="0" value="20"></div>
   </div>
   <div class="grid caps">
-    <div><label for="vat">Ceny</label><select id="vat"><option value="0">Bez DPH</option><option value="1">S DPH 21 %</option></select></div>
+    <div><label for="eur">Kurz EUR (Kč)</label><input id="eur" type="number" step="0.001"></div>
+    <div><label for="usd">Kurz USD (Kč)</label><input id="usd" type="number" step="0.001"></div>
+    <div><label for="gbp">Kurz GBP (Kč)</label><input id="gbp" type="number" step="0.001"></div>
+    <div><label for="kwh">Elektřina (Kč/kWh)</label><input id="kwh" type="number" min="0" step="0.1" value="6"></div>
+  </div>
+  <div class="grid caps">
     <div><label for="maxBuy">Max. pořizovací cena (Kč)</label><input id="maxBuy" type="number" min="0" step="1000" placeholder="bez omezení"></div>
     <div><label for="maxMonth">Max. provozní cena (Kč / měsíc)</label><input id="maxMonth" type="number" min="0" step="100" placeholder="bez omezení"></div>
     <div><label for="maxTok">Max. cena za 1M tok. (Kč)</label><input id="maxTok" type="number" min="0" step="1" placeholder="bez omezení"></div>
+    <div><label for="vat">Ceny</label><select id="vat"><option value="0">Bez DPH</option><option value="1">S DPH 21 %</option></select></div>
   </div>
   <div class="upd" id="updBox" hidden>
     <div><label for="refGroup">Aktualizovat ceny z webu</label><select id="refGroup"><option value="rates">Kurzy ČNB</option><option value="apple">Apple Mac</option><option value="own">Vlastní PC / GPU</option><option value="hetzner">Hetzner</option><option value="gcp">Google Cloud</option><option value="aws">AWS</option><option value="azure">Azure</option><option value="do">DigitalOcean</option><option value="ovh">OVHcloud</option><option value="api">Hostované API</option></select></div>
@@ -256,7 +262,6 @@ code{overflow-wrap:anywhere;font-size:.92em}
   <p class="small" id="refStatus" role="status"></p>
   <div id="refPanel" hidden></div>
   <div class="tabs" role="group" aria-label="Filtr skupin (lze kombinovat)" id="tabs"></div>
-  <div class="grid ctl" style="margin-bottom:6px"><div><label for="geo">Region provozu</label><select id="geo"><option value="">všechny regiony</option><option value="EU">🇪🇺 EU (a vlastní HW)</option><option value="US">🇺🇸 USA</option><option value="other">ostatní (🇨🇦 🇬🇧 🌐)</option></select></div></div>
   <div class="chks"><label class="chk"><input type="checkbox" id="onlyfit" checked> Jen hardware, na kterém model poběží (i jako cluster)</label><label class="chk"><input type="checkbox" id="onlyfast"> Jen s požadovanou rychlostí</label></div>
   <div class="scroll"><table class="stack" id="hwt"><thead><tr></tr></thead><tbody></tbody></table></div>
   <p class="small" id="hwFoot"></p>
