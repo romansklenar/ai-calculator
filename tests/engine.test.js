@@ -80,6 +80,24 @@ test('fit: yes, offload to RAM, no', () => {
   assert.equal(E.perf(m, q, s, { ...mem, need: NaN }, { ...base, mem: 1e6 }).fit, 'no');
 });
 
+test('offload moves only weights, the KV cache limits the users', () => {
+  const m = E.modelFromEntry(entry('Qwen/Qwen3-14B') || entry('Qwen/Qwen3-8B')), s = scen({ users: 8 }), mem = E.memory(m, Q('q4'), s);
+  const card = { kind: 'gpu', vendor: 'nvidia', bw: 960, tf: 225, n: 1, ram: 64 };
+  // weights do not fit, one user's KV cache does: 8 GiB card, 4.8 GB per user
+  const p = E.perf(m, Q('q4'), s, mem, { ...card, mem: 8 });
+  assert.equal(p.fit, 'off');
+  assert.ok(p.active < 8 && p.active === p.room && p.off <= 0.97, `${p.active} users, ${p.off}`);
+  const inVram = p.active * mem.perSeq + mem.overhead + mem.W * (1 - p.off);
+  assert.ok(inVram <= E.usableBytes({ ...card, mem: 8 }) * 1.0001, 'what stays in VRAM fits');
+  assert.equal(E.perf(m, Q('q4'), s, mem, { ...card, mem: 5 }).fit, 'no', 'not even one KV cache fits');
+});
+
+test('a cached prompt saves only its own part of the attention work', () => {
+  const m = E.modelFromEntry(entry('unsloth/Llama-3.3-70B-Instruct')), gpu = hw('own-pro6000');
+  const t = (prompt, cached) => { const s = scen({ ctx: 131072, prompt, cached }); return E.perf(m, Q('q4'), s, E.memory(m, Q('q4'), s), gpu).ttft; };
+  near(t(128000, 0.9), t(128000, 0) - t(115200, 0), 1e-9, 'whole prompt minus the cached beginning');
+});
+
 test('performance moves in the right direction', () => {
   const m = E.modelFromEntry(entry('Qwen/Qwen3-30B-A3B')), q = Q('q4');
   const run = (h, o) => { const s = scen(o); return E.perf(m, q, s, E.memory(m, q, s), h); };

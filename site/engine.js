@@ -310,15 +310,17 @@ function perfAll(m, q, s, mem, hw, units) {
 // One model instance over all GPUs of the machine
 function perfSplit(m, q, s, mem, hw, units) {
   const usable = usableBytes(hw, units, s.wired);
-  const room = maxUsers(mem, hw, units, s.wired); // users whose KV cache fits
+  let room = maxUsers(mem, hw, units, s.wired); // users whose KV cache fits
   let fit = 'ok', off = 0, N = s.users; // N = users served at once
   if (!isFinite(mem.need)) fit = 'no';
   else if (mem.need > usable && room > 0) { fit = 'queue'; N = room; } // the rest waits
   else if (mem.need > usable) {
     const spare = hw.kind === 'apple' ? 0 : (hw.ram || 0) * units * GIB * 0.85; // on Macs system RAM is the same memory
-    if (spare && mem.need <= usable + spare && hw.offload !== false) {
-      fit = 'off'; off = Math.min(0.97, (mem.need - usable) / mem.W);
-    } else fit = 'no';
+    // only weights can move to RAM (at most 97 %); the KV cache and the runtime reserve stay in VRAM and limit the users
+    const fixedB = mem.W + mem.overhead, seq = mem.perSeq + mem.stateSeq;
+    if (spare && hw.offload !== false) room = Math.max(0, Math.floor((Math.min(usable + spare, usable + 0.97 * mem.W) - fixedB) / seq));
+    if (room > 0) { fit = 'off'; N = Math.min(N, room); off = Math.max(0, (fixedB + N * seq - usable) / mem.W); }
+    else fit = 'no';
   }
   const engine = s.engine || engineOf(q, hw, fit), V = CAL.vllm, n = hw.n || 1;
   const c = engine === 'vllm' ? V : CAL[hwClass(hw)];
@@ -341,7 +343,7 @@ function perfSplit(m, q, s, mem, hw, units) {
     return (fit === 'off' ? wRead * (1 - off) / (bw * c.eff) + wRead * off / cbw : wRead / (bw * c.eff)) + N * perUser + fixed;
   };
   const prompt = Math.min(s.prompt, m.maxCtx);
-  const perToken = 2 * m.active / (tf * c.fl * (moe ? c.moeF : 1)) + attnFlops(m, prompt / 2) / (tf * c.attE);
+  const perToken = 2 * m.active / (tf * c.fl * (moe ? c.moeF : 1)) + attnFlops(m, prompt * (1 + (s.cached || 0)) / 2) / (tf * c.attE); // the uncached rest is at the end of the prompt
   const prefill = prompt * (1 - (s.cached || 0)) * perToken + (fit === 'off' ? mem.W * off / cbw : 0);
   const boost = n => s.spec && fit !== 'off' ? specBoost(m, n) : 1; // with weights in RAM the gain is not predictable
   const gen = step(N) / boost(N), tpsAgg = N / (gen + (s.out ? N * prefill / s.out : 0));
