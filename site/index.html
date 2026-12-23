@@ -137,6 +137,8 @@ code{overflow-wrap:anywhere;font-size:.92em}
 </div>
 </header>
 
+<div class="band" id="sharedBar" role="status" hidden style="padding-block:14px"><div class="wrap" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center"><span id="sharedTxt"></span><button id="sharedBack" type="button" class="ghost">Vrátit moje nastavení</button><button id="sharedKeep" type="button" class="ghost">Ponechat</button></div></div>
+
 <section class="band panel" id="vyber">
 <div class="wrap">
   <h2>Výběr modelu podle potřeb</h2>
@@ -213,6 +215,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
       <p class="small" id="mNotes" style="margin-top:12px"></p>
     </div>
   </div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:18px"><button id="share" type="button">Sdílet nastavení</button><span class="small" id="shareMsg" role="status">Zkopíruje odkaz s vybraným modelem, strojem a všemi vstupy výpočtu.</span><input id="shareLink" type="text" readonly hidden aria-label="Odkaz ke sdílení" style="flex:1 1 320px"></div>
   <div class="recs" id="recs"></div>
   <div id="payback" style="margin-top:22px"></div>
 </div>
@@ -336,6 +339,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
 </section>
 
 <script src="engine.js"></script>
+<script src="share.js"></script>
 <script src="app.js"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>

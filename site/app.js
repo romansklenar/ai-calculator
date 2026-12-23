@@ -120,7 +120,7 @@ async function fetchHfEntry(id) {
     fetch(`${HF}/api/models/${id}?expand[]=safetensors&expand[]=likes&expand[]=createdAt&expand[]=cardData`).then(r => r.ok ? r.json() : {})
   ]);
   const st = +api?.safetensors?.total > 0 ? { total: +api.safetensors.total, totalFileSize: +api.safetensors.totalFileSize || 0 } : null;
-  const entry = { id, c: trimConfig(cfg), st, ov: {}, meta: { likes: +api?.likes || 0, created: String(api?.createdAt || '').slice(0, 10), license: typeof api?.cardData?.license === 'string' ? api.cardData.license : null }, custom: true };
+  const entry = { hf: true, id, c: trimConfig(cfg), st, ov: {}, meta: { likes: +api?.likes || 0, created: String(api?.createdAt || '').slice(0, 10), license: typeof api?.cardData?.license === 'string' ? api.cardData.license : null }, custom: true };
   if (!isUsableModel(normalize(entry.c, st, id))) throw new Error('nepodporovaný config (chybí počet vrstev nebo hidden_size)');
   return entry;
 }
@@ -519,7 +519,7 @@ function sources() {
 
 // ---- Remember inputs across page reloads ----
 // Saves every field with an id except search and pasted configs; tolerant to changes (unknown ids are ignored).
-const NO_PERSIST = new Set(['q', 'mid', 'pcfg', 'papi']);
+const NO_PERSIST = new Set(['q', 'mid', 'pcfg', 'papi', 'shareLink']);
 const persistable = () => [...document.querySelectorAll('input[id], select[id]')].filter(e => !NO_PERSIST.has(e.id) && !/hidden|file|password/.test(e.type));
 let restoring = false;
 function saveInputs() { if (!restoring) store.set('inputs', Object.fromEntries(persistable().map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value]))); }
@@ -778,6 +778,54 @@ function applyStored() {
   msortK = store.get('msortK') || msortK; msortDir = store.get('msortDir') || msortDir;
 }
 
+// ---- Shareable link (format and validation in share.js) ----
+const readInput = e => e.type === 'checkbox' ? e.checked : e.value;
+const DEFAULTS = Object.fromEntries(persistable().map(e => [e.id, readInput(e)])); // fresh page, before anything is restored
+const PUBLIC_URL = 'https://ai-hardware.romansklenar.cz/';
+// links made in the claude.ai artifact (a private sandboxed frame) lead to the public site
+const shareBase = () => /(^|\.)romansklenar\.cz$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) ? location.origin + location.pathname : PUBLIC_URL;
+$('share').addEventListener('click', async () => {
+  const link = $('shareLink'), msg = $('shareMsg'), e = model?.entry;
+  if (!e) return;
+  try {
+    const pasted = e.custom && !e.hf; // models from the catalog and Hugging Face travel by id only
+    link.value = await shareUrl(shareBase(), { model: e.id, entry: pasted ? { c: e.c, st: e.st, ov: e.ov } : null, hw: selHw, groups: [...groups], inputs: Object.fromEntries(FIELDS.map(id => [id, readInput($(id))])) }, DEFAULTS);
+  } catch { msg.textContent = 'Odkaz se nepodařilo vytvořit, prohlížeč nepodporuje kompresi.'; return; }
+  link.hidden = false; link.select();
+  // the browser may refuse the clipboard or wait for a permission, so never wait for it long
+  let copied = await withTimeout((async () => { try { await navigator.clipboard.writeText(link.value); return true; } catch { return false; } })(), 1500);
+  if (!copied) { try { copied = document.execCommand('copy'); } catch { } }
+  msg.textContent = copied ? 'Odkaz je zkopírovaný ve schránce.' : 'Schránka není dostupná, odkaz zkopírujte ručně:';
+});
+const MINE = ['inputs', 'model', 'selHw', 'groups']; // the visitor's own settings, kept while a shared link is shown
+const snapshot = () => Object.fromEntries(MINE.map(k => [k, store.get(k)]));
+// Shows settings from a link. Returns the model entry to select, or null to continue with the stored one.
+async function applyShared(sh) {
+  if (!store.get('mine')) store.set('mine', snapshot());
+  restoreInputs({ ...DEFAULTS, ...sh.inputs }); saveInputs();
+  setGroups(sh.groups || []); store.set('groups', [...groups]);
+  let entry = sh.entry || CAT.find(x => x.id === sh.model) || null, text = 'Zobrazuje se nastavení ze sdíleného odkazu.';
+  if (sh.entry) CAT.unshift(sh.entry);
+  else if (sh.model && !entry) {
+    try { entry = await withTimeout(fetchHfEntry(sh.model), 10000); if (entry) CAT.unshift(entry); } catch { }
+    if (!entry) text += ` Model ${sh.model} se nepodařilo načíst, zobrazuje se jiný.`;
+  }
+  $('sharedTxt').textContent = text; $('sharedBar').hidden = false;
+  return entry;
+}
+$('sharedKeep').addEventListener('click', () => { store.set('mine', null); $('sharedBar').hidden = true; });
+$('sharedBack').addEventListener('click', () => {
+  const mine = store.get('mine') || {};
+  store.set('mine', null); $('sharedBar').hidden = true;
+  restoreInputs({ ...DEFAULTS, ...mine.inputs }); saveInputs();
+  setGroups(mine.groups || []); store.set('groups', [...groups]);
+  const m = mine.model, own = m && typeof m === 'object' && m.c ? { ...m, c: trimConfig(m.c) } : CAT.find(x => x.id === m);
+  if (own && !CAT.some(x => x.id === own.id)) CAT.unshift(own);
+  pickModel(own || CAT.find(x => x.id === DEFAULT_MODEL) || CAT[0]);
+  if (mine.selHw && rows.some(r => r.h.id === mine.selHw)) selectHw(mine.selHw);
+});
+const DEFAULT_MODEL = 'Qwen/Qwen4-35B-A3B';
+
 async function boot() {
   const [c, h, b] = await Promise.all(['catalog.json', 'hardware.json', 'benchmarks.json'].map(f => fetch(f).then(r => r.json()).catch(() => null)));
   if (!c || !h) throw new Error('chybí datové soubory');
@@ -786,12 +834,19 @@ async function boot() {
   await withTimeout(loadPrefs(), 10000); // without localStorage: settings from the private db record
   applyStored();
   sources();
+  let shared = null;
+  try { shared = await readShare(location.search, DEFAULTS); }
+  catch { $('sharedTxt').textContent = 'Odkaz s nastavením je poškozený nebo neúplný, zobrazuje se vaše poslední nastavení.'; $('sharedBack').hidden = true; $('sharedBar').hidden = false; }
+  if (!shared && store.get('mine')) { $('sharedTxt').textContent = 'Zobrazuje se nastavení ze sdíleného odkazu.'; $('sharedBar').hidden = false; } // after a reload
   const saved = store.get('model');
-  let entry;
-  if (saved && typeof saved === 'object' && saved.c) { saved.c = trimConfig(saved.c); CAT.unshift(saved); entry = saved; }
-  else entry = CAT.find(x => x.id === (midEl.value || saved)) || CAT.find(x => x.id === 'Qwen/Qwen4-35B-A3B') || CAT[0];
-  pickModel(entry);
-  const sh = store.get('selHw'); if (sh && rows.some(r => r.h.id === sh)) selectHw(sh);
+  let entry = shared && await applyShared(shared);
+  // the settings are stored now: a clean address lets later edits survive a reload
+  if (location.search) { try { history.replaceState(null, '', location.pathname + location.hash); } catch { } }
+  if (entry) { /* from the link */ }
+  else if (saved && typeof saved === 'object' && saved.c) { saved.c = trimConfig(saved.c); CAT.unshift(saved); entry = saved; }
+  else entry = CAT.find(x => x.id === (midEl.value || saved)) || CAT.find(x => x.id === DEFAULT_MODEL) || CAT[0];
+  const sh = shared ? shared.hw : store.get('selHw');
+  pickModel(entry); if (sh && rows.some(r => r.h.id === sh)) selectHw(sh);
   renderBench(b);
   detectLive();
   // shared refreshed prices from the db load in the background (may take a while)

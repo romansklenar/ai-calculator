@@ -10,7 +10,7 @@ NODE ?= $(RUN) node
 
 # claude.ai artifact the site is published to
 ARTIFACT ?= 1d8f8528-a307-4d42-8242-3834d33e812f
-SITE_FILES = index.html app.js engine.js catalog.json hardware.json benchmarks.json
+SITE_FILES = index.html app.js engine.js share.js catalog.json hardware.json benchmarks.json
 
 help:
 	@echo "make weekly     refresh + check + publish to the claude.ai artifact (the weekly run is done by GitHub Actions)"
@@ -70,6 +70,7 @@ calibrate: build
 check:
 	$(NODE) --check site/engine.js
 	$(NODE) --check site/app.js
+	$(NODE) --check site/share.js
 	$(NODE) --check scripts/build.js
 	$(NODE) --check scripts/calibrate.js
 	$(NODE) --check scripts/check_model.js
