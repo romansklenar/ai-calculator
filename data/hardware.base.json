@@ -3532,7 +3532,8 @@
     "EU"
    ],
    "ecc": 0.9375,
-   "link": "pcie"
+   "link": "pcie",
+   "key": "23scalegpu01-v2"
   },
   {
    "id": "ovh-hgr-ai-2",
@@ -3560,7 +3561,8 @@
     "EU"
    ],
    "ecc": 0.9375,
-   "link": "pcie"
+   "link": "pcie",
+   "key": "24hgrai02-v2"
   }
  ],
  "api": [
@@ -3651,7 +3653,8 @@
    ],
    "geo": [
     "EU"
-   ]
+   ],
+   "key": "eu-central-1/Qwen3 32B"
   },
   {
    "provider": "Amazon Bedrock",
@@ -3668,7 +3671,8 @@
    ],
    "geo": [
     "EU"
-   ]
+   ],
+   "key": "eu-central-1/Qwen3 Coder 30B A3B"
   },
   {
    "provider": "Amazon Bedrock",
@@ -3685,7 +3689,8 @@
    ],
    "geo": [
     "EU"
-   ]
+   ],
+   "key": "eu-central-1/Qwen3 235B A22B 2507"
   },
   {
    "provider": "Amazon Bedrock",
@@ -3702,7 +3707,8 @@
    ],
    "geo": [
     "US"
-   ]
+   ],
+   "key": "us-west-2/Qwen3 Coder 480B A35B"
   },
   {
    "provider": "Amazon Bedrock",
@@ -3719,7 +3725,8 @@
    ],
    "geo": [
     "US"
-   ]
+   ],
+   "key": "us-east-1/Qwen3 Next 80B A3B"
   },
   {
    "provider": "Amazon Bedrock",
@@ -3736,7 +3743,8 @@
    ],
    "geo": [
     "EU"
-   ]
+   ],
+   "key": "eu-central-1/gpt-oss-20b"
   },
   {
    "provider": "Amazon Bedrock",
@@ -3753,7 +3761,8 @@
    ],
    "geo": [
     "EU"
-   ]
+   ],
+   "key": "eu-central-1/gpt-oss-120b"
   },
   {
    "provider": "Amazon Bedrock",
@@ -3770,7 +3779,8 @@
    ],
    "geo": [
     "US"
-   ]
+   ],
+   "key": "us-east-1/R1"
   },
   {
    "provider": "Amazon Bedrock",
@@ -3787,7 +3797,8 @@
    ],
    "geo": [
     "US"
-   ]
+   ],
+   "key": "us-east-1/DeepSeek v3.2"
   },
   {
    "provider": "Amazon Bedrock",
@@ -3804,7 +3815,8 @@
    ],
    "geo": [
     "US"
-   ]
+   ],
+   "key": "us-east-1/Llama 3.3 70B"
   },
   {
    "provider": "Amazon Bedrock",
@@ -3821,7 +3833,8 @@
    ],
    "geo": [
     "US"
-   ]
+   ],
+   "key": "us-east-1/Magistral Small 1.2"
   },
   {
    "provider": "Amazon Bedrock",
@@ -3855,7 +3868,26 @@
    ],
    "geo": [
     "global"
-   ]
+   ],
+   "key": "us-east-1/Kimi K3/global"
+  },
+  {
+   "provider": "Amazon Bedrock",
+   "model": "zai-org/GLM-5",
+   "name": "GLM 5 · Frankfurt",
+   "pin": 1.2,
+   "pout": 3.84,
+   "cur": "USD",
+   "src": "https://aws.amazon.com/bedrock/pricing/",
+   "endpoint": "https://bedrock-runtime.eu-central-1.amazonaws.com/openai/v1",
+   "notes": [
+    "Přístup přes AWS účet a IAM; Bedrock Converse API, pro část modelů i OpenAI-kompatibilní endpoint. Ověřte dostupnost modelu ve vybraném regionu.",
+    "Ceny Standard on-demand; Batch/Flex o 50 % levnější, Priority o 75 % dražší."
+   ],
+   "geo": [
+    "EU"
+   ],
+   "key": "eu-central-1/GLM 5"
   },
   {
    "provider": "DigitalOcean Serverless Inference",
@@ -3879,22 +3911,6 @@
    "name": "DeepSeek V4.1 Flash 1214",
    "pin": 0.24,
    "pout": 0.96,
-   "cur": "USD",
-   "src": "https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/",
-   "endpoint": "https://inference.do-ai.run/v1",
-   "notes": [
-    "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
-   ],
-   "geo": [
-    "?"
-   ]
-  },
-  {
-   "provider": "DigitalOcean Serverless Inference",
-   "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
-   "name": "DeepSeek V4 Flash 0731",
-   "pin": 0.14,
-   "pout": 0.28,
    "cur": "USD",
    "src": "https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/",
    "endpoint": "https://inference.do-ai.run/v1",
@@ -4031,7 +4047,8 @@
    ],
    "geo": [
     "global"
-   ]
+   ],
+   "key": "Azure Deepseek Models|R1 Inp glbl Tokens|R1 Outp glbl Tokens"
   },
   {
    "provider": "Microsoft Foundry",
@@ -4047,7 +4064,8 @@
    ],
    "geo": [
     "global"
-   ]
+   ],
+   "key": "Azure Deepseek Models|V3 Inp glbl Tokens|V3 Outp glbl Tokens"
   },
   {
    "provider": "Microsoft Foundry",
@@ -4063,7 +4081,8 @@
    ],
    "geo": [
     "global"
-   ]
+   ],
+   "key": "Azure Deepseek Models|V3.2 Inp glbl Tokens|V3.2 Outp glbl Tokens"
   },
   {
    "provider": "Microsoft Foundry",
@@ -4079,7 +4098,8 @@
    ],
    "geo": [
     "global"
-   ]
+   ],
+   "key": "Azure Deepseek Models|V4 Flash 0731 Inp glbl Tokens|V4 Flash 0731 Outp glbl Tokens"
   },
   {
    "provider": "Microsoft Foundry",
@@ -4095,7 +4115,8 @@
    ],
    "geo": [
     "global"
-   ]
+   ],
+   "key": "Azure Deepseek Models|V4 Pro Inp glbl Tokens|V4 Pro Outp glbl Tokens"
   },
   {
    "provider": "Microsoft Foundry",
@@ -4111,7 +4132,8 @@
    ],
    "geo": [
     "global"
-   ]
+   ],
+   "key": "Azure OpenAI OSS Models|gpt-oss-120B Inp glbl Tokens|gpt-oss-120B Outp glbl Tokens"
   },
   {
    "provider": "Microsoft Foundry",
@@ -4127,7 +4149,8 @@
    ],
    "geo": [
     "global"
-   ]
+   ],
+   "key": "Azure Llama Models|Llama 3.3 70B Inp glbl Tokens|Llama 3.3 70B Outp glbl Tokens"
   },
   {
    "provider": "Microsoft Foundry",
@@ -4143,7 +4166,8 @@
    ],
    "geo": [
     "global"
-   ]
+   ],
+   "key": "Azure Kimi|K2.6 Thinking Inp glbl Tokens|K2.6 Thinking Outp glbl Tokens"
   },
   {
    "provider": "Microsoft Foundry",
@@ -4159,7 +4183,8 @@
    ],
    "geo": [
     "global"
-   ]
+   ],
+   "key": "Azure Fireworks Models|FW Kimi-K3 Gl Inp Tokens|FW Kimi-K3 Gl Opt Tokens"
   },
   {
    "provider": "Microsoft Foundry",
@@ -4175,7 +4200,8 @@
    ],
    "geo": [
     "global"
-   ]
+   ],
+   "key": "Azure Kimi|Kimi 3.1 Pro Inp Glbl 1M Tokens|Kimi 3.1 Pro Outp Glbl 1M Tokens"
   },
   {
    "provider": "Microsoft Foundry",
@@ -4191,7 +4217,8 @@
    ],
    "geo": [
     "global"
-   ]
+   ],
+   "key": "Azure Baseten Models|GLM 5.3 Inp Gl 1M Tokens|GLM 5.3 Opt Gl 1M Tokens"
   },
   {
    "provider": "Microsoft Foundry",
@@ -4207,7 +4234,8 @@
    ],
    "geo": [
     "global"
-   ]
+   ],
+   "key": "Azure Baseten Models|GLM 5.3 Flash Inp Gl 1M Tokens|GLM 5.3 Flash Opt Gl 1M Tokens"
   },
   {
    "provider": "Microsoft Foundry",
@@ -4223,7 +4251,42 @@
    ],
    "geo": [
     "EU"
-   ]
+   ],
+   "key": "Azure Fireworks Models|FW GLM 5.2 Inp DZ Tokens|FW GLM 5.2 Outp DZ Tokens"
+  },
+  {
+   "provider": "Microsoft Foundry",
+   "model": "zai-org/GLM-5.4",
+   "name": "GLM 5.4 (Baseten)",
+   "pin": 1.4,
+   "pout": 4.4,
+   "cur": "USD",
+   "src": "https://azure.microsoft.com/en-us/pricing/details/ai-foundry-models/",
+   "endpoint": "https://<resource>.services.ai.azure.com/openai/v1",
+   "notes": [
+    "Nasazení modelu ve Foundry (serverless, Global Standard; Data Zone EU zhruba o 10 % dražší). Endpoint a klíč najdete u nasazení v projektu Foundry."
+   ],
+   "geo": [
+    "global"
+   ],
+   "key": "Azure Baseten Models|GLM 5.4 Inp glbl 1M Tokens|GLM 5.4 Opt glbl 1M Tokens"
+  },
+  {
+   "provider": "Microsoft Foundry",
+   "model": "zai-org/GLM-5.1",
+   "name": "GLM 5.1 · Data Zone (Fireworks)",
+   "pin": 1.54,
+   "pout": 4.84,
+   "cur": "USD",
+   "src": "https://azure.microsoft.com/en-us/pricing/details/ai-foundry-models/",
+   "endpoint": "https://<resource>.services.ai.azure.com/openai/v1",
+   "notes": [
+    "Nasazení modelu ve Foundry (serverless, Global Standard; Data Zone EU zhruba o 10 % dražší). Endpoint a klíč najdete u nasazení v projektu Foundry."
+   ],
+   "geo": [
+    "EU"
+   ],
+   "key": "Azure Fireworks Models|FW GLM 5.1 Inp DZ Tokens|FW GLM 5.1 Outp DZ Tokens"
   },
   {
    "provider": "OVHcloud AI Endpoints",
@@ -4235,11 +4298,13 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
    "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
    "notes": [
-    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno).",
+    "OVHcloud provoz tohoto modelu ukončí 10. 2. 2027."
    ],
    "geo": [
     "?"
-   ]
+   ],
+   "key": "Meta-Llama-3_3-70B-Instruct"
   },
   {
    "provider": "OVHcloud AI Endpoints",
@@ -4287,7 +4352,8 @@
    ],
    "geo": [
     "?"
-   ]
+   ],
+   "key": "DeepSeek-V4.1-Flash-1017"
   },
   {
    "provider": "OVHcloud AI Endpoints",

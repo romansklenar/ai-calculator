@@ -279,3 +279,12 @@ test('cluster size: the smallest one that holds everybody, within the limit', ()
   assert.equal(E.pickUnits(m, q, s, mem, h, 1).p.fit, 'no');
   assert.equal(E.pickUnits(m, q, s, mem, h, 4, u => u < 2).u, 1, 'the budget stops the cluster');
 });
+
+test('prices belong to known items and API rows have unique ids', () => {
+  const base = require('../data/hardware.base.json'), prices = require('../data/prices.json');
+  const ids = [...base.hw.map(h => h.id), ...base.api.map(a => `api-${a.provider}-${a.name}`)];
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(Object.keys(prices).filter(id => !ids.includes(id)), []);
+  for (const a of HW.api) assert.ok(a.pin > 0 && a.pout > 0 && !('key' in a), a.name);
+  assert.ok([...HW.hw, ...HW.api].filter(x => x.auto).length > 0.85 * ids.length, 'most prices are refreshed automatically');
+});

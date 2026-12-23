@@ -1,17 +1,21 @@
-"""Current hardware and cloud prices from sources that need no API key -> data/prices.json, a layer over data/hardware.base.json.
-  apple  apple.com/cz configurator (all configurations, incl. VAT)
-  azure  Azure Retail Prices API · aws  price files behind the EC2 pricing page · ovh  public OVHcloud catalog
+"""Current hardware, cloud and hosted model prices from sources that need no API key -> data/prices.json, a layer over
+data/hardware.base.json. Price lists: Azure Retail Prices API (VMs, Foundry), AWS (EC2, Bedrock), OVHcloud catalogs, the Google Cloud
+price file of Cyclenerd/google-cloud-pricing-cost-calculator. Public pages: apple.com/cz configurator, Hetzner, DigitalOcean,
+Google TPU, OVHcloud AI Endpoints and product pages of two shops.
 Optional: APPLE_PRICELIST_URL = shared Airtable view of a reseller. Only its retail price column is read, matching
 configurations take precedence. The URL is not public: keep it in the environment / repository secret, never print it.
-A failing source keeps its last known prices; implausible changes (outside 0.4-2.5x) are ignored.
-Usage: python3 scripts/fetch_prices.py [apple azure aws ovh]"""
-import datetime, gzip, json, os, re, sys, urllib.parse
-from common import DATA, get, get_json, problem
+A failing source keeps its last known prices; implausible changes (outside 0.4-2.5x) are ignored. Prices without an automatic
+source are reported when they get old. Items are matched exactly (field "key" in hardware.base.json where the name is not enough).
+Usage: python3 scripts/fetch_prices.py [apple azure aws ovh hetzner gcp do own]"""
+import datetime, gzip, html, json, os, re, sys, time, urllib.parse
+from common import DATA, each, get, get_json, problem
 from airtable import shared_view
 
 VAT = 1.21
 OUT = os.path.join(DATA, 'prices.json')
-HW = json.load(open(os.path.join(DATA, 'hardware.base.json')))['hw']
+BASE = json.load(open(os.path.join(DATA, 'hardware.base.json')))
+HW = BASE['hw']
+API = [{**a, 'id': f"api-{a['provider']}-{a['name']}"} for a in BASE['api']]
 APPLE = 'https://www.apple.com/cz/shop/api/cto/update-config'
 CHIP, MEM, SSD, SIZE = ('processor-dimensionChip-cpuCoreCount-gpuCoreCount', 'memory-dimensionMemory', 'storage-dimensionCapacity',
                         'chassis-dimensionScreensize')
@@ -25,6 +29,14 @@ FAMILY = {  # id prefix -> configurator collection and its starting configuratio
 
 def of(group):
     return [h for h in HW if h['group'] == group]
+
+
+def api(provider):
+    return [a for a in API if a['provider'] == provider]
+
+
+def with_key(items):
+    return [x for x in items if 'key' in x]
 
 
 def apple_config(h):
@@ -105,6 +117,8 @@ def ovh():
     price = {a['planCode']: a['pricings'][0]['price'] / 1e8 for a in cat['addons'] if a.get('pricings')}
     out = {}
     for h in of('ovh'):
+        if 'key' in h:  # dedicated server, see ovh_dedicated()
+            continue
         plan = h['id'].removeprefix('ovh-')
         hour, month = price.get(plan + '.consumption'), price.get(plan + '.monthly.postpaid')
         if hour:
@@ -112,41 +126,296 @@ def ovh():
     return out
 
 
+def ovh_dedicated():
+    cat = get_json('https://api.ovh.com/1.0/order/catalog/public/baremetalServers?ovhSubsidiary=IE', tries=3)
+    out = {}
+    for h in with_key(of('ovh')):
+        plan = next((x for x in cat['plans'] if x['planCode'] == h['key']), None)  # the plan price covers the default configuration
+        price = [x['price'] / 1e8 for x in (plan or {}).get('pricings', []) if x['mode'] == 'default' and 'renew' in x['capacities'] and x['intervalUnit'] == 'month']
+        if price:
+            out[h['id']] = {'month': price[0]}
+    return out
+
+
+AGENT = {'User-Agent': 'Mozilla/5.0 (compatible; price-check)'}
+
+
+def page(url):
+    """Text of a public price page; tags become '|' so that table cells and headings stay apart."""
+    raw = get(url, tries=3, headers=AGENT).decode('utf-8', 'replace')
+    raw = re.sub(r'(?s)<(script|style)\b.*?</\1>', ' ', raw)
+    return re.sub(r'\s*\|[|\s]*', '|', html.unescape(re.sub(r'<[^>]+>', '|', raw)))
+
+
+def money(s):
+    return float(re.sub(r'[\s,]', '', s))
+
+
+def hetzner():
+    t, out = page('https://www.hetzner.com/dedicated-rootserver/matrix-gpu/'), {}
+    for h in of('hetzner'):
+        # heading of the card, then its monthly, hourly and setup price
+        m = re.search(re.escape('|' + h['name'].removeprefix('Hetzner ') + '|') + r'.{0,200}?€ ([\d.,]+) per month, excl\. VAT.{0,80}?€ ([\d.,]+) per hour, excl\. VAT.{0,80}?€ ([\d.,]+) one-time setup', t, re.S)
+        if m:
+            out[h['id']] = dict(zip(('month', 'hour', 'setup'), map(money, m.groups())))
+    return out
+
+
+def hetzner_api():
+    t, out = page('https://www.hetzner.com/ai/inference-api/'), {}
+    for a in api('Hetzner Inference API'):
+        m = re.search(re.escape('|' + a['name'] + '|') + r'[^€]{0,80}€ ([\d.]+), excl\. VAT[^€]{0,60}€ ([\d.]+), excl\. VAT[^€]{0,40}cached[^€]{0,40}€ ([\d.]+), excl\. VAT', t)
+        if m:
+            out[a['id']] = dict(zip(('pin', 'pcache', 'pout'), map(money, m.groups())))
+    return out
+
+
+GCP_YML = 'https://raw.githubusercontent.com/Cyclenerd/google-cloud-pricing-cost-calculator/master/pricing.yml'
+
+
+def gcp_vms(official):
+    """Machines without a regular price in the community file (H200 and B200 in us-central1) are read from the Google page."""
+    return [h for h in of('gcp') if 'TPU' not in h['sub'] and ('us-central1' in h['sub']) == official]
+
+
+def gcp_page():
+    """Tables in the page data: [header rows, rows, 'Iowa (us-central1)', ...]; a cell carries its text at [3][1][1]."""
+    raw = get('https://cloud.google.com/products/compute/pricing/accelerator-optimized', tries=3, headers=AGENT).decode('utf-8', 'replace')
+    out = {}
+
+    def cell(c):
+        try:
+            return re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', c[3][1][1])).strip()
+        except (IndexError, TypeError):
+            return ''
+
+    def tables(x):
+        if isinstance(x, list):
+            if len(x) > 2 and isinstance(x[2], str) and x[2].endswith('(us-central1)') and isinstance(x[0], list) and isinstance(x[1], list):
+                yield x
+            for y in x:
+                yield from tables(y)
+
+    for block in re.findall(r"(?s)AF_initDataCallback\(\{key: '[^']+'.*?data:(.*?), sideChannel", raw):
+        for t in tables(json.loads(block)):
+            head = [cell(c) for c in t[0][0][0]] if t[0] and t[0][0] else []
+            for row in t[1]:
+                cells = [cell(c) for c in row[0]] if row and row[0] else ['']
+                for h in gcp_vms(True):
+                    column = 'DWS Flex-start price (USD)' if 'DWS' in h['sub'] else 'Price (USD)'
+                    if cells[0] == h['name'].removeprefix('Google Cloud ') and column in head and head.index(column) < len(cells):
+                        m = re.match(r'\$([\d. ]+)/ 1 hour', cells[head.index(column)])
+                        if m:
+                            out[h['id']] = {'hour': round(money(m[1]), 4)}
+    return out
+
+
+def gcp():
+    """Virtual machines: community price file generated from the Google billing catalog (Apache 2.0), which needs an API key itself."""
+    out, want = {}, {}
+    for h in gcp_vms(False):
+        want[h['name'].removeprefix('Google Cloud '), re.search(r'\beurope-\w+\d\b', h['sub'])[0]] = h['id']
+    machine = region = ''
+    for line in get(GCP_YML, tries=3).decode().splitlines():  # indentation: 4 = machine type, 8 = region, 10 = price
+        if m := re.match(r'  timestamp: (\d+)$', line):
+            age = (time.time() - int(m[1])) / 86400
+            if age > 45:
+                problem(f'The Google Cloud price file has not been updated for {age:.0f} days.')
+        elif m := re.match(r'    ([\w-]+):$', line):
+            machine = m[1]
+        elif m := re.match(r'        ([\w-]+):$', line):
+            region = m[1]
+        elif (m := re.match(r'          hour: ([\d.]+)$', line)) and (machine, region) in want:
+            out[want[machine, region]] = {'hour': round(float(m[1]), 4)}
+    return out
+
+
+def gcp_tpu():
+    """TPU prices per chip and hour: | version | then rows of region | location | on demand | ..."""
+    t, out = page('https://cloud.google.com/tpu/pricing'), {}
+    label = {'TPU v5e': 'TPU v5e', 'TPU v6e': 'Trillium', 'TPU7x Ironwood': 'Ironwood'}
+    for h in gcp_tpus():
+        n, chip, region = re.match(r'(\d+)× (TPU7x Ironwood|TPU \w+) \d+ GB · ([\w-]+)', h['sub']).groups()
+        part = re.search(re.escape('|' + label[chip] + '|') + r'(.*?)(?=\|(?:Trillium|TPU v\d\w*(?: pod| device)?)\||$)', t, re.S)
+        m = part and re.search(re.escape(f'|{region}|') + r'[^|$]+\|\$([\d.]+)\|', '|' + part[1])
+        if m:
+            out[h['id']] = {'hour': round(int(n) * float(m[1]), 4)}
+    return out
+
+
+def gcp_tpus():
+    return [h for h in of('gcp') if 'TPU' in h['sub']]
+
+
+DO_GPU = {'h100': 'NVIDIA HGX H100', 'h200': 'NVIDIA HGX H200', 'b300': 'NVIDIA HGX B300', 'mi300': 'AMD Instinct™ MI300X', 'mi325': 'AMD Instinct™ MI325X', 'mi350': 'AMD Instinct™ MI350X',
+          'l40s': 'NVIDIA L40S', '6000ada': 'NVIDIA RTX 6000 Ada Generation', '4000ada': 'NVIDIA RTX 4000 Ada Generation'}
+
+
+def digitalocean():
+    t, out = page('https://www.digitalocean.com/pricing/gpu-droplets'), {}
+    for h in of('do'):
+        gpu, n, spot = re.match(r'do-gpu-(\w+?)x(\d)-\d+gb(-spot)?$', h['id']).groups()
+        m = re.search(re.escape('|' + DO_GPU[gpu] + '|') + r'\$([\d.]+)\|/GPU/hour\|' + ('Current Spot Price' if spot else 'On-Demand Price'), t)
+        if m:
+            out[h['id']] = {'hour': round(int(n) * float(m[1]), 4)}
+    return out
+
+
+def digitalocean_api():
+    md, out = get('https://docs.digitalocean.com/products/inference/details/pricing/index.html.md', tries=3, headers=AGENT).decode(), {}
+    for a in api('DigitalOcean Serverless Inference'):
+        name = a['name'].removesuffix(' (preview)')
+        m = re.search(r'\| \[' + re.escape(name) + r'\]\([^)]*\)[^|]*\| USD per 1 million tokens\. Standard(?:, list price)?, All prompts: Input \$([\d.]+); Output \$([\d.]+)[;.]', md)
+        if m:
+            out[a['id']] = {'pin': float(m[1]), 'pout': float(m[2])}
+    return out
+
+
+def ovh_api():
+    out = {}
+    cards = page('https://www.ovhcloud.com/en-ie/public-cloud/ai-endpoints/catalog/').split('Try this model')
+    for a in api('OVHcloud AI Endpoints'):
+        name = f"|{a.get('key', a['name'])}|".lower()
+        for card in cards:
+            m = name in card.lower() and re.search(r'€([\d.]+)\|/\|Mtoken\|\([\s|]*input[\s|]*\)\|€([\d.]+)\|/\|Mtoken\|\([\s|]*output', card)
+            if m:
+                out[a['id']] = {'pin': float(m[1]), 'pout': float(m[2])}
+                break
+    return out
+
+
+def bedrock():
+    """key = 'region/model' or 'region/model/global' (cross-region inference), names as in the AWS price list."""
+    out, items = {}, with_key(api('Amazon Bedrock'))
+    for region in sorted({a['key'].split('/')[0] for a in items}):
+        d = get_json(f'https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/current/{region}/index.json', tries=3)
+        price = {}
+        for sku, p in d['products'].items():
+            at = p['attributes']
+            kind = re.fullmatch(r'(input|output) tokens( global)?', at.get('inferenceType', '').lower())
+            if not kind or 'Batch' in at.get('feature', '') or at.get('service_tier', '') not in ('', 'standard', 'global-standard'):
+                continue
+            for term in d['terms']['OnDemand'].get(sku, {}).values():
+                for x in term['priceDimensions'].values():
+                    per_1m = float(x['pricePerUnit']['USD']) * {'1K tokens': 1000, '1M tokens': 1}[x['unit']]
+                    price.setdefault((at.get('model', '') + ('/global' if kind[2] else ''), kind[1]), set()).add(round(per_1m, 6))
+        for a in items:
+            r, model = a['key'].split('/', 1)
+            pin, pout = price.get((model, 'input'), ()), price.get((model, 'output'), ())
+            if r == region and len(pin) == len(pout) == 1:  # more prices for one item = an unknown variant, better none than a wrong one
+                out[a['id']] = {'pin': min(pin), 'pout': min(pout)}
+    return out
+
+
+def foundry():
+    """key = 'product|input meter|output meter' of the Azure Retail Prices API."""
+    out, items = {}, with_key(api('Microsoft Foundry'))
+    for product in sorted({a['key'].split('|')[0] for a in items}):
+        url, price = 'https://prices.azure.com/api/retail/prices?' + urllib.parse.urlencode({'$filter': f"productName eq '{product}' and armRegionName eq 'eastus2' and priceType eq 'Consumption'"}), {}
+        while url:
+            d = get_json(url, tries=3)
+            for x in d['Items']:
+                price.setdefault(x['meterName'], set()).add(round(x['retailPrice'] * {'1K': 1000, '1M': 1}.get(x['unitOfMeasure'], 0), 6))
+            url = d.get('NextPageLink')
+        for a in items:
+            prod, pin, pout = a['key'].split('|')
+            if prod == product and len(price.get(pin, ())) == len(price.get(pout, ())) == 1:
+                out[a['id']] = {'pin': min(price[pin]), 'pout': min(price[pout])}
+    return out
+
+
+SHOPS = ('https://www.senetic.cz/product/', 'https://www.hellocomp.cz/')
+
+
+def in_shops():
+    return [h for h in of('own') if h['src'].startswith(SHOPS)]
+
+
+def shops():
+    """Complete machines sold by a single shop, from the structured data of the product page (Senetic without VAT, HelloComp with VAT)."""
+    out = {}
+    for h in in_shops():
+        raw = get(h['src'], tries=3, headers=AGENT).decode('utf-8', 'replace')
+        price = None
+        if h['src'].startswith(SHOPS[0]):
+            for block in re.findall(r'(?s)<script[^>]*application/ld\+json[^>]*>(.*?)</script>', raw):
+                d = json.loads(block)
+                offers = d.get('offers') if isinstance(d, dict) and d.get('@type') == 'Product' else None
+                for o in offers if isinstance(offers, list) else [offers] if offers else []:
+                    if o.get('priceCurrency') == 'CZK' and 'Discontinued' not in o.get('availability', ''):
+                        price = float(o['price']) * VAT
+        elif '<meta property="product:price:currency" content="CZK"' in raw:
+            m = re.search(r'<meta property="product:price:amount" content="([\d.]+)"', raw)
+            price = m and float(m[1])
+        if price:
+            out[h['id']] = {'buy': round(price)}
+    return out
+
+
+# group on the command line -> [(fetcher, items it covers)]
+SOURCES = {
+    'apple': [(apple, lambda: of('apple')), (apple_pricelist, lambda: of('apple'))],
+    'azure': [(azure, lambda: of('azure')), (foundry, lambda: with_key(api('Microsoft Foundry')))],
+    'aws': [(aws, lambda: of('aws')), (bedrock, lambda: with_key(api('Amazon Bedrock')))],
+    'ovh': [(ovh, lambda: [h for h in of('ovh') if 'key' not in h]), (ovh_dedicated, lambda: with_key(of('ovh'))), (ovh_api, lambda: api('OVHcloud AI Endpoints'))],
+    'hetzner': [(hetzner, lambda: of('hetzner')), (hetzner_api, lambda: api('Hetzner Inference API'))],
+    'gcp': [(gcp, lambda: gcp_vms(False)), (gcp_page, lambda: gcp_vms(True)), (gcp_tpu, gcp_tpus)],
+    'do': [(digitalocean, lambda: of('do')), (digitalocean_api, lambda: api('DigitalOcean Serverless Inference'))],
+    'own': [(shops, in_shops)],
+}
+MAX_AGE = 60  # days after which a price maintained by hand is reported as old
+
+
+def report_old(covered):
+    """Prices without an automatic source: remind of them instead of letting them age silently."""
+    limit = (datetime.date.today() - datetime.timedelta(days=MAX_AGE)).isoformat()
+    old = [x['id'] for x in HW + API if x['id'] not in covered and x.get('asOf', BASE['read']) < limit]
+    if old:
+        problem(f'{len(old)} prices maintained by hand in data/hardware.base.json are older than {MAX_AGE} days: {", ".join(old)}.')
+
+
 def current(h, field, saved):
-    return saved.get(h['id'], {}).get(field) or (h['buy'] if field == 'buy' else h['rent'].get(field))
+    return saved.get(h['id'], {}).get(field) or (h if field in ('buy', 'pin', 'pout', 'pcache') else h['rent']).get(field)
+
+
+def attempt(source):
+    try:
+        return source[0]()
+    except Exception as e:  # reported by main()
+        return e
 
 
 def main():
     saved = json.load(open(OUT)) if os.path.exists(OUT) else {}
     today = datetime.date.today().isoformat()
-    sources = {'apple': [apple, apple_pricelist], 'azure': [azure], 'aws': [aws], 'ovh': [ovh]}
-    for group in sys.argv[1:] or sources:
-        for fetch in sources[group]:
-            try:
-                found = fetch()
-            except Exception as e:  # the class only: messages may contain the private price list URL
-                problem(f'Price source {fetch.__name__} failed ({e.__class__.__name__}), its prices were not updated.')
+    sources = [s for group in sys.argv[1:] or SOURCES for s in SOURCES[group]]
+    for (fetch, items), found in each(attempt, sources):
+        covered = items()
+        if isinstance(found, Exception):  # the class only: messages may contain the private price list URL
+            problem(f'Price source {fetch.__name__} failed ({found.__class__.__name__}), its prices were not updated.')
+            continue
+        changes = 0
+        for h in covered:
+            new = found.get(h['id'])
+            if not new:
                 continue
-            changes = 0
-            for h in of(group):
-                new = found.get(h['id'])
-                if not new:
-                    continue
-                old = {f: current(h, f, saved) for f in new}
-                if any(o and not 0.4 <= v / o <= 2.5 for o, v in zip(old.values(), new.values())):
-                    problem(f"Implausible price change ignored: {h['id']} {old} -> {new}.")
-                    continue
-                if old != new:
-                    changes += 1
-                    print('  changed:', h['id'], old, '->', new)
-                saved[h['id']] = {**new, 'date': today}
-            # the price list covers only some configurations; for the others a price that used to be there and is not means
-            # a discontinued machine or a changed format
-            gone = [h['id'] for h in of(group) if h['id'] in saved and h['id'] not in found]
-            if gone and fetch is not apple_pricelist:
-                problem(f'Price source {fetch.__name__} no longer lists {len(gone)} of {len(of(group))} machines, their last prices are kept: {", ".join(gone)}.')
-            print(f'{fetch.__name__}: {len(found)} of {len(of(group))} prices, {changes} changed')
-    json.dump(dict(sorted(saved.items())), open(OUT, 'w'), indent=1)
+            old = {f: current(h, f, saved) for f in new}
+            if any(o and not 0.4 <= v / o <= 2.5 for o, v in zip(old.values(), new.values())):
+                problem(f"Implausible price change ignored: {h['id']} {old} -> {new}.")
+                continue
+            if old != new:
+                changes += 1
+                print('  changed:', h['id'], old, '->', new)
+            saved[h['id']] = {**new, 'date': today}
+        # the price list covers only some configurations; for the others a price that used to be there and is not means
+        # a discontinued item or a changed format
+        gone = [h['id'] for h in covered if h['id'] not in found]
+        if gone and fetch is not apple_pricelist:
+            problem(f'Price source {fetch.__name__} does not list {len(gone)} of {len(covered)} items, their last prices are kept: {", ".join(gone)}.')
+        print(f'{fetch.__name__}: {len(found)} of {len(covered)} prices, {changes} changed')
+    report_old({x['id'] for group in SOURCES.values() for _, items in group for x in items()})
+    known = {x['id'] for x in HW + API}
+    json.dump({k: v for k, v in sorted(saved.items()) if k in known}, open(OUT, 'w'), indent=1, ensure_ascii=False)
 
 
 if __name__ == '__main__':

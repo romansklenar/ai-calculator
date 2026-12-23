@@ -404,7 +404,8 @@ function renderSw() {
   const created = model.entry.meta?.created ? new Date(model.entry.meta.created + 'T12:00:00') : null;
   const fresh = created && (Date.now() - created) / 864e5 < 120;
   $('swTitle').textContent = 'Software pro ' + (r.u > 1 ? r.u + '× ' : '') + h.name;
-  $('swLead').textContent = r.api ? 'Hostované API nepotřebuje vlastní hardware, stačí HTTP klient kompatibilní s OpenAI nebo Anthropic API.' : `Model ${id}, ${q.name}, kontext ${nf(mem.ctx)} tokenů, ${s.users} souběžných uživatelů. Výběr stroje změníte kliknutím do tabulky.`;
+  const it = r.api || h, priceTxt = ` Cena k ${csDate(it.asOf || HW.read)}, ${it.auto ? 'obnovuje se každý týden' : 'udržovaná ručně'}.`;
+  $('swLead').textContent = (r.api ? 'Hostované API nepotřebuje vlastní hardware, stačí HTTP klient kompatibilní s OpenAI nebo Anthropic API.' : `Model ${id}, ${q.name}, kontext ${nf(mem.ctx)} tokenů, ${s.users} souběžných uživatelů. Výběr stroje změníte kliknutím do tabulky.`) + priceTxt;
   const gg = repoOf('gguf') || `<GGUF repo pro ${name}>`, ggufQ = model.entry.r?.gguf?.tags?.[q.gguf || 'Q4_K_M'] || q.gguf || 'Q4_K_M', ctx = mem.ctx;
   const kvArg = s.kvBytes === 1 ? ' --cache-type-k q8_0 --cache-type-v q8_0' : s.kvBytes < 1 ? ' --cache-type-k q4_0 --cache-type-v q4_0' : '';
   const nCpuMoe = r.p.fit === 'off' && m.E ? Math.min(m.L, Math.ceil(r.p.off * m.moeL * 1.1)) : 0;
@@ -525,23 +526,25 @@ for (const f of FIELDS) $(f).addEventListener('input', () => {
 midEl.addEventListener('input', e => { if (!e.isTrusted && model && midEl.value !== model.entry.id) { const x = CAT.find(c => c.id === midEl.value); if (x) pickModel(x); } });
 
 function sources() {
-  const d = csDate(HW.read), auto = g => csDate(HW.hw.filter(x => x.group === g && x.asOf).map(x => x.asOf).sort().pop() || HW.read), L = [
+  const auto = (g, list = HW.hw.filter(x => x.group === g)) => `${csDate(list.filter(x => x.auto).map(x => x.asOf).sort().pop() || HW.read)}, automaticky každý týden`;
+  const autoApi = p => auto('', HW.api.filter(a => a.provider === p)), L = [
     [`Modely: Hugging Face API a config.json (staženo ${csDate(HW.built)})`, 'https://huggingface.co/models'],
-    [`Apple Mac mini, Mac Studio, MacBook Pro: ceny s DPH z apple.com/cz (${auto('apple')}, automaticky každý týden)`, 'https://www.apple.com/cz/shop/buy-mac'],
+    [`Apple Mac mini, Mac Studio, MacBook Pro: ceny s DPH z apple.com/cz (${auto('apple')})`, 'https://www.apple.com/cz/shop/buy-mac'],
     ['Propustnost pamětí Apple: technické specifikace apple.com/cz', 'https://www.apple.com/cz/mac-studio/specs/'],
-    [`Hetzner GPU servery GEX, ceny bez DPH (${d})`, 'https://www.hetzner.com/dedicated-rootserver/matrix-gpu/'],
-    ['Hetzner Inference API, ceny za 1M tokenů bez DPH', 'https://www.hetzner.com/ai/inference-api/'],
-    ['Google Cloud GPU VM, on-demand USD/h (europe-west4 přes gcloud-compute.com, H200/B200 us-central1)', 'https://cloud.google.com/products/compute/pricing/accelerator-optimized'],
-    ['Google Cloud TPU, USD za čip-hodinu', 'https://cloud.google.com/tpu/pricing'],
+    [`Hetzner GPU servery GEX, ceny bez DPH (${auto('hetzner')})`, 'https://www.hetzner.com/dedicated-rootserver/matrix-gpu/'],
+    [`Hetzner Inference API, ceny za 1M tokenů bez DPH (${autoApi('Hetzner Inference API')})`, 'https://www.hetzner.com/ai/inference-api/'],
+    [`Google Cloud GPU VM, on-demand USD/h (${auto('gcp')}): H200 a B200 v us-central1 ze stránky Googlu`, 'https://cloud.google.com/products/compute/pricing/accelerator-optimized'],
+    ['Google Cloud GPU VM v europe-west4: ceník projektu google-cloud-pricing-cost-calculator (Nils Knieling, Apache 2.0)', 'https://github.com/Cyclenerd/google-cloud-pricing-cost-calculator'],
+    [`Google Cloud TPU, USD za čip-hodinu (${auto('gcp')})`, 'https://cloud.google.com/tpu/pricing'],
     ['Google AI Hypercomputer, návody pro inference na GKE', 'https://docs.cloud.google.com/ai-hypercomputer/docs/tutorials'],
-    [`AWS EC2 on-demand USD/h (eu-central-1, H200/B200/B300 us-east-1), ${auto('aws')}, automaticky každý týden`, 'https://aws.amazon.com/ec2/pricing/on-demand/'],
-    ['Amazon Bedrock, USD za 1M tokenů (Standard on-demand)', 'https://aws.amazon.com/bedrock/pricing/'],
-    [`Microsoft Azure VM pay-as-you-go USD/h (Germany West Central, ND H100 v5 West Europe; Azure Retail Prices API), ${auto('azure')}, automaticky každý týden`, 'https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/'],
-    ['Microsoft Foundry Models, USD za 1M tokenů (Global Standard; Retail Prices API)', 'https://azure.microsoft.com/en-us/pricing/details/ai-foundry-models/'],
-    [`DigitalOcean GPU Droplets USD/h (bez DPH, převážně USA; H100 i AMS3), ${d}`, 'https://www.digitalocean.com/pricing/gpu-droplets'],
-    ['DigitalOcean Serverless Inference, USD za 1M tokenů', 'https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/'],
-    [`OVHcloud Public Cloud GPU a dedikované servery, EUR bez DPH (veřejné katalogové API), Public Cloud ${auto('ovh')} automaticky každý týden, dedikované servery ${d}`, 'https://www.ovhcloud.com/en/public-cloud/prices/'],
-    ['OVHcloud AI Endpoints, EUR za 1M tokenů', 'https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/'],
+    [`AWS EC2 on-demand USD/h (eu-central-1, H200/B200/B300 us-east-1), ${auto('aws')}`, 'https://aws.amazon.com/ec2/pricing/on-demand/'],
+    [`Amazon Bedrock, USD za 1M tokenů (Standard on-demand; ${autoApi('Amazon Bedrock')}, jen GLM 5.3 ručně)`, 'https://aws.amazon.com/bedrock/pricing/'],
+    [`Microsoft Azure VM pay-as-you-go USD/h (Germany West Central, ND H100 v5 West Europe; Azure Retail Prices API), ${auto('azure')}`, 'https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/'],
+    [`Microsoft Foundry Models, USD za 1M tokenů (Global Standard; Retail Prices API; ${autoApi('Microsoft Foundry')})`, 'https://azure.microsoft.com/en-us/pricing/details/ai-foundry-models/'],
+    [`DigitalOcean GPU Droplets USD/h (bez DPH, převážně USA; H100 i AMS3), ${auto('do')}`, 'https://www.digitalocean.com/pricing/gpu-droplets'],
+    [`DigitalOcean Serverless Inference, USD za 1M tokenů (${autoApi('DigitalOcean Serverless Inference')})`, 'https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/'],
+    [`OVHcloud Public Cloud GPU a dedikované servery, EUR bez DPH (veřejné katalogové API), ${auto('ovh')}`, 'https://www.ovhcloud.com/en/public-cloud/prices/'],
+    [`OVHcloud AI Endpoints, EUR za 1M tokenů (${autoApi('OVHcloud AI Endpoints')})`, 'https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/'],
     ['Specifikace NVIDIA (datasheety, whitepaper Blackwell) a Google TPU', 'https://www.nvidia.com/en-us/data-center/h100/'],
     ['Epoch AI: Epoch Capabilities Index (CC-BY 4.0)', 'https://epoch.ai/benchmarks'],
     ['LMArena: leaderboard dataset (CC-BY 4.0)', 'https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset'],
@@ -549,7 +552,7 @@ function sources() {
   ];
   $('srcs').innerHTML = L.map(([t, u]) => `<li><a href="${esc(u)}">${esc(t)}</a></li>`).join('') +
     '<li>Propustnost a výpočetní výkon: NVIDIA a Google z datasheetů (FP16 tensor, dense). U RTX PRO 4500, H100 NVL, B300, GB200, AMD Instinct, RTX 4000 Ada, A10 a Inferentia2 jde o obecně známé hodnoty, neověřené. RTX PRO 5000/4000 a DGX Spark mají BF16 odvozené z udaných FP4 TOPS. Apple výkon nepublikuje: použité hodnoty vycházejí z nezávislých měření (M5 ≈ 14, M5 Max ≈ 64 TFLOPS) a jsou přepočtené na počet GPU jader. Výpočetní výkon ovlivňuje hlavně čas do prvního tokenu a rychlost při dlouhém kontextu nebo mnoha uživatelích.</li>' +
-    `<li>Ceny PC s NVIDIA/AMD: kompletní sestavy z agregátoru Zboží.cz a HelloComp.cz, počítače s NVIDIA GB10 ze Senetic.cz, Zboží.cz a gpuwerk.com (23. 12. 2026) (nejnižší nabídky, ${d}), kde hotová sestava v ČR není, tak karta + sečtená cena dílů hostitelského PC s 64 GB DDR5. Ceny výrazně kolísají kvůli nedostatku pamětí (128 GB DDR5 ≈ 64 000 Kč). Spotřeba pod zátěží je odhad.</li>` +
+    `<li>Ceny PC s NVIDIA/AMD: kompletní sestavy z agregátoru Zboží.cz a HelloComp.cz, počítače s NVIDIA GB10 ze Senetic.cz, Zboží.cz a gpuwerk.com (nejnižší nabídky k ${csDate(HW.read)}; stroje ze Senetic.cz a HelloComp.cz se obnovují každý týden, ostatní se udržují ručně), kde hotová sestava v ČR není, tak karta + sečtená cena dílů hostitelského PC s 64 GB DDR5. Ceny výrazně kolísají kvůli nedostatku pamětí (128 GB DDR5 ≈ 64 000 Kč). Spotřeba pod zátěží je odhad.</li>` +
     '<li>Aktivní parametry MoE: z názvu modelu (…-A3B), jinak z configu (vše kromě neaktivních expertů, MTP vrstev a vstupních embeddingů). U modelů s n-gramovými embeddingy (Qwen3.8-Flash-Next, DeepSeek V4.x) a u GLM-4.5-Air a MiniMax-M3 z model cards. DeepSeek-V4.1-Flash je odhad.</li>';
 }
 
@@ -627,7 +630,8 @@ function applyOverrides(o) {
   const items = OVR?.items && typeof OVR.items === 'object' ? OVR.items : {};
   for (const [id, v] of Object.entries(items)) {
     if (!v || typeof v !== 'object') continue;
-    if (id.startsWith('api:')) { const a = HW.api.find(x => 'api:' + x.provider + ':' + x.name === id); if (a && sane(+v.pin, a.pin) && sane(+v.pout, a.pout)) { a.pin = +v.pin; a.pout = +v.pout; } continue; }
+    if (id.startsWith('api:')) { const a = HW.api.find(x => 'api:' + x.provider + ':' + x.name === id); if (a && a.asOf && !(String(v.date) >= a.asOf)) continue; // the weekly refresh has a newer price
+      if (a && sane(+v.pin, a.pin) && sane(+v.pout, a.pout)) { a.pin = +v.pin; a.pout = +v.pout; } continue; }
     const x = HW.hw.find(h => h.id === id), p = Object.hasOwn(PRICE, v.field) ? PRICE[v.field] : null;
     if (x && x.asOf && !(String(v.date) >= x.asOf)) continue; // the weekly refresh has a newer price
     if (x && p && sane(+v.value, p.get(x))) p.set(x, +v.value);

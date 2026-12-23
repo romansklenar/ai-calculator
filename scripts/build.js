@@ -67,10 +67,16 @@ fs.writeFileSync(path.join(ROOT, 'site', 'catalog.json'), JSON.stringify(cat));
 const hw = { ...read(D('hardware.base.json')), rates: read(D('rates.json')), cal: read(D('calibration.json'), {}), bench: BENCH.map(({ key, name, unit, desc, dec }) => ({ key, name, unit, desc, dec })), built: new Date().toISOString().slice(0, 10), rejected };
 // automatically fetched prices (scripts/fetch_prices.py) override the hand-maintained ones; asOf = date of the price
 const prices = read(D('prices.json'), {});
+for (const a of hw.api) {
+  const p = prices[`api-${a.provider}-${a.name}`];
+  delete a.key; // only for the fetch script
+  if (p) Object.assign(a, { asOf: p.date, auto: true }, ...['pin', 'pout', 'pcache'].map(k => p[k] ? { [k]: p[k] } : {}));
+}
 for (const h of hw.hw) {
   const p = prices[h.id];
+  delete h.key;
   if (!p) continue;
-  h.asOf = p.date;
+  h.asOf = p.date; h.auto = true;
   if (p.buy) h.buy = p.buy;
   for (const k of ['hour', 'month']) if (p[k]) h.rent[k] = p[k];
 }

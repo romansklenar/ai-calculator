@@ -37,8 +37,8 @@ Pick a model from Hugging Face, set the quantization, context length, number of 
 | Capabilities (tools, reasoning) | chat templates of each model |
 | Quality indicators | Epoch Capabilities Index and LMArena leaderboard (both CC-BY 4.0) |
 | Speed calibration | published measurements of llama.cpp / MLX (`data/benchmarks.json`) and vLLM / SGLang / TensorRT-LLM (`data/serving.json`), cross-validated by `scripts/calibrate.js`; [how it works](docs/calibration.md) |
-| Prices refreshed weekly | Apple CZ configurator, Azure Retail Prices API, AWS EC2 price files, OVHcloud catalog (`scripts/fetch_prices.py` → `data/prices.json`) |
-| Prices maintained by hand | custom PCs, Hetzner, Google Cloud, DigitalOcean, OVHcloud dedicated servers, hosted APIs (`data/hardware.base.json`) |
+| Prices refreshed weekly | Apple CZ configurator; Azure Retail Prices API (VMs, Foundry); AWS price files (EC2, Bedrock); OVHcloud catalogs and AI Endpoints; Hetzner GEX servers and Inference API; Google Cloud VMs via [google-cloud-pricing-cost-calculator](https://github.com/Cyclenerd/google-cloud-pricing-cost-calculator) (Apache 2.0) and TPU; DigitalOcean GPU Droplets and Serverless Inference; complete machines from Senetic and HelloComp (`scripts/fetch_prices.py` → `data/prices.json`) |
+| Prices maintained by hand | PCs with GeForce, RTX PRO and Strix Halo, a few NVIDIA GB10 machines, GLM 5.3 on Bedrock (`data/hardware.base.json`) |
 | Hardware specs | vendor datasheets, in `data/hardware.base.json` |
 | Exchange rates | Czech National Bank daily rates |
 
@@ -76,7 +76,7 @@ GitHub Actions runs `make refresh` every Monday, commits the refreshed data and 
 
 A model with implausible data (`scripts/check_model.js`) is left out instead of blocking the refresh. Left-out models, unavailable sources and failed runs are reported in a GitHub issue named *Data refresh problems*, which closes itself after a clean run; left-out models are also listed under the model table. The build stops when more than 10 % of the models fail.
 
-Apple, Azure, AWS and OVHcloud Public Cloud prices are part of the refresh; a failing source keeps its last known prices and implausible changes are ignored. The optional `APPLE_PRICELIST_URL` secret points to a shared Airtable price list whose retail prices take precedence for matching Apple configurations. The remaining prices are snapshots maintained by hand in `data/hardware.base.json`; the claude.ai version of the calculator can additionally refresh prices via web search.
+More than 90 % of the prices are part of the refresh (see [how it works](#how-it-works)); a failing source keeps its last known prices and implausible changes are ignored. The optional `APPLE_PRICELIST_URL` secret points to a shared Airtable price list whose retail prices take precedence for matching Apple configurations. The remaining prices are snapshots maintained by hand in `data/hardware.base.json` and reported when they are older than 60 days; the claude.ai version of the calculator can additionally refresh prices via web search.
 
 ## License
 
