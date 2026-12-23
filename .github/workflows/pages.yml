@@ -39,7 +39,7 @@ jobs:
 
       - name: Refresh data
         if: env.REFRESH == 'true'
-        timeout-minutes: 15   # normally about 2 minutes; waits for the Hugging Face API quota when it runs out
+        timeout-minutes: 15   # normally about half a minute; waits for the Hugging Face API quota when it runs out
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}   # optional: higher Hugging Face API rate limits
           APPLE_PRICELIST_URL: ${{ secrets.APPLE_PRICELIST_URL }}   # optional: shared reseller price list, retail prices only
