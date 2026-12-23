@@ -243,12 +243,12 @@ function memory(m, q, s) {
 
 // Calibration per software and hardware class: vllm = vLLM / SGLang / TensorRT-LLM on discrete GPUs, the others = llama.cpp / MLX.
 // Time of one decode step for N concurrent users (all terms add up):
-//   weights read / (bw · eff) + layers · lay + MoE layers · moeLay
+//   weights read / (bw · eff) + layers · lay + MoE layers · moeLay + linear-attention layers · linLay + MLA layers · mlaLay
 //   + N · [KV / (bw · kvEff) + attention FLOPs / (tf · attD) + 2 · active / (tf · tok)] + synchronization between GPUs
 // Weights read = active + phi · inactive experts touched by the N users, 1 − (1 − k/E)^(N^beta).
 // Prompt processing per token: 2 · active / (tf · fl [· moeF]) + attention FLOPs at the average depth / (tf · attE)
 // Defaults; scripts/calibrate.js writes fitted values to data/calibration.json and the build embeds them in hardware.json (setCal).
-const BASE = { eff: 0.8, lay: 0.05, kvEff: 0.85, attD: 0.055, moeLay: 0.03, phi: 0.6, tok: 1, fl: 0.45, moeF: 0.35, attE: 0.12 };
+const BASE = { eff: 0.8, lay: 0.05, kvEff: 0.85, attD: 0.055, moeLay: 0.03, linLay: 0.01, mlaLay: 0.01, phi: 0.6, tok: 1, fl: 0.45, moeF: 0.35, attE: 0.12 };
 const CAL = {
   gpu: { ...BASE }, unified: { ...BASE }, unifiedAmd: { ...BASE }, apple: { ...BASE }, tpu: { ...BASE, eff: 0.6 },
   // GPU synchronization: nv/pcie = ms per layer, nvN/pcieN = ms per layer and user, tpC = compute efficiency per doubling of GPUs,
@@ -305,7 +305,7 @@ function perfAll(m, q, s, mem, hw, units) {
   const copy = perfSplit(m, q, each, memory(m, q, each), one), copies = Math.min(n, s.users);
   if (copy.fit !== 'ok') return whole;
   const tpsAgg = copy.tpsAgg / each.users * s.users;
-  return tpsAgg > whole.tpsAgg || whole.fit !== 'ok' ? { ...copy, tpsAgg, tpsGen: copy.tpsGen / each.users * s.users, copies, room: copy.room * n } : whole;
+  return tpsAgg > whole.tpsAgg || whole.fit !== 'ok' ? { ...copy, tpsAgg, tpsGen: copy.tpsGen / each.users * s.users, copies, room: copy.room * n, rangeAgg: copy.rangeAgg?.map(x => x / each.users * s.users) } : whole;
 }
 // One model instance over all GPUs of the machine
 function perfSplit(m, q, s, mem, hw, units) {
@@ -331,7 +331,7 @@ function perfSplit(m, q, s, mem, hw, units) {
   const activeB = m.active * mem.bpw, kr = moe ? m.k / m.E : 0;
   const inactiveB = moe ? Math.max(0, mem.W - activeB - m.ngram * mem.bpw) : 0; // inactive experts (bytes)
   const L = m.L || 32, pcie = hw.link === 'pcie', sync = split && n > 1;
-  const fixed = (L * (c.lay + (sync ? (pcie ? V.pcie : V.nv) : 0)) + (moe ? m.moeL * c.moeLay : 0)) / 1000;
+  const fixed = (L * (c.lay + (sync ? (pcie ? V.pcie : V.nv) : 0)) + (moe ? m.moeL * c.moeLay : 0) + m.lin * c.linLay + (m.mla ? L * c.mlaLay : 0)) / 1000;
   const depth = mem.ctx * s.fill;
   const perUser = (mem.perSeq * s.fill + m.linState) / (bw * c.kvEff) + attnFlops(m, depth) / (tf * c.attD) + 2 * m.active / (tf * c.tok)
     + (sync ? L * (pcie ? V.pcieN : V.nvN) / 1000 : 0);
@@ -348,7 +348,10 @@ function perfSplit(m, q, s, mem, hw, units) {
   // last request of a burst: its own batch of prompts, plus the queue when not everybody fits at once
   const ttftMax = N * prefill + (s.users > N ? (s.users - N) * (s.out || 500) / tpsAgg : 0);
   // tpsGen = generation only, tpsAgg includes the time spent on prompts of the other users
-  return { fit, off, engine, tps1: boost(1) / step(1), tpsGen: N / gen, tpsAgg, ttft: prefill, ttftMax, active: N, room };
+  // interval in which 80 % of published measurements fell (see scripts/calibrate.js); null = no data for this kind of machine.
+  // Speculative decoding adds its own spread: the gain of 80 % of the pairs was within about 0.7-1.5x of the median.
+  const spread = (r, v, n) => r && fit !== 'off' ? [v * r[0] * (boost(n) > 1 ? 0.7 : 1), v * r[1] * (boost(n) > 1 ? 1.5 : 1)] : null;
+  return { range1: spread(c.range, boost(1) / step(1), 1), rangeAgg: spread(s.users > 1 ? c.rangeMulti : c.range, tpsAgg, N), fit, off, engine, tps1: boost(1) / step(1), tpsGen: N / gen, tpsAgg, ttft: prefill, ttftMax, active: N, room };
 }
 
 // ---- Prices and costs (cs = cost inputs: rate, vat, hours, util, amort, kwh) ----

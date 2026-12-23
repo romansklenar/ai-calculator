@@ -1,5 +1,6 @@
 // Calibrates the performance model against published measurements:
-//   data/benchmarks.json  llama.cpp / MLX, runs [context tokens, users, total generation tok/s, prompt tok/s or null]
+//   data/benchmarks.json  llama.cpp / MLX, runs [context tokens, users, total generation tok/s, prompt tok/s or null];
+//                         out = answer length when the speed is wall clock, i.e. includes prompt processing
 //   data/serving.json     vLLM / SGLang / TensorRT-LLM, runs [users, total output tok/s, time to first token (s)];
 //                         steady = every request has its own prompt, so throughput includes prompt processing
 // Every class is fitted separately (Nelder-Mead on a robust log error with weak priors, each series weighs the same).
@@ -12,7 +13,7 @@ const E = require(path.join(ROOT, 'site', 'engine.js'));
 const cat = J('site/catalog.json'), HW = J('site/hardware.json').hw, B = J('data/benchmarks.json'), SV = J('data/serving.json');
 
 // parameter: [prior, prior width in log units, upper bound]
-const GEN = { eff: [0.8, 0.3, 1], lay: [0.05, 0.7], kvEff: [0.85, 0.3, 1], attD: [0.055, 1.5, 1], moeLay: [0.03, 1.5], phi: [0.6, 0.7, 1.5], tok: [1, 1, 3] };
+const GEN = { eff: [0.8, 0.3, 1], lay: [0.05, 0.7], kvEff: [0.85, 0.3, 1], attD: [0.055, 1.5, 1], moeLay: [0.03, 1.5], linLay: [0.01, 1.5], mlaLay: [0.01, 1.5], phi: [0.6, 0.7, 1.5], tok: [1, 1, 3] };
 const PROMPT = { fl: [0.45, 1, 1.5], moeF: [0.35, 0.7, 1], attE: [0.12, 1, 2] };
 const SERVE = { ...GEN, ...PROMPT, fl: [0.7, 1, 1.5], attE: [0.2, 1, 2], nv: [0.035, 0.7], pcie: [0.15, 0.7], nvN: [0.0004, 1.5], pcieN: [0.003, 1.5], tpC: [0.93, 0.1, 1], amdMoe: [0.7, 0.5, 1.3] };
 
@@ -24,7 +25,7 @@ for (const b of B) {
   if (!m || !h) { skipped.add(b.model + ' on ' + (b.hw || b.spec.name)); continue; }
   const hw = { n: 1, ...h, mem: Infinity, ...(b.tf ? { tf: b.tf } : {}) }; // tf: the measured card is a faster edition
   for (const [ctx, users, tps, pp] of b.runs) {
-    const s = { ctx, users, kvBytes: 2, prompt: ctx, wired: true, fill: 1, engine: 'llama' }, q = Q(b.q);
+    const s = { ctx: ctx + (b.out || 0) / 2, users, kvBytes: 2, prompt: ctx, wired: true, fill: 1, engine: 'llama', ...(b.out ? { out: b.out } : {}) }, q = Q(b.q);
     cases.push({ b, m, q, s, hw, cls: E.hwClass(hw), mem: E.memory(m, q, s), tps, pp, w: 1 / b.runs.length, group: b.hw || b.spec.name });
   }
 }
@@ -33,7 +34,8 @@ for (const b of SV.series) {
   if (!m || !g) { skipped.add(b.model + ' on ' + b.gpu); continue; }
   const hw = { kind: 'gpu', vendor: 'nvidia', ...g, n: b.n, mem: g.mem * b.n, bw: g.bw * b.n, tf: g.tf * b.n };
   // requests beyond the KV cache capacity wait in a queue and do not slow the running ones
-  const room = E.maxUsers(E.memory(m, q, { ctx: b.isl + b.osl * 0.75, users: 1, kvBytes: b.kv }), hw);
+  const full = { ctx: b.isl + b.osl * 0.75, users: 1, kvBytes: b.kv, prompt: b.isl, fill: 1, engine: 'vllm' };
+  const room = E.perf(m, q, full, E.memory(m, q, full), { ...hw, ram: 256 }).room; // RAM may hold an n-gram table
   for (const [N, tps, ttft] of b.runs) {
     const s = { ctx: b.isl + b.osl / 2, users: Math.min(N, Math.max(1, room)), kvBytes: b.kv, prompt: b.isl, fill: 1, engine: 'vllm', ...(b.steady ? { out: b.osl } : {}) };
     cases.push({ b, m, q, s, hw: { ...hw, mem: Infinity }, cls: 'vllm', mem: E.memory(m, q, s), tps, pp: N === 1 && ttft && b.steady ? b.isl / ttft : null, users: N, w: 1 / b.runs.length, group: b.gpu });
@@ -73,7 +75,7 @@ function fitGroup(cls, train, P, keys, start) {
   set(x);
 }
 // start = coefficients to begin the search from (held-out fits begin at the full fit, which is close and saves time)
-const fit = (cls, train, start) => cls === 'vllm' ? fitGroup(cls, train, SERVE, ['tps', 'pp'], start) : (fitGroup(cls, train, GEN, ['tps'], start), fitGroup(cls, train, PROMPT, ['pp'], start));
+const fit = (cls, train, start) => cls === 'vllm' ? fitGroup(cls, train, SERVE, ['tps', 'pp'], start) : (fitGroup(cls, train, PROMPT, ['pp'], start), fitGroup(cls, train, GEN, ['tps'], start));
 const mape = (cs, key, pred) => { const v = cs.filter(c => c[key] && c[pred]); return v.length ? Math.round(v.reduce((s, c) => s + Math.abs(c[pred][key] / c[key] - 1), 0) / v.length * 100) : null; };
 
 const fitted = {}, report = {};
@@ -92,6 +94,13 @@ for (const cls of new Set(cases.map(c => c.cls))) {
   E.CAL[cls] = { ...fitted[cls] };
   for (const c of own) c.fit = predict(c);
   const multi = own.filter(c => (c.users || c.s.users) > 1);
+  // interval that contained 80 % of the measurements, as multiples of the estimate (held-out predictions)
+  const interval = cs => {
+    const r = cs.filter(c => c.heldOut).map(c => c.tps / c.heldOut.tps).sort((a, b) => a - b), at = p => +r[Math.round(p * (r.length - 1))].toFixed(2);
+    return r.length >= 10 ? [Math.min(1, at(0.1)), Math.max(1, at(0.9))] : null;
+  };
+  const one = interval(own.filter(c => (c.users || c.s.users) === 1)), many = interval(multi);
+  fitted[cls].range = one || many; fitted[cls].rangeMulti = many || one;
   report[cls] = { points: own.length, models: new Set(own.map(c => c.b.model)).size, hardware: new Set(own.map(c => c.group)).size, gen: mape(own, 'tps', 'fit'), genHeldOut: mape(own, 'tps', 'heldOut'), genNewHw: mape(own, 'tps', 'heldHw'), genMulti: mape(multi, 'tps', 'heldOut'), prompt: mape(own, 'pp', 'fit'), promptHeldOut: mape(own, 'pp', 'heldOut') };
 }
 // one row per series for the page

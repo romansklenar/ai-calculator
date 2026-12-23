@@ -205,6 +205,16 @@ test('linked GB10 machines', () => {
   assert.ok(speed('q4', 2) < speed('q4', 1), 'llama.cpp only adds memory');
 });
 
+test('speeds come with an interval', () => {
+  const m = E.modelFromEntry(entry('Qwen/Qwen3-30B-A3B')), s = scen({ users: 4, out: 500 }), mem = E.memory(m, Q('q4'), s);
+  for (const id of ['own-pro6000', 'own-dgxspark', 'own-strixhalo', 'apple-macstudio-applem5max-18-40-128']) {
+    const p = E.perf(m, Q('q4'), s, mem, hw(id));
+    assert.ok(p.range1[0] < p.tps1 && p.tps1 < p.range1[1], id);
+    assert.ok(p.rangeAgg[0] < p.tpsAgg && p.tpsAgg < p.rangeAgg[1], id);
+  }
+  assert.equal(E.perf(m, Q('bf16'), s, E.memory(m, Q('bf16'), s), { kind: 'tpu', mem: 500, bw: 6000, tf: 1000, n: 1 }).range1, null, 'nothing measured on TPU');
+});
+
 test('several GPUs: independent copies when the model fits on one', () => {
   const m = E.modelFromEntry(entry('openai/gpt-oss-20b')), q = Q('native'), s = scen({ users: 64, ctx: 8192, out: 500 }), mem = E.memory(m, q, s);
   const one = { kind: 'gpu', vendor: 'nvidia', mem: 96, bw: 1792, tf: 503.8, n: 1 }, four = { ...one, mem: 384, bw: 7168, tf: 2015.2, n: 4, link: 'pcie' };
