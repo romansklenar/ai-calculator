@@ -186,6 +186,25 @@ test('n-gram table may stay in system RAM', () => {
   assert.equal(E.perf(m, Q('q4'), s, mem, { ...gpu, ram: 8 }).fit, 'off', 'without RAM for the whole table only a partial offload is left');
 });
 
+test('speculative decoding matches published medians and fades with users', () => {
+  const dense = E.modelFromEntry(entry('unsloth/Llama-3.3-70B-Instruct')), moe = E.modelFromEntry(entry('Qwen/Qwen3-30B-A3B'));
+  near(E.specBoost(dense, 1), 2.1, 0.05, 'dense, one user');
+  near(E.specBoost(moe, 1), 1.37, 0.05, 'MoE, one user');
+  assert.ok(E.specBoost(dense, 64) < 1.3 && E.specBoost(moe, 32) < 1.05 && E.specBoost(moe, 1000) >= 1);
+  const s = scen(), mem = E.memory(moe, Q('q4'), s), run = spec => E.perf(moe, Q('q4'), { ...s, spec }, mem, hw('own-pro6000'));
+  near(run(true).tps1 / run(false).tps1, E.specBoost(moe, 1), 1e-9, 'applied to generation');
+  assert.equal(run(true).ttft, run(false).ttft);
+});
+
+test('linked GB10 machines', () => {
+  // NVIDIA, Qwen3.8-27B NVFP4 on DGX Spark: 11.86 / 21.71 / 36.34 tok/s on 1 / 2 / 4 units
+  const m = E.modelFromEntry(entry('unsloth/Llama-3.3-70B-Instruct')), s = scen({ ctx: 4096 }), spark = { ...hw('own-dgxspark'), mem: 1000 };
+  const speed = (q, u) => E.perf(m, Q(q), s, E.memory(m, Q(q), s), spark, u).tps1;
+  near(speed('nvfp4', 2) / speed('nvfp4', 1), 21.71 / 11.86, 0.15, '2 units');
+  near(speed('nvfp4', 4) / speed('nvfp4', 1), 36.34 / 11.86, 0.15, '4 units');
+  assert.ok(speed('q4', 2) < speed('q4', 1), 'llama.cpp only adds memory');
+});
+
 test('several GPUs: independent copies when the model fits on one', () => {
   const m = E.modelFromEntry(entry('openai/gpt-oss-20b')), q = Q('native'), s = scen({ users: 64, ctx: 8192, out: 500 }), mem = E.memory(m, q, s);
   const one = { kind: 'gpu', vendor: 'nvidia', mem: 96, bw: 1792, tf: 503.8, n: 1 }, four = { ...one, mem: 384, bw: 7168, tf: 2015.2, n: 4, link: 'pcie' };

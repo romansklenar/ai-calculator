@@ -1475,13 +1475,13 @@
    "buy": 199900,
    "buyVat": true,
    "watt": 170,
-   "maxUnits": 2,
+   "maxUnits": 4,
    "blackwell": true,
    "src": "https://www.zbozi.cz/vyrobek/nvidia-dgx-spark-940-54242-0005-000/",
    "offload": false,
    "unified": true,
    "swNotes": [
-    "DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s)."
+    "Běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva stroje lze spojit přímo přes ConnectX-7 (200 Gb/s), čtyři přes síťový switch (není v ceně)."
    ],
    "geo": [
     "local"
@@ -1506,13 +1506,13 @@
    "buy": 164530,
    "buyVat": true,
    "watt": 170,
-   "maxUnits": 2,
+   "maxUnits": 4,
    "blackwell": true,
    "src": "https://www.senetic.cz/product/30KL000CYM",
    "offload": false,
    "unified": true,
    "swNotes": [
-    "DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s)."
+    "Běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva stroje lze spojit přímo přes ConnectX-7 (200 Gb/s), čtyři přes síťový switch (není v ceně)."
    ],
    "geo": [
     "local"
@@ -1537,13 +1537,13 @@
    "buy": 164530,
    "buyVat": true,
    "watt": 170,
-   "maxUnits": 2,
+   "maxUnits": 4,
    "blackwell": true,
    "src": "https://www.senetic.cz/product/BTO100_FCM1253_EMEA",
    "offload": false,
    "unified": true,
    "swNotes": [
-    "DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s)."
+    "Běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva stroje lze spojit přímo přes ConnectX-7 (200 Gb/s), čtyři přes síťový switch (není v ceně)."
    ],
    "geo": [
     "local"
@@ -1568,13 +1568,13 @@
    "buy": 174601,
    "buyVat": true,
    "watt": 170,
-   "maxUnits": 2,
+   "maxUnits": 4,
    "blackwell": true,
    "src": "https://www.senetic.cz/product/90MS0371-M00030",
    "offload": false,
    "unified": true,
    "swNotes": [
-    "DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s)."
+    "Běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva stroje lze spojit přímo přes ConnectX-7 (200 Gb/s), čtyři přes síťový switch (není v ceně)."
    ],
    "geo": [
     "local"
@@ -1599,13 +1599,13 @@
    "buy": 178858,
    "buyVat": true,
    "watt": 170,
-   "maxUnits": 2,
+   "maxUnits": 4,
    "blackwell": true,
    "src": "https://www.zbozi.cz/nabidka/292c0200f06373566e44998d28c8c618dda39cce/",
    "offload": false,
    "unified": true,
    "swNotes": [
-    "DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s)."
+    "Běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva stroje lze spojit přímo přes ConnectX-7 (200 Gb/s), čtyři přes síťový switch (není v ceně)."
    ],
    "geo": [
     "local"
@@ -1630,13 +1630,13 @@
    "buy": 218979,
    "buyVat": true,
    "watt": 170,
-   "maxUnits": 2,
+   "maxUnits": 4,
    "blackwell": true,
    "src": "https://www.senetic.cz/product/9S6-C9311-32S",
    "offload": false,
    "unified": true,
    "swNotes": [
-    "DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s)."
+    "Běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva stroje lze spojit přímo přes ConnectX-7 (200 Gb/s), čtyři přes síťový switch (není v ceně)."
    ],
    "geo": [
     "local"
@@ -1661,13 +1661,13 @@
    "buy": 224897,
    "buyVat": true,
    "watt": 170,
-   "maxUnits": 2,
+   "maxUnits": 4,
    "blackwell": true,
    "src": "https://www.senetic.cz/product/D4DB3ET_ABD",
    "offload": false,
    "unified": true,
    "swNotes": [
-    "DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s)."
+    "Běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva stroje lze spojit přímo přes ConnectX-7 (200 Gb/s), čtyři přes síťový switch (není v ceně)."
    ],
    "geo": [
     "local"
@@ -1692,13 +1692,13 @@
    "buy": 245394,
    "buyVat": true,
    "watt": 170,
-   "maxUnits": 2,
+   "maxUnits": 4,
    "blackwell": true,
    "src": "https://www.senetic.cz/product/DTR6LEG004",
    "offload": false,
    "unified": true,
    "swNotes": [
-    "DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s)."
+    "Běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva stroje lze spojit přímo přes ConnectX-7 (200 Gb/s), čtyři přes síťový switch (není v ceně)."
    ],
    "geo": [
     "local"
@@ -1723,13 +1723,13 @@
    "buy": 146700,
    "buyVat": true,
    "watt": 170,
-   "maxUnits": 2,
+   "maxUnits": 4,
    "blackwell": true,
    "src": "https://www.zbozi.cz/nabidka/757e030046227ca5c688200b321f5a8b74982c41/",
    "offload": false,
    "unified": true,
    "swNotes": [
-    "DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s)."
+    "Běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva stroje lze spojit přímo přes ConnectX-7 (200 Gb/s), čtyři přes síťový switch (není v ceně)."
    ],
    "geo": [
     "local"

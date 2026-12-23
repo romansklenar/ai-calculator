@@ -273,9 +273,19 @@ const engineOf = (q, hw, fit) => q.vllm && fit !== 'off' && hw.kind === 'gpu' &&
 // Users whose KV cache fits next to the weights (further requests wait in a queue)
 const maxUsers = (mem, hw, units = 1, wired = false) => Math.max(0, Math.floor((usableBytes(hw, units, wired) - mem.W - mem.overhead) / (mem.perSeq + mem.stateSeq)));
 
+// Speed-up from speculative decoding (MTP, DFlash, a draft model): medians of 159 published pairs with and without it, ordinary text.
+// It fades with more users because the server is busy anyway, faster for MoE models, where every drafted token wakes other experts.
+const SPEC = { dense: { gain: 1.1, users: 15 }, moe: { gain: 0.37, users: 2 } };
+const specBoost = (m, N) => { const c = m.E > 0 && m.k > 0 ? SPEC.moe : SPEC.dense; return 1 + c.gain / (1 + (N - 1) / c.users); };
+
+// Linked machines. NVIDIA GB10 with vLLM or SGLang splits every layer (measured 1.5-1.8x on 2 units, about 3x on 4);
+// elsewhere the layers are divided among the machines, which adds memory but no speed.
+const TP_UNITS = 0.75; // speed grows with units^0.75
+const clusterSpeed = (q, hw, units) => units < 2 ? 1 : hw.unified && hw.vendor === 'nvidia' && q.vllm ? units ** TP_UNITS : CAL.ppEff;
+
 // Performance on given hardware. Scenario s: users, prompt (tokens), fill = average context fill during generation (0-1),
-// out = answer length (when given, throughput includes processing the prompts of the other users), cached = share of the prompt in cache (0-1).
-// units > 1 = cluster of identical machines (pipeline parallel): memory adds up, speed is that of a single machine minus the network overhead.
+// out = answer length (when given, throughput includes processing the prompts of the other users), cached = share of the prompt in cache (0-1), spec = speculative decoding.
+// units > 1 = cluster of identical machines: memory adds up, speed follows clusterSpeed().
 // Returns fit (ok | queue = only `active` users fit at once | off = weights partly in RAM | no), tps1 (one user alone), tpsAgg (all users in steady load), ttft (single request), ttftMax (all users at once, the last one).
 function perf(m, q, s, mem, hw, units = 1) {
   const table = m.ngram * mem.bpw; // bytes of the n-gram table
@@ -315,8 +325,8 @@ function perfSplit(m, q, s, mem, hw, units) {
   const moe = m.E > 0 && m.k > 0, split = engine === 'vllm' || hw.kind === 'tpu' || hw.kind === 'npu';
   // vLLM splits every layer across the GPUs (tensor parallel); llama.cpp puts whole layers on them, so they work one after another
   const amd = engine === 'vllm' && moe && hw.vendor === 'amd' && hw.bw / n < 7000 ? V.amdMoe : 1;
-  const bw = hw.bw * 1e9 * amd / (split ? 1 : n) * (units > 1 ? CAL.ppEff : 1);
-  const tf = (hw.tf || 10) * 1e12 * amd * (split ? V.tpC ** Math.log2(n) : 1 / n);
+  const bw = hw.bw * 1e9 * amd / (split ? 1 : n) * clusterSpeed(q, hw, units);
+  const tf = (hw.tf || 10) * 1e12 * amd * (split ? V.tpC ** Math.log2(n) : 1 / n) * Math.max(1, clusterSpeed(q, hw, units));
   const cbw = (hw.cpubw || 60) * 1e9 * CAL.cpuEff;
   const activeB = m.active * mem.bpw, kr = moe ? m.k / m.E : 0;
   const inactiveB = moe ? Math.max(0, mem.W - activeB - m.ngram * mem.bpw) : 0; // inactive experts (bytes)
@@ -333,11 +343,12 @@ function perfSplit(m, q, s, mem, hw, units) {
   const prompt = Math.min(s.prompt, m.maxCtx);
   const perToken = 2 * m.active / (tf * c.fl * (moe ? c.moeF : 1)) + attnFlops(m, prompt / 2) / (tf * c.attE);
   const prefill = prompt * (1 - (s.cached || 0)) * perToken + (fit === 'off' ? mem.W * off / cbw : 0);
-  const tpsAgg = N / (step(N) + (s.out ? N * prefill / s.out : 0));
+  const boost = n => s.spec && fit !== 'off' ? specBoost(m, n) : 1; // with weights in RAM the gain is not predictable
+  const gen = step(N) / boost(N), tpsAgg = N / (gen + (s.out ? N * prefill / s.out : 0));
   // last request of a burst: its own batch of prompts, plus the queue when not everybody fits at once
   const ttftMax = N * prefill + (s.users > N ? (s.users - N) * (s.out || 500) / tpsAgg : 0);
   // tpsGen = generation only, tpsAgg includes the time spent on prompts of the other users
-  return { fit, off, engine, tps1: 1 / step(1), tpsGen: N / step(N), tpsAgg, ttft: prefill, ttftMax, active: N, room };
+  return { fit, off, engine, tps1: boost(1) / step(1), tpsGen: N / gen, tpsAgg, ttft: prefill, ttftMax, active: N, room };
 }
 
 // ---- Prices and costs (cs = cost inputs: rate, vat, hours, util, amort, kwh) ----
@@ -360,4 +371,4 @@ function monthly(cs, h, units) {
 // Cost of 1M generated tokens at the given total throughput and utilization
 const costPer1M = (month, tpsAgg, cs) => month / (tpsAgg * 3600 * cs.hours * cs.util / 1e6);
 
-if (typeof module !== 'undefined') module.exports = { trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, attnFlops, maxUsers, engineOf, CAL, setCal, hwClass, netKc, monthly, costPer1M };
+if (typeof module !== 'undefined') module.exports = { trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, attnFlops, maxUsers, engineOf, specBoost, CAL, setCal, hwClass, netKc, monthly, costPer1M };
