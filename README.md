@@ -75,3 +75,7 @@ GitHub Actions runs `make refresh` every Monday, commits the refreshed data and 
 A model with implausible data (`scripts/check_model.js`) is left out instead of blocking the refresh. Left-out models, unavailable sources and failed runs are reported in a GitHub issue named *Data refresh problems*, which closes itself after a clean run; left-out models are also listed under the model table. The build stops when more than 10 % of the models fail.
 
 Apple, Azure, AWS and OVHcloud Public Cloud prices are part of the refresh; a failing source keeps its last known prices and implausible changes are ignored. The optional `APPLE_PRICELIST_URL` secret points to a shared Airtable price list whose retail prices take precedence for matching Apple configurations. The remaining prices are snapshots maintained by hand in `data/hardware.base.json`; the claude.ai version of the calculator can additionally refresh prices via web search.
+
+## License
+
+The code is released under the [MIT License](LICENSE). Data collected from third parties (model metadata, benchmark scores, published measurements, prices) remains subject to the terms of its sources.
