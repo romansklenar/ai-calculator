@@ -1,305 +1,305 @@
 {
  "apple-macbookpro14in-applem5max-18-40-128": {
   "buy": 197990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macbookpro14in-applem5pro-18-20-64": {
   "buy": 108990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macbookpro14in-applem6-12-12-32": {
   "buy": 69990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macbookpro16in-applem5max-18-40-128": {
   "buy": 205990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macmini-applem5pro-15-16-24": {
   "buy": 47990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macmini-applem5pro-15-16-48": {
   "buy": 65990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macmini-applem5pro-15-16-64": {
   "buy": 77990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macmini-applem5pro-18-20-24": {
   "buy": 53990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macmini-applem5pro-18-20-48": {
   "buy": 71990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macmini-applem5pro-18-20-64": {
   "buy": 83990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macmini-applem6-12-12-16": {
   "buy": 25990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macmini-applem6-12-12-24": {
   "buy": 31990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macmini-applem6-12-12-32": {
   "buy": 37990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macstudio-applem5max-18-32-36": {
   "buy": 69990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macstudio-applem5max-18-40-128": {
   "buy": 147990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macstudio-applem5max-18-40-48": {
   "buy": 87990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macstudio-applem5max-18-40-64": {
   "buy": 99990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macstudio-applem5ultra-30-64-256": {
   "buy": 274990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macstudio-applem5ultra-30-64-96": {
   "buy": 154990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macstudio-applem5ultra-36-80-256": {
   "buy": 313990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macstudio-applem5ultra-36-80-512": {
   "buy": 658990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "apple-macstudio-applem5ultra-36-80-96": {
   "buy": 193990,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-g6.12xlarge": {
   "hour": 5.7543,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-g6.48xlarge": {
   "hour": 16.6946,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-g6.xlarge": {
   "hour": 1.0064,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-g6e.12xlarge": {
   "hour": 13.12,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-g6e.48xlarge": {
   "hour": 37.6761,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-g6e.xlarge": {
   "hour": 2.327,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-g7.2xlarge": {
   "hour": 3.1513,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-g7.48xlarge": {
   "hour": 35.6563,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-g7e.12xlarge": {
   "hour": 14.0909,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-g7e.24xlarge": {
   "hour": 28.1818,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-g7e.2xlarge": {
   "hour": 5.7191,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-g7e.48xlarge": {
   "hour": 56.3635,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-inf2.48xlarge": {
   "hour": 19.4719,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-inf2.xlarge": {
   "hour": 1.1373,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-p4d.24xlarge": {
   "hour": 27.433,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-p4de.24xlarge": {
   "hour": 34.2912,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-p5.48xlarge": {
   "hour": 68.8,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-p5.4xlarge": {
   "hour": 8.6,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-p5en.48xlarge": {
   "hour": 63.296,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-p6-b200.48xlarge": {
   "hour": 113.9328,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "aws-p6-b300.48xlarge": {
   "hour": 142.416,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "azure-nc144lds_xl_rtxpro6000bse_v6": {
   "hour": 7.15,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "azure-nc24ads_a100_v4": {
   "hour": 4.775,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "azure-nc288lds_xl_rtxpro6000bse_v6": {
   "hour": 14.3,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "azure-nc40ads_h100_v5": {
   "hour": 9.074,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "azure-nc48ads_a100_v4": {
   "hour": 9.55,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "azure-nc80adis_h100_v5": {
   "hour": 18.148,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "azure-nc96ads_a100_v4": {
   "hour": 19.1,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "azure-nd128isr_ndr_gb200_v6": {
   "hour": 140.6,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "azure-nd96isr_h100_v5": {
   "hour": 127.816,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "azure-nd96isr_h200_v5": {
   "hour": 110.24,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "azure-nd96isr_mi300x_v5": {
   "hour": 62.4,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "azure-nv36ads_a10_v5": {
   "hour": 4.16,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "ovh-a100-180": {
   "hour": 2.75,
   "month": 1100.0,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "ovh-a100-360": {
   "hour": 5.5,
   "month": 2200.0,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "ovh-a100-720": {
   "hour": 11.0,
   "month": 4400.0,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "ovh-b300-1920": {
   "hour": 85.6,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "ovh-h100-1520": {
   "hour": 11.2,
   "month": 7770.0,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "ovh-h100-380": {
   "hour": 2.8,
   "month": 1940.0,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "ovh-h100-760": {
   "hour": 5.6,
   "month": 3880.0,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "ovh-h200-1920": {
   "hour": 42.0,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "ovh-l4-180": {
   "hour": 1.5,
   "month": 1080.0,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "ovh-l4-360": {
   "hour": 3.0,
   "month": 2160.0,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "ovh-l4-90": {
   "hour": 0.75,
   "month": 540.0,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "ovh-l40s-180": {
   "hour": 2.8,
   "month": 2016.0,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "ovh-l40s-360": {
   "hour": 5.6,
   "month": 4032.0,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "ovh-l40s-90": {
   "hour": 1.4,
   "month": 1008.0,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "ovh-t2-180": {
   "hour": 3.2,
   "month": 2304.0,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "ovh-t2-45": {
   "hour": 0.8,
   "month": 576.0,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  },
  "ovh-t2-90": {
   "hour": 1.6,
   "month": 1152.0,
-  "date": "2026-12-22"
+  "date": "2026-12-23"
  }
 }
