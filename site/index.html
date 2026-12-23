@@ -56,8 +56,9 @@ th.r button.th{justify-content:flex-end}
 button.lnk{min-height:28px;padding:2px 0;border:0;background:none;color:var(--mute);font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px;margin-right:10px}
 button.lnk:hover{color:var(--ink)}
 #cmpt[hidden],#cmpBar[hidden]{display:none}
-#cmpt th,#cmpt td{min-width:190px;text-align:left;white-space:normal}
-#cmpt th:first-child{min-width:130px;width:170px}
+#cmpt{table-layout:fixed;min-width:calc(170px + var(--n,1)*200px)}
+#cmpt th,#cmpt td{text-align:left;white-space:normal;overflow-wrap:break-word}
+#cmpt th:first-child{width:170px}
 #cmpt thead th{font-size:15px;color:var(--ink)}#cmpt thead .sub{font-weight:500}#cmpt select{margin:8px 0 2px}
 #cmpt tbody tr{cursor:default}
 #cmpt td.best{color:var(--ok);font-weight:800}

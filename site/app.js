@@ -885,6 +885,7 @@ function drawCompare() {
     ['Max. kontext modelu', null, 0, r => `${nf(r.m.maxCtx / 1024)}k${r.m.maxCtx < s.ctx ? '<div class="sub">méně než zadaná zátěž</div>' : ''}`],
     ['Licence modelu', null, 0, r => esc(r.e.meta?.license || 'neuvedena')]
   ];
+  $('cmpt').style.setProperty('--n', n); // equally wide columns, scrolling sideways when they do not fit
   $('cmpt').innerHTML = `<thead><tr><th scope="col">Kombinace</th>${list.map((r, i) => `<th scope="col"><b>${esc(r.e.id.split('/').pop())}</b><div class="sub">${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}</div><div class="sub">${esc(r.h.sub || '')}</div>${r.api ? '' : `<select data-q="${i}" aria-label="Kvantizace">${QUANTS.map(q => `<option value="${q.id}"${q.id === r.q.id ? ' selected' : ''}>${esc(q.name)}</option>`).join('')}</select>`}<button type="button" class="lnk" data-open="${i}">Zobrazit výpočet</button> <button type="button" class="lnk" data-del="${i}">Odebrat</button></th>`).join('')}</tr></thead><tbody>` +
     R.map(([name, val, dir, cell]) => {
       const v = val ? list.map(val) : [], ok = v.filter(num), best = ok.length > 1 && Math.min(...ok) < Math.max(...ok) ? (dir > 0 ? Math.max(...ok) : Math.min(...ok)) : null;
