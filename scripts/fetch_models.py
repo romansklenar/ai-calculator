@@ -2,10 +2,10 @@
 Saves config.json (or Mistral's native params.json when config.json is missing) and metadata to data/cfg/.
 Usage: python3 scripts/fetch_models.py [org/model ...]  (with arguments: only these models, popular.json untouched)"""
 import json, os, re, sys, urllib.error, urllib.parse
-from common import DATA, HF_API, each, get, get_json, problem
+from common import DATA, FETCH_ERRORS, HF_API, ROOT, each, get, get_json, problem
 
 CFG = os.path.join(DATA, 'cfg')
-EXPAND = ['safetensors', 'gated', 'likes', 'cardData', 'createdAt', 'siblings', 'evalResults']  # the last two are for fetch_meta.py
+EXPAND = ['safetensors', 'gated', 'likes', 'cardData', 'createdAt', 'siblings']  # siblings (file list) is for fetch_meta.py
 BAD = re.compile(r'gguf|awq|gptq|fp8|nvfp4|mxfp4|int4|int8|bnb|4bit|8bit|mlx|exl|abliterat|uncensor|heretic|obliterat|distill|onnx|quant|-q\d|lora'
                  r'|tiny|test|random|ocr|parse|gpt2|bloomz|translate|florence|moondream|surya|chandra|dolphin|-base$|smol', re.I)
 CURATED = [l.strip() for l in open(os.path.join(os.path.dirname(__file__), 'curated.txt')) if l.strip() and not l.startswith('#')]
@@ -55,6 +55,16 @@ def file_size(mid):
     return sum(cons) or sum(s for n, s in files if not n.startswith('consolidated'))
 
 
+def restore(mid):
+    """Files rebuilt from the last published catalog, so that an outage does not remove a model from the site."""
+    path = os.path.join(ROOT, 'site', 'catalog.json')
+    e = next((x for x in json.load(open(path)) if x['id'] == mid), None) if os.path.exists(path) else None
+    if not e:
+        return None
+    api = {'id': mid, 'likes': e['meta'].get('likes'), 'createdAt': e['meta'].get('created'), 'cardData': {'license': e['meta'].get('license')}, 'safetensors': e.get('st')}
+    return {'.config.json': json.dumps(e['c']).encode(), '.api.json': json.dumps(api).encode()}
+
+
 def fetch(mid, curated=False):
     """Returns (status, files): status 'ok' or the reason for skipping, files = {suffix: content} for save()."""
     try:
@@ -68,7 +78,10 @@ def fetch(mid, curated=False):
         if not st and curated:
             meta['safetensors'] = {'totalFileSize': file_size(mid)}  # parameter count is then estimated from the config
     except Exception as e:
-        return f'skip ({e.__class__.__name__})', None
+        code = getattr(e, 'code', 0)
+        if 400 <= code < 500 and code != 429:  # gated or gone
+            return f'skip (HTTP {code})', None
+        return f'failed ({e.__class__.__name__})', restore(mid)  # outage: use the published entry if there is one
     if not curated and (st or {}).get('total', 0) < 4e8:
         return 'skip (< 0.4B)', None
     return 'ok', {'.config.json': raw, '.api.json': json.dumps(meta).encode()}
@@ -85,8 +98,8 @@ def fetch_curated(ids):
         print(mid, status)
         if files:
             save(mid, files)
-        else:
-            problem(f'Curated model {mid} could not be fetched: {status}.')
+        if status != 'ok':
+            problem(f'Curated model {mid} could not be fetched: {status}{", previous data kept" if files else ""}.')
 
 
 if __name__ == '__main__':
@@ -94,7 +107,15 @@ if __name__ == '__main__':
     if sys.argv[1:]:
         fetch_curated(sys.argv[1:])
         sys.exit()
-    pop, candidates = [], popular()
+    pop_path = os.path.join(DATA, 'popular.json')
+    try:
+        candidates = popular()
+        if len(candidates) < 50:
+            raise ValueError(f'only {len(candidates)} models listed')
+    except FETCH_ERRORS as e:
+        candidates = json.load(open(pop_path))
+        problem(f'List of popular models not updated ({e.__class__.__name__}), the previous one is used.')
+    pop = []
     while candidates and len(pop) < 50:  # some are skipped, so take the next batch until there are 50
         batch, candidates = candidates[:50 - len(pop)], candidates[50 - len(pop):]
         for mid, (status, files) in each(fetch, batch):
@@ -102,5 +123,7 @@ if __name__ == '__main__':
             if files:
                 save(mid, files)
                 pop.append(mid)
+            if status.startswith('failed'):
+                problem(f'Popular model {mid} could not be fetched: {status}{", previous data kept" if files else ""}.')
     fetch_curated([m for m in CURATED if m not in pop])
-    json.dump(pop, open(os.path.join(DATA, 'popular.json'), 'w'))
+    json.dump(pop, open(pop_path, 'w'))

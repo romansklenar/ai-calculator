@@ -1,8 +1,8 @@
 """Finds quantized HF repositories (base_model:quantized filter) and actual file sizes for every model in data/cfg.
 Output: data/repos.json. Usage: python3 scripts/fetch_repos.py [org/model ...]  (no arguments = all models)"""
-import glob, json, os, re, sys, urllib.parse
+import json, os, re, sys, urllib.parse
 from collections import defaultdict
-from common import DATA, HF_API, each, get_json, problem
+from common import DATA, HF_API, get_json, model_ids, update
 
 PAT = {'gguf': r'-gguf', 'mlx4': r'(-mlx)?-4bit', 'mlx8': r'(-mlx)?-8bit', 'fp8': r'-fp8(-dynamic|-block)?',
        'awq': r'-awq(-4bit|-int4)?', 'nvfp4': r'-nvfp4(-v\d)?'}
@@ -76,33 +76,10 @@ def one(mid):
         if tag != 'gguf':
             r[tag] = {'repo': repo, 'size': (c[0].get('safetensors') or {}).get('totalFileSize')}
             continue
-        try:
-            r[tag] = {'repo': repo, **gguf_sizes(repo)}
-        except Exception:
-            r[tag] = {'repo': repo}
+        r[tag] = {'repo': repo, **gguf_sizes(repo)}
     return r
 
 
 if __name__ == '__main__':
-    out_path = os.path.join(DATA, 'repos.json')
-    ids = sys.argv[1:] or [json.load(open(f))['id'] for f in sorted(glob.glob(os.path.join(DATA, 'cfg', '*.api.json')))]
-    old = json.load(open(out_path)) if os.path.exists(out_path) else {}
-    res = dict(old) if sys.argv[1:] else {k: v for k, v in old.items() if k in ids}
-    failed = []
-
-    def safe(mid):
-        try:
-            return one(mid)
-        except Exception as e:
-            return e
-
-    for mid, r in each(safe, ids):
-        if isinstance(r, Exception):  # keep the previous data
-            print('error', mid, r)
-            failed.append(mid)
-            continue
-        res[mid] = r
-        print(mid, {t: x.get('sizes') or round((x.get('size') or 0) / 1e9, 1) for t, x in res[mid].items()})
-    if failed:
-        problem(f'Quantized versions of {len(failed)} models could not be fetched, previous data kept: {", ".join(failed)}.')
-    json.dump(res, open(out_path, 'w'), indent=0)
+    update(os.path.join(DATA, 'repos.json'), one, sys.argv[1:] or model_ids(), 'Quantized versions',
+           lambda r: {t: x.get('sizes') or round((x.get('size') or 0) / 1e9, 1) for t, x in r.items()})

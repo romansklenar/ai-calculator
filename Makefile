@@ -14,7 +14,7 @@ SITE_FILES = index.html app.js engine.js share.js catalog.json hardware.json ben
 
 help:
 	@echo "make weekly     refresh + check + publish to the claude.ai artifact (the weekly run is done by GitHub Actions)"
-	@echo "make refresh    fetch models, quantizations, benchmarks and rates, build data and recalibrate"
+	@echo "make refresh    fetch models, quantizations, benchmarks, rates and prices, build data and recalibrate"
 	@echo "make data       fetch only: models + repos + meta + bench + rates + prices"
 	@echo "make models     50 most popular HF models + scripts/curated.txt -> data/cfg/"
 	@echo "make repos      quantized repositories and file sizes -> data/repos.json"

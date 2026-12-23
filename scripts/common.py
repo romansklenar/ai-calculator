@@ -1,5 +1,5 @@
 """Shared helpers for the fetch scripts."""
-import json, os, re, threading, time, urllib.error, urllib.request
+import glob, http.client, json, os, re, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -44,7 +44,7 @@ def get(url, tries=6, headers=None):
                 raise
             if e.code == 429 and api:
                 _respect_limit(e.headers)
-        except (urllib.error.URLError, TimeoutError):
+        except (OSError, http.client.HTTPException):  # network: refused, reset, timeout, incomplete response
             if i == tries - 1:
                 raise
         time.sleep(delay)
@@ -59,6 +59,39 @@ def each(fn, items):
 
 def get_json(url, **kw):
     return json.loads(get(url, **kw))
+
+
+FETCH_ERRORS = (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, IndexError)  # source down or returning something unexpected
+
+
+def model_ids():
+    """Ids of all models saved by fetch_models.py."""
+    return [json.load(open(f))['id'] for f in sorted(glob.glob(os.path.join(DATA, 'cfg', '*.api.json')))]
+
+
+def update(path, fn, ids, what, show):
+    """Runs fn(id) for all ids and saves {id: result} to path. A model whose fn raises keeps its previous data and is reported."""
+    old = json.load(open(path)) if os.path.exists(path) else {}
+    known = set(model_ids())
+    res, failed = {k: v for k, v in old.items() if k in known}, []
+
+    def safe(mid):
+        try:
+            return fn(mid)
+        except Exception as e:
+            return e
+
+    for mid, r in each(safe, ids):
+        if isinstance(r, Exception):
+            print('error', mid, r)
+            failed.append(mid)
+        else:
+            res[mid] = r
+            print(mid, show(r))
+    if failed:
+        problem(f'{what} of {len(failed)} models could not be fetched, previous data kept: {", ".join(failed)}.')
+    with open(path, 'w') as f:
+        json.dump(res, f, indent=0)
 
 
 def problem(text):

@@ -2,7 +2,9 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), D = p => path.join(ROOT, 'data', p);
 const E = require(path.join(ROOT, 'site', 'engine.js')), problems = require('./check_model.js');
-const read = (p, dflt) => { try { return JSON.parse(fs.readFileSync(p)); } catch { return dflt; } };
+// the default is for a missing file only: a corrupted one must fail loudly
+const read = (p, dflt) => dflt !== undefined && !fs.existsSync(p) ? dflt : JSON.parse(fs.readFileSync(p));
+if (!fs.existsSync(D('cfg'))) { console.error('data/cfg is missing (not in git): run make models first'); process.exit(1); }
 
 // Model-card overrides only where the config-based estimate fails (n-gram embeddings, packed FP4 weights, error > 10 %)
 const OV = {
@@ -16,16 +18,8 @@ const OV = {
 const NOTES = read(D('model_notes.json'), {});
 const repos = read(D('repos.json'), {}), popular = read(D('popular.json'), []), metaX = read(D('meta.json'), {});
 const BENCH = read(D('bench_defs.json'), []), extBench = read(D('bench_ext.json'), {});
-// Benchmark results: from HF evalResults (author-reported); multiple records of one benchmark = median, 0–100 % scale
-function benchOf(id) {
-  const out = {}, ev = metaX[id]?.evals || [];
-  for (const b of BENCH) {
-    if (b.ext) { const v = extBench[id]?.[b.key]; if (typeof v === 'number') out[b.key] = v; continue; }  // Epoch ECI, LMArena
-    const vs = ev.filter(e => e.ds === b.ds && e.task === b.task).map(e => e.v <= 1 ? e.v * 100 : e.v).filter(v => v >= 0 && v <= 100).sort((x, y) => x - y);
-    if (vs.length) out[b.key] = +vs[Math.floor(vs.length / 2)].toFixed(1);
-  }
-  return out;
-}
+// Quality indicators: Epoch ECI and LMArena
+const benchOf = id => Object.fromEntries(BENCH.map(b => [b.key, extBench[id]?.[b.key]]).filter(([, v]) => typeof v === 'number'));
 
 // Plausibility check of HF sizes: clearly bogus values (outside 0.4–2.5×, GGUF 0.4–1.6×, of the expected size) are dropped with a warning.
 function cleanRepos(r, m, dropped) {

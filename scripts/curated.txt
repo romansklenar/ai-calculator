@@ -1,4 +1,4 @@
-# Kurátorovaný seznam modelů (vždy v katalogu). Llama a Gemma 3 přes unsloth zrcadla (originály jsou gated).
+# Curated models (always in the catalog). Llama and Gemma 3 through unsloth mirrors, the originals are gated.
 Aleph-Alpha/Bienenelfe-1
 Aleph-Alpha/Bienenelfe-Mini
 deepseek-ai/DeepSeek-R1

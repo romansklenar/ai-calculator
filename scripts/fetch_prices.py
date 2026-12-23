@@ -125,7 +125,7 @@ def main():
             try:
                 found = fetch()
             except Exception as e:  # the class only: messages may contain the private price list URL
-                problem(f'Price source {fetch.__name__} failed ({e.__class__.__name__}), previous prices kept.')
+                problem(f'Price source {fetch.__name__} failed ({e.__class__.__name__}), its prices were not updated.')
                 continue
             changes = 0
             for h in of(group):
@@ -140,8 +140,11 @@ def main():
                     changes += 1
                     print('  changed:', h['id'], old, '->', new)
                 saved[h['id']] = {**new, 'date': today}
-            if not found and fetch is not apple_pricelist:
-                problem(f'Price source {fetch.__name__} returned no prices, its format may have changed.')
+            # the price list covers only some configurations; for the others a price that used to be there and is not means
+            # a discontinued machine or a changed format
+            gone = [h['id'] for h in of(group) if h['id'] in saved and h['id'] not in found]
+            if gone and fetch is not apple_pricelist:
+                problem(f'Price source {fetch.__name__} no longer lists {len(gone)} of {len(of(group))} machines, their last prices are kept: {", ".join(gone)}.')
             print(f'{fetch.__name__}: {len(found)} of {len(of(group))} prices, {changes} changed')
     json.dump(dict(sorted(saved.items())), open(OUT, 'w'), indent=1)
 

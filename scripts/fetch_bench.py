@@ -2,8 +2,8 @@
 - Epoch Capabilities Index (ECI), https://epoch.ai/benchmarks (CC-BY 4.0)
 - LMArena Elo (text, webdev, vision), HF dataset lmarena-ai/leaderboard-dataset (CC-BY 4.0)
 Names are matched to HF repositories by normalization; exceptions in ALIAS. Usage: python3 scripts/fetch_bench.py"""
-import csv, glob, io, json, os, re, sys, urllib.error, urllib.parse
-from common import DATA, get, get_json, problem
+import csv, io, json, os, re, sys, urllib.parse
+from common import DATA, FETCH_ERRORS, get, get_json, model_ids, problem
 
 ECI_URL = 'https://epoch.ai/data/eci_scores.csv'
 ARENA = 'https://datasets-server.huggingface.co/filter?'
@@ -50,12 +50,14 @@ def arena(config):
 
 
 if __name__ == '__main__':
-    ids = [json.load(open(f))['id'] for f in sorted(glob.glob(os.path.join(DATA, 'cfg', '*.api.json')))]
+    ids, out_path = model_ids(), os.path.join(DATA, 'bench_ext.json')
     try:
         E = eci()
         A = {c: arena(c) for c in ('text', 'webdev', 'vision')}
-    except (urllib.error.URLError, TimeoutError) as e:  # an outage must not block the refresh of everything else
-        problem(f'Benchmark source unavailable ({e}), previous model ratings kept.')
+        if len(E) < 50 or any(len(a) < 10 for a in A.values()):  # renamed column, empty pages...
+            raise ValueError(f'suspiciously few ratings: ECI {len(E)}, Arena {[len(a) for a in A.values()]}')
+    except FETCH_ERRORS as e:  # an outage must not block the refresh of everything else
+        problem(f'Model ratings not updated ({e.__class__.__name__}: {e}), previous model ratings kept.')
         sys.exit()
     by_norm = {norm(k): r for k, r in E.items()}
     res = {}
@@ -78,6 +80,11 @@ if __name__ == '__main__':
                 r[key] = a['rating']
         if r:
             res[mid] = r
-    json.dump(res, open(os.path.join(DATA, 'bench_ext.json'), 'w'), ensure_ascii=False, indent=0)
+    old = json.load(open(out_path)) if os.path.exists(out_path) else {}
+    if len(res) < 0.7 * len([m for m in old if m in ids]):
+        problem(f'Only {len(res)} models matched a rating, {len(old)} before: previous ratings kept.')
+        sys.exit()
+    with open(out_path, 'w') as f:
+        json.dump(res, f, ensure_ascii=False, indent=0)
     print('ECI:', sum('eci' in v for v in res.values()), '· Arena text:', sum('arena' in v for v in res.values()),
           '· webdev:', sum('arena_web' in v for v in res.values()), '· vision:', sum('arena_vis' in v for v in res.values()), 'z', len(ids))

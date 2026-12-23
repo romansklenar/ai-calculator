@@ -1,4 +1,4 @@
-// Plausibility checks of one catalog entry. The build leaves out models that fail and reports them (see report() in build.js).
+// Plausibility checks of one catalog entry. The build leaves out models that fail and reports them (see build.js).
 const E = require('../site/engine.js');
 const Q = id => E.QUANTS.find(q => q.id === id);
 const S = { ctx: 32768, users: 1, kvBytes: 2, prompt: 4000, fill: 0.5 };

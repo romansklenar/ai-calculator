@@ -29,6 +29,7 @@ jobs:
       contents: write
     outputs:
       problems: ${{ steps.problems.outcome == 'success' }}   # true when there is a list of problems to report
+      conflict: ${{ steps.commit.outputs.conflict }}
     env:
       REFRESH: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh) }}
     steps:
@@ -39,7 +40,7 @@ jobs:
 
       - name: Refresh data
         if: env.REFRESH == 'true'
-        timeout-minutes: 15   # normally about half a minute; waits for the Hugging Face API quota when it runs out
+        timeout-minutes: 15   # normally one to two minutes; waits for the Hugging Face API quota when it runs out
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}   # optional: higher Hugging Face API rate limits
           APPLE_PRICELIST_URL: ${{ secrets.APPLE_PRICELIST_URL }}   # optional: shared reseller price list, retail prices only
@@ -57,6 +58,7 @@ jobs:
           path: log/problems.md
 
       - name: Commit refreshed data
+        id: commit
         if: env.REFRESH == 'true'
         run: |
           git config user.name "github-actions[bot]"
@@ -66,7 +68,7 @@ jobs:
           git commit -m "chore(data): weekly refresh $(date -u +%Y-%m-%d)"
           # main may have moved meanwhile: rebase the refreshed data onto it; on conflict deploy only, data is saved next time
           git fetch origin main
-          git rebase origin/main || { git rebase --abort; echo "::warning::Conflict with newer changes, data is deployed without being committed."; exit 0; }
+          git rebase origin/main || { git rebase --abort; echo "conflict=true" >> "$GITHUB_OUTPUT"; echo "::warning::Conflict with newer changes, data is deployed without being committed."; exit 0; }
           git push origin HEAD:main
 
       - uses: actions/upload-pages-artifact@v5
@@ -76,7 +78,7 @@ jobs:
   # Tells the owner about problems: opens or updates one GitHub issue (GitHub sends the e-mail) and closes it when everything is fine again.
   # Runs no repository code; the build hands over the collected problems as an artifact.
   report:
-    needs: build
+    needs: [build, deploy]
     if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh))
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -92,12 +94,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RESULT: ${{ needs.build.result }}
+          DEPLOY: ${{ needs.deploy.result }}
+          CONFLICT: ${{ needs.build.outputs.conflict }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           title="Data refresh problems"
           touch problems.md
           if [ "$RESULT" != "success" ]; then
             echo "- **The refresh failed ($RESULT)**: no new data were saved or published." >> problems.md
+          elif [ "$DEPLOY" != "success" ]; then
+            echo "- **The deployment failed ($DEPLOY)**: new data were saved, but the site still shows the old ones." >> problems.md
+          fi
+          if [ "$CONFLICT" = "true" ]; then
+            echo "- The refreshed data conflicted with newer changes: published, but not committed." >> problems.md
           fi
           number=$(gh issue list --state open --search "in:title \"$title\"" --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")
           if [ -s problems.md ]; then
