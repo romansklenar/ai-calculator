@@ -1,0 +1,95 @@
+# How the speed calibration works
+
+The calculator predicts tokens per second from hardware specifications and the model architecture. The formulas come from
+how inference works; **calibration** finds the few coefficients that specifications do not reveal, such as what share of the
+memory bandwidth a server really uses. It is fitted to published measurements, nothing is measured by this project.
+
+- Formulas: `perf()` in [`site/engine.js`](../site/engine.js)
+- Fitting and validation: [`scripts/calibrate.js`](../scripts/calibrate.js) (`make calibrate`, also part of the weekly refresh)
+- Measurements: [`data/benchmarks.json`](../data/benchmarks.json) (llama.cpp, MLX) and [`data/serving.json`](../data/serving.json) (vLLM, SGLang, TensorRT-LLM), each with its source URL
+- Result: `data/calibration.json`, embedded into `site/hardware.json` by the build. Accuracy per series: `site/benchmarks.json`
+
+## 1. The formula
+
+One decode step produces one token for each of the `N` users served at once:
+
+```
+step(N) = weights read / (bandwidth · eff)
+        + layers · lay + MoE layers · moeLay
+        + N · ( KV cache / (bandwidth · kvEff) + attention FLOPs / (TFLOPS · attD) + 2 · active parameters / (TFLOPS · tok) )
+        + GPU synchronization
+```
+
+- **Weights read** are shared by the whole batch, which is why more users raise the total throughput. For MoE models it is the
+  active part plus `phi` × the additional experts touched by `N` users, `1 − (1 − k/E)^(N^0.95)`.
+- **Prompt processing** per token = `2 · active / (TFLOPS · fl · moeF)` + attention FLOPs at the average depth `/ (TFLOPS · attE)`.
+  The attention part grows with the prompt, so long prompts are slower than proportional.
+- **Total throughput** = `N / (step(N) + N · prompt time / answer length)`: a busy server also processes the prompts of the others.
+- **Active users** are limited by memory: `(usable memory − weights − reserve) / KV cache per user`. The rest waits in a queue.
+
+## 2. Classes: which coefficients apply
+
+The same GPU behaves differently under different software, so every class has its own set of coefficients.
+
+| Class | Applies to |
+|---|---|
+| `vllm` | vLLM, SGLang, TensorRT-LLM: BF16, FP8, NVFP4, AWQ and native formats on discrete GPUs |
+| `gpu` | llama.cpp (GGUF) on discrete GPUs, and models partly offloaded to RAM |
+| `unified` | NVIDIA GB10 machines (DGX Spark and its OEM variants) |
+| `unifiedAmd` | AMD Strix Halo |
+| `apple` | Macs with llama.cpp or MLX |
+| `tpu` | TPU and Inferentia: **not calibrated**, default values only |
+
+`engineOf()` selects `vllm` or llama.cpp / MLX from the quantization and the hardware.
+
+## 3. Coefficients
+
+| Name | Meaning |
+|---|---|
+| `eff`, `kvEff` | share of the memory bandwidth used when reading weights and KV cache |
+| `lay`, `moeLay` | fixed overhead per layer and per MoE layer (ms) |
+| `attD`, `tok` | compute efficiency of attention and of the weights during generation |
+| `phi` | relative cost of additional experts in a MoE batch |
+| `fl`, `moeF`, `attE` | compute efficiency of prompt processing, its reduction for MoE, and of attention in prompts |
+| `nv`, `pcie` | synchronization between GPUs over NVLink / PCIe (ms per layer) |
+| `nvN`, `pcieN` | the same per layer and user |
+| `tpC` | compute efficiency per doubling of the number of GPUs |
+| `amdMoe` | relative MoE speed of AMD MI300X / MI325X |
+
+The last three rows and `nv`, `pcie` exist only in `vllm`. Constants that are not fitted: `beta` 0.95 (independence of users in
+expert selection), `ppEff` 0.8 (cluster of machines) and `cpuEff` 0.55 (RAM bandwidth when offloading).
+
+## 4. Fitting
+
+1. For every measurement the engine predicts the speed for the same model, quantization, context and number of users.
+2. The error is the logarithm of predicted / measured, so 2× too fast and 2× too slow count the same. Above about 50 % it counts
+   linearly, so a single odd measurement cannot bend the result.
+3. Every series (one model on one machine) has the same weight, however many points it has.
+4. Weak priors keep coefficients near plausible values where there are few data.
+5. A Nelder-Mead search with restarts minimizes the sum. The result is deterministic and takes about 30 seconds.
+
+## 5. Validation
+
+Errors on the data used for fitting would be too optimistic. The published numbers are therefore **cross-validated**: each model is
+left out, the coefficients are fitted on the others, and the model is then predicted. The same is done for each piece of hardware
+(`genNewHw`). `make check` fails when the error exceeds a limit, which also guards the weekly refresh.
+
+The current accuracy is printed by `make calibrate` and shown on the page under "Ověření odhadu proti publikovaným benchmarkům".
+
+## 6. Limits
+
+- Weak data: Strix Halo, several GPUs over PCIe (RTX 3090 / 4090 mostly), MoE models on AMD MI300X / MI325X. No llama.cpp
+  measurements with several users on discrete GPUs, no data for TPU and Inferentia.
+- Latency of a burst (`ttftMax`) is derived from the formula, not calibrated. Speculative decoding is not modelled.
+- New engine versions get faster; measurements age.
+
+## 7. Adding a measurement
+
+`data/benchmarks.json`, one object per series; `runs` are `[context tokens, users, total generation tok/s, prompt tok/s or null]`.
+`hw` is an id from `data/hardware.base.json`; for other machines use `"spec": {"name", "kind", "bw", "tf"}` instead.
+
+`data/serving.json`, `runs` are `[users, total output tok/s, time to first token in s (optional)]`; `isl` / `osl` = input / output
+length, `kv` = bytes per KV cache value, `steady` = every request had its own prompt. The GPU must be listed in `gpus`.
+
+Use output tokens only (not input + output), a fixed number of concurrent requests and runs without speculative decoding. The model
+must be in the catalog. Then run `make calibrate check` and compare the held-out error before and after.
