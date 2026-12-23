@@ -33,7 +33,7 @@ Pick a model from Hugging Face, set the quantization, context length, number of 
 | Parameter counts, quantized file sizes | Hugging Face API (`safetensors` metadata, `base_model:quantized` repositories) |
 | Capabilities (tools, reasoning) | chat templates of each model |
 | Quality indicators | Epoch Capabilities Index and LMArena leaderboard (both CC-BY 4.0) |
-| Speed calibration | published measurements of llama.cpp / MLX (`data/benchmarks.json`) and vLLM / SGLang / TensorRT-LLM (`data/serving.json`), cross-validated by `scripts/calibrate.js` |
+| Speed calibration | published measurements of llama.cpp / MLX (`data/benchmarks.json`) and vLLM / SGLang / TensorRT-LLM (`data/serving.json`), cross-validated by `scripts/calibrate.js`; [how it works](docs/calibration.md) |
 | Prices refreshed weekly | Apple CZ configurator, Azure Retail Prices API, AWS EC2 price files, OVHcloud catalog (`scripts/fetch_prices.py` → `data/prices.json`) |
 | Prices maintained by hand | custom PCs, Hetzner, Google Cloud, DigitalOcean, OVHcloud dedicated servers, hosted APIs (`data/hardware.base.json`) |
 | Hardware specs | vendor datasheets, in `data/hardware.base.json` |
@@ -48,6 +48,7 @@ All sources and their dates are listed on the page. Estimates are indicative; ve
 | `site/` | static page (`index.html`, `app.js`), compute engine (`engine.js`) and built data (`catalog.json`, `hardware.json`, `benchmarks.json`) |
 | `scripts/` | data fetching (Hugging Face, Epoch AI, LMArena, CNB), build and calibration |
 | `tests/` | tests of the compute engine against hand-computed values, run by `make check` and CI |
+| `docs/` | [how the calibration works](docs/calibration.md), screenshots |
 | `data/` | source data: hardware price lists, calibration benchmarks, fetched intermediates |
 | `.github/workflows/pages.yml` | weekly data refresh and deployment to GitHub Pages |
 
@@ -69,5 +70,7 @@ The optional `HF_TOKEN` environment variable raises Hugging Face API rate limits
 ## Automatic updates
 
 GitHub Actions runs `make refresh` every Monday, commits the refreshed data and deploys the site to GitHub Pages (also on every push to `main`). The job is capped at 40 minutes and uses the `HF_TOKEN` repository secret.
+
+A model with implausible data (`scripts/check_model.js`) is left out instead of blocking the refresh. Left-out models, unavailable sources and failed runs are reported in a GitHub issue named *Data refresh problems*, which closes itself after a clean run; left-out models are also listed under the model table. The build stops when more than 10 % of the models fail.
 
 Apple, Azure, AWS and OVHcloud Public Cloud prices are part of the refresh; a failing source keeps its last known prices and implausible changes are ignored. The optional `APPLE_PRICELIST_URL` secret points to a shared Airtable price list whose retail prices take precedence for matching Apple configurations. The remaining prices are snapshots maintained by hand in `data/hardware.base.json`; the claude.ai version of the calculator can additionally refresh prices via web search.

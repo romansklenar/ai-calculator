@@ -77,11 +77,13 @@ function pickModel(entry) {
 }
 
 // Search: item labels are computed once
+const alt = x => x.bn?.eciName && !x.bn.eciApprox ? x.bn.eciName : ''; // common name, e.g. NemoChonk Nano = Mistral 5 Nano Preview
+const matchesText = (x, s) => !s || `${x.id} ${alt(x)}`.toLowerCase().includes(s);
 const label = x => x._label ??= (() => { const m = normalize(x.c, x.st, x.id, x.ov); return `${bn(m.total)}${m.E ? ' · MoE ' + bn(m.active) : ''} · ♥ ${nf(x.meta?.likes || 0)}`; })();
 let hi = -1, matches = [], liveTimer = 0, liveSeq = 0;
 function search() {
   const s = $('q').value.trim().toLowerCase();
-  matches = CAT.filter(x => !s || x.id.toLowerCase().includes(s)).slice(0, 60);
+  matches = CAT.filter(x => matchesText(x, s)).slice(0, 60);
   drawList();
   // outside claude.ai: add results from all of Hugging Face
   clearTimeout(liveTimer);
@@ -242,7 +244,7 @@ const roomFor = r => r.p.copies ? maxUsers(calc.mem, { ...r.h, mem: r.h.mem / r.
 function fitBadge(r) {
   if (r.api) return '<span class="b ok">API</span>';
   if (!r.fmtOk) return '<span class="b no">formát nelze</span><div class="sub">zvolte jinou kvantizaci</div>';
-  const max = roomFor(r), room = r.p.fit === 'no' && !max ? '' : `<div class="sub">naráz max ${nf(max)} uživ.</div>`;
+  const max = roomFor(r), room = !max ? '' : `<div class="sub">naráz max ${nf(max)} uživ.</div>`;
   return (r.p.fit === 'ok' ? (r.u > 1 ? `<span class="b cl">cluster ${r.u}×</span>` : '<span class="b ok">ano</span>') : r.p.fit === 'queue' ? '<span class="b off">s frontou</span>' : r.p.fit === 'off' ? `<span class="b off">offload ${nf(r.p.off * 100, 0)} %</span>` : '<span class="b no">ne</span>') + room;
 }
 
@@ -374,7 +376,7 @@ function renderSw() {
   const fresh = created && (Date.now() - created) / 864e5 < 120;
   $('swTitle').textContent = 'Software pro ' + (r.u > 1 ? r.u + '× ' : '') + h.name;
   $('swLead').textContent = r.api ? 'Hostované API nepotřebuje vlastní hardware, stačí HTTP klient kompatibilní s OpenAI nebo Anthropic API.' : `Model ${id}, ${q.name}, kontext ${nf(mem.ctx)} tokenů, ${s.users} souběžných uživatelů. Výběr stroje změníte kliknutím do tabulky.`;
-  const gg = repoOf('gguf') || `<GGUF repo pro ${name}>`, ggufQ = q.gguf || 'Q4_K_M', ctx = mem.ctx;
+  const gg = repoOf('gguf') || `<GGUF repo pro ${name}>`, ggufQ = model.entry.r?.gguf?.tags?.[q.gguf || 'Q4_K_M'] || q.gguf || 'Q4_K_M', ctx = mem.ctx;
   const kvArg = s.kvBytes === 1 ? ' --cache-type-k q8_0 --cache-type-v q8_0' : s.kvBytes < 1 ? ' --cache-type-k q4_0 --cache-type-v q4_0' : '';
   const nCpuMoe = r.p.fit === 'off' && m.E ? Math.min(m.L, Math.ceil(r.p.off * m.moeL * 1.1)) : 0;
   const ngl = r.p.fit === 'off' && !m.E ? Math.max(0, Math.floor(m.L * (1 - r.p.off) * 0.95)) : 99;
@@ -425,7 +427,7 @@ function renderSw() {
       req.push('Formát: ' + (q.id === 'fp8' ? (h.fp8 ? 'FP8 je nativně podporováno.' : 'FP8 tato GPU nativně neumí, vLLM použije weight-only Marlin (pomalejší).')
         : q.id === 'nvfp4' ? 'NVFP4 je nativně podporováno (Blackwell).'
         : q.id === 'awq' ? 'AWQ/GPTQ INT4 funguje na Ampere a novějších.' : q.gguf ? `GGUF ${ggufQ} je pro llama.cpp. Pro vLLM/SGLang zvolte FP8, AWQ nebo NVFP4.` : 'BF16 bez kvantizace.'));
-      req.push(`Systémová RAM: doporučeno ≥ ${gb(Math.max(32e9, mem.W / r.u))} na stroj (načítání vah).`);
+      if (!h.unified) req.push(`Systémová RAM: doporučeno ≥ ${gb(Math.max(32e9, mem.W / r.u))} na stroj (načítání vah).`);
     }
     if (m.mla) req.push('MLA attention: vLLM/SGLang používají FlashMLA (Hopper/Blackwell), na starších GPU pomalejší Triton backend.');
     if (m.lin) req.push(`Hybridní lineární attention vyžaduje aktuální vLLM/SGLang. V llama.cpp ověřte podporu typu <code>${esc(m.type)}</code>.`);
@@ -442,6 +444,8 @@ function renderSw() {
     }
     cmds.push([q.gguf ? 'llama.cpp' : `llama.cpp (alternativa s GGUF ${ggufQ})`, llama()]);
   }
+  const note = model.entry.meta?.note;
+  if (note?.text && !r.api) req.push(`${esc(note.text)}${httpsUrl(note.url) ? ` <a href="${esc(note.url)}">Návod</a>` : ''}`);
   if (!r.api) {
     if (fresh && h.kind !== 'tpu') req.push(`Model je nový (${esc(csDate(model.entry.meta.created))}): potřeba nejnovější verze runtime (vLLM nightly / poslední llama.cpp)${m.tv ? ', transformers ≥ ' + esc(m.tv) : ''}.`);
     else if (m.tv) req.push(`Python 3.10–3.12, transformers ≥ ${esc(m.tv)} (podle config.json).`);
@@ -508,7 +512,7 @@ function sources() {
   ];
   $('srcs').innerHTML = L.map(([t, u]) => `<li><a href="${esc(u)}">${esc(t)}</a></li>`).join('') +
     '<li>Propustnost a výpočetní výkon: NVIDIA a Google z datasheetů (FP16 tensor, dense). U RTX PRO 4500, H100 NVL, B300, GB200, AMD Instinct, RTX 4000 Ada, A10 a Inferentia2 jde o obecně známé hodnoty, neověřené. RTX PRO 5000/4000 a DGX Spark mají BF16 odvozené z udaných FP4 TOPS. Apple výkon nepublikuje: použité hodnoty vycházejí z nezávislých měření (M5 ≈ 14, M5 Max ≈ 64 TFLOPS) a jsou přepočtené na počet GPU jader. Výpočetní výkon ovlivňuje hlavně čas do prvního tokenu a rychlost při dlouhém kontextu nebo mnoha uživatelích.</li>' +
-    `<li>Ceny PC s NVIDIA/AMD: kompletní sestavy z agregátoru Zboží.cz a HelloComp.cz (nejnižší nabídky, ${d}), kde hotová sestava v ČR není, tak karta + sečtená cena dílů hostitelského PC s 64 GB DDR5. Ceny výrazně kolísají kvůli nedostatku pamětí (128 GB DDR5 ≈ 64 000 Kč). Spotřeba pod zátěží je odhad.</li>` +
+    `<li>Ceny PC s NVIDIA/AMD: kompletní sestavy z agregátoru Zboží.cz a HelloComp.cz, počítače s NVIDIA GB10 ze Senetic.cz, Zboží.cz a gpuwerk.com (23. 12. 2026) (nejnižší nabídky, ${d}), kde hotová sestava v ČR není, tak karta + sečtená cena dílů hostitelského PC s 64 GB DDR5. Ceny výrazně kolísají kvůli nedostatku pamětí (128 GB DDR5 ≈ 64 000 Kč). Spotřeba pod zátěží je odhad.</li>` +
     '<li>Aktivní parametry MoE: z názvu modelu (…-A3B), jinak z configu (vše kromě neaktivních expertů, MTP vrstev a vstupních embeddingů). U modelů s n-gramovými embeddingy (Qwen3.8-Flash-Next, DeepSeek V4.x) a u GLM-4.5-Air a MiniMax-M3 z model cards. DeepSeek-V4.1-Flash je odhad.</li>';
 }
 
@@ -715,7 +719,7 @@ function modelRows() {
   const q = $('fq').value.trim().toLowerCase(), ctx = +$('fctx').value, mem = +$('fmem').value, size = $('fsize').value;
   return CAT.filter(e => !e.custom).filter(e => {
     const { m, need, lic } = minfo(e), p = m.total / 1e9;
-    return (!q || e.id.toLowerCase().includes(q)) && m.maxCtx >= ctx && (!mem || need <= mem * 1e9)
+    return matchesText(e, q) && m.maxCtx >= ctx && (!mem || need <= mem * 1e9)
       && (!size || (size === 's' ? p < 15 : size === 'm' ? p >= 15 && p < 80 : size === 'l' ? p >= 80 && p < 400 : p >= 400))
       && (!$('fvis').checked || m.vision) && (!$('ftools').checked || e.meta?.tools) && (!$('fthink').checked || e.meta?.thinking)
       && (!$('fmoe').checked || m.E > 0) && (!$('flic').checked || OPEN_LIC.test(lic));
@@ -732,7 +736,7 @@ function renderModels() {
     const { m, need, need8, need16 } = minfo(e);
     const caps = [m.vision && 'obraz', m.audio && 'zvuk', e.meta?.tools && 'nástroje', e.meta?.thinking && 'reasoning', m.E && 'MoE'].filter(Boolean);
     const cells = [
-      `<b>${esc(e.id)}</b><div class="sub">${esc(e.meta?.license || 'licence neuvedena')}</div>`,
+      `<b>${esc(e.id)}</b><div class="sub">${/chonk/i.test(e.id) && alt(e) ? esc(alt(e)) + ' · ' : ''}${esc(e.meta?.license || 'licence neuvedena')}</div>`,
       e.meta?.pop ? `#${nf(e.meta.pop)}` : `♥ ${nf(e.meta?.likes || 0)}`,
       ...defs.map(b => { const v = bval(e, b.key), note = b.key === 'eci' ? eciNote(e.bn) : ''; return v == null ? '–' : `<span class="bs"${note ? ` title="${esc(note)}"` : ''}>${nf(v, b.dec ?? 1)}${b.unit ? `<small> ${esc(b.unit)}</small>` : ''}${b.key === 'eci' && e.bn?.eciApprox ? '<small> ≈</small>' : ''}</span>`; }),
       `${bn(m.total)}${m.E ? `<div class="sub">aktivní ${bn(m.active)}</div>` : ''}`,
@@ -745,7 +749,8 @@ function renderModels() {
     ];
     return `<tr data-id="${esc(e.id)}" class="${model?.entry.id === e.id ? 'sel' : ''}">${cells.map((c, i) => `<td class="${cols[i][2]}" data-l="${L[i]}">${c}</td>`).join('')}</tr>`;
   }).join('') || `<tr><td colspan="${cols.length}">Žádný model nesplňuje filtry.</td></tr>`;
-  $('mtFoot').textContent = `${list.length} z ${CAT.filter(e => !e.custom).length} modelů. Paměť je odhad pro kvantizace Q4, Q8 a BF16/FP16 a kontext 8k pro 1 uživatele. ` +
+  const out = Array.isArray(HW.rejected) ? HW.rejected : [];
+  $('mtFoot').textContent = `${list.length} z ${CAT.filter(e => !e.custom).length} modelů. ${out.length ? `Vynecháno kvůli chybným údajům na Hugging Face: ${out.map(r => r.id).join(', ')}. ` : ''}Paměť je odhad pro kvantizace Q4, Q8 a BF16/FP16 a kontext 8k pro 1 uživatele. ` +
     defs.map(b => b.desc).join(' ') + ' Benchmarky platí pro plnou přesnost modelu, kvantizace je mírně snižuje. „≈“ = hodnota jiného checkpointu téhož modelu, „–“ = model v žebříčku není. Schopnosti „nástroje“ a „reasoning“ jsou odvozené z chat šablony modelu.';
 }
 $('mt').tHead.addEventListener('click', e => {

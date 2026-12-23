@@ -1462,8 +1462,8 @@
    "group": "own",
    "kind": "gpu",
    "vendor": "nvidia",
-   "name": "NVIDIA GB10 128 GB (DGX Spark a OEM)",
-   "sub": "GB10, nejlevnější varianta Lenovo ThinkStation PGX 1 TB (Kamerový svět); HP ZGX Nano od 168 884, ASUS GX10 od 178 056, DGX Spark 4 TB od 179 990 Kč",
+   "name": "NVIDIA DGX Spark 128 GB",
+   "sub": "Founders Edition, 4 TB SSD (Alza, Smarty); nejnižší nabídka 179 990 Kč (Redstore)",
    "mem": 120,
    "bw": 273,
    "tf": 125,
@@ -1472,12 +1472,12 @@
    "ram": 0,
    "cpubw": 0,
    "n": 1,
-   "buy": 166850,
+   "buy": 199900,
    "buyVat": true,
    "watt": 170,
    "maxUnits": 2,
    "blackwell": true,
-   "src": "https://www.zbozi.cz/nabidka/288f0200aad0cf50178241c442eae9bfffbab0a9/",
+   "src": "https://www.zbozi.cz/vyrobek/nvidia-dgx-spark-940-54242-0005-000/",
    "offload": false,
    "unified": true,
    "swNotes": [
@@ -1485,7 +1485,256 @@
    ],
    "geo": [
     "local"
-   ]
+   ],
+   "asOf": "2026-12-23"
+  },
+  {
+   "id": "own-lenovo-pgx",
+   "group": "own",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "Lenovo ThinkStation PGX 128 GB",
+   "sub": "NVIDIA GB10, 1 TB SSD (Senetic); gpuwerk.com 7 019 € s DPH; 2 TB od 188 590, 4 TB od 219 579 Kč",
+   "mem": 120,
+   "bw": 273,
+   "tf": 125,
+   "fp8": true,
+   "fp4": true,
+   "ram": 0,
+   "cpubw": 0,
+   "n": 1,
+   "buy": 164530,
+   "buyVat": true,
+   "watt": 170,
+   "maxUnits": 2,
+   "blackwell": true,
+   "src": "https://www.senetic.cz/product/30KL000CYM",
+   "offload": false,
+   "unified": true,
+   "swNotes": [
+    "DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s)."
+   ],
+   "geo": [
+    "local"
+   ],
+   "asOf": "2026-12-23"
+  },
+  {
+   "id": "own-dell-gb10",
+   "group": "own",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "Dell Pro Max with GB10 128 GB",
+   "sub": "NVIDIA GB10, 1 TB SSD (Senetic); 4 TB od 199 805 Kč",
+   "mem": 120,
+   "bw": 273,
+   "tf": 125,
+   "fp8": true,
+   "fp4": true,
+   "ram": 0,
+   "cpubw": 0,
+   "n": 1,
+   "buy": 164530,
+   "buyVat": true,
+   "watt": 170,
+   "maxUnits": 2,
+   "blackwell": true,
+   "src": "https://www.senetic.cz/product/BTO100_FCM1253_EMEA",
+   "offload": false,
+   "unified": true,
+   "swNotes": [
+    "DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s)."
+   ],
+   "geo": [
+    "local"
+   ],
+   "asOf": "2026-12-23"
+  },
+  {
+   "id": "own-asus-gx10",
+   "group": "own",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "ASUS Ascent GX10 128 GB",
+   "sub": "NVIDIA GB10, 1 TB SSD (Senetic); 2 TB od 186 069, 4 TB od 217 402 Kč",
+   "mem": 120,
+   "bw": 273,
+   "tf": 125,
+   "fp8": true,
+   "fp4": true,
+   "ram": 0,
+   "cpubw": 0,
+   "n": 1,
+   "buy": 174601,
+   "buyVat": true,
+   "watt": 170,
+   "maxUnits": 2,
+   "blackwell": true,
+   "src": "https://www.senetic.cz/product/90MS0371-M00030",
+   "offload": false,
+   "unified": true,
+   "swNotes": [
+    "DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s)."
+   ],
+   "geo": [
+    "local"
+   ],
+   "asOf": "2026-12-23"
+  },
+  {
+   "id": "own-gigabyte-atom",
+   "group": "own",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "Gigabyte AI TOP ATOM 128 GB",
+   "sub": "NVIDIA GB10, 2 TB SSD (JIRNO, XEVOS); 4 TB od 178 990 Kč (Smarty)",
+   "mem": 120,
+   "bw": 273,
+   "tf": 125,
+   "fp8": true,
+   "fp4": true,
+   "ram": 0,
+   "cpubw": 0,
+   "n": 1,
+   "buy": 178858,
+   "buyVat": true,
+   "watt": 170,
+   "maxUnits": 2,
+   "blackwell": true,
+   "src": "https://www.zbozi.cz/nabidka/292c0200f06373566e44998d28c8c618dda39cce/",
+   "offload": false,
+   "unified": true,
+   "swNotes": [
+    "DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s)."
+   ],
+   "geo": [
+    "local"
+   ],
+   "asOf": "2026-12-23"
+  },
+  {
+   "id": "own-msi-edgexpert",
+   "group": "own",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "MSI EdgeXpert MS-C931 128 GB",
+   "sub": "NVIDIA GB10, 4 TB SSD (Senetic); nejnižší nabídka 169 000 Kč (Smarty)",
+   "mem": 120,
+   "bw": 273,
+   "tf": 125,
+   "fp8": true,
+   "fp4": true,
+   "ram": 0,
+   "cpubw": 0,
+   "n": 1,
+   "buy": 218979,
+   "buyVat": true,
+   "watt": 170,
+   "maxUnits": 2,
+   "blackwell": true,
+   "src": "https://www.senetic.cz/product/9S6-C9311-32S",
+   "offload": false,
+   "unified": true,
+   "swNotes": [
+    "DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s)."
+   ],
+   "geo": [
+    "local"
+   ],
+   "asOf": "2026-12-23"
+  },
+  {
+   "id": "own-hp-zgx",
+   "group": "own",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "HP ZGX Nano G1n 128 GB",
+   "sub": "NVIDIA GB10, 2 TB SSD (Senetic); nejnižší nabídka 168 436 Kč (CDRmarket)",
+   "mem": 120,
+   "bw": 273,
+   "tf": 125,
+   "fp8": true,
+   "fp4": true,
+   "ram": 0,
+   "cpubw": 0,
+   "n": 1,
+   "buy": 224897,
+   "buyVat": true,
+   "watt": 170,
+   "maxUnits": 2,
+   "blackwell": true,
+   "src": "https://www.senetic.cz/product/D4DB3ET_ABD",
+   "offload": false,
+   "unified": true,
+   "swNotes": [
+    "DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s)."
+   ],
+   "geo": [
+    "local"
+   ],
+   "asOf": "2026-12-23"
+  },
+  {
+   "id": "own-acer-gn100",
+   "group": "own",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "Acer Veriton GN100 128 GB",
+   "sub": "NVIDIA GB10, 2 TB SSD (Senetic), dodání v lednu",
+   "mem": 120,
+   "bw": 273,
+   "tf": 125,
+   "fp8": true,
+   "fp4": true,
+   "ram": 0,
+   "cpubw": 0,
+   "n": 1,
+   "buy": 245394,
+   "buyVat": true,
+   "watt": 170,
+   "maxUnits": 2,
+   "blackwell": true,
+   "src": "https://www.senetic.cz/product/DTR6LEG004",
+   "offload": false,
+   "unified": true,
+   "swNotes": [
+    "DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s)."
+   ],
+   "geo": [
+    "local"
+   ],
+   "asOf": "2026-12-23"
+  },
+  {
+   "id": "own-asus-gx10-64",
+   "group": "own",
+   "kind": "gpu",
+   "vendor": "nvidia",
+   "name": "ASUS Ascent GX10 64 GB",
+   "sub": "NVIDIA GB10 s poloviční pamětí, 1 TB SSD (Proelit, Asusostrava); propustnost paměti výrobce neuvádí, počítá se jako u 128 GB",
+   "mem": 60,
+   "bw": 273,
+   "tf": 125,
+   "fp8": true,
+   "fp4": true,
+   "ram": 0,
+   "cpubw": 0,
+   "n": 1,
+   "buy": 146700,
+   "buyVat": true,
+   "watt": 170,
+   "maxUnits": 2,
+   "blackwell": true,
+   "src": "https://www.zbozi.cz/nabidka/757e030046227ca5c688200b321f5a8b74982c41/",
+   "offload": false,
+   "unified": true,
+   "swNotes": [
+    "DGX Spark běží na DGX OS (Ubuntu) s předinstalovaným CUDA stackem. Dva Sparky lze spojit přes ConnectX-7 (200 Gb/s)."
+   ],
+   "geo": [
+    "local"
+   ],
+   "asOf": "2026-12-23"
   },
   {
    "id": "own-strixhalo",
