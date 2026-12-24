@@ -1,10 +1,10 @@
 {
 "MiniMaxAI/MiniMax-M2.7": {
-"arena": 1405,
+"arena": 1404,
 "arena_web": 1398
 },
 "MiniMaxAI/MiniMax-M3.1-Flash": {
-"arena_web": 1581
+"arena_web": 1582
 },
 "MiniMaxAI/MiniMax-M3": {
 "eci": 148.8,
@@ -152,7 +152,7 @@
 "eci_approx": false,
 "eci_lo": 148.8,
 "eci_hi": 153.0,
-"arena_web": 1565
+"arena_web": 1564
 },
 "deepseek-ai/DeepSeek-R1": {
 "eci": 138.6,
@@ -177,7 +177,7 @@
 "eci_approx": false,
 "eci_lo": 129.2,
 "eci_hi": 134.2,
-"arena": 1375
+"arena": 1374
 },
 "deepseek-ai/DeepSeek-V4-Flash-0731": {
 "eci": 146.7,
@@ -203,7 +203,8 @@
 "eci_approx": true,
 "eci_lo": 156.6,
 "eci_hi": 161.1,
-"arena_web": 1657
+"arena_web": 1657,
+"arena_vis": 1301
 },
 "deepseek-ai/DeepSeek-V4.1-Flash": {
 "eci": 156.7,
@@ -211,7 +212,8 @@
 "eci_approx": false,
 "eci_lo": 154.7,
 "eci_hi": 158.7,
-"arena_web": 1657
+"arena_web": 1657,
+"arena_vis": 1301
 },
 "google/gemma-4-26B-A4B-it": {
 "eci": 141.2,
@@ -298,8 +300,8 @@
 "eci_approx": false,
 "eci_lo": 158.8,
 "eci_hi": 163.6,
-"arena": 1461,
-"arena_web": 1681
+"arena": 1457,
+"arena_web": 1682
 },
 "moonshotai/Kimi-K3": {
 "eci": 158.4,
@@ -308,7 +310,8 @@
 "eci_lo": 156.4,
 "eci_hi": 160.5,
 "arena": 1475,
-"arena_web": 1659
+"arena_web": 1659,
+"arena_vis": 1298
 },
 "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16": {
 "arena": 1377
@@ -359,7 +362,7 @@
 "eci_lo": 124.3,
 "eci_hi": 130.2,
 "arena": 1358,
-"arena_vis": 1165
+"arena_vis": 1164
 },
 "zai-org/GLM-4.5-Air": {
 "arena": 1384
@@ -401,8 +404,8 @@
 "eci_approx": false,
 "eci_lo": 154.8,
 "eci_hi": 159.0,
-"arena": 1477,
-"arena_web": 1621
+"arena": 1476,
+"arena_web": 1620
 },
 "zai-org/GLM-5.4": {
 "eci": 157.5,
@@ -410,7 +413,8 @@
 "eci_approx": false,
 "eci_lo": 155.2,
 "eci_hi": 159.9,
-"arena_web": 1692
+"arena_web": 1692,
+"arena_vis": 1291
 },
 "zai-org/GLM-5": {
 "eci": 146.3,
