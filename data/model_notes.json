@@ -21,18 +21,22 @@
  },
  "bottlecapai/ThinkingCap-Qwen4-35B-A3B": {
   "text": "ThinkingCap je dotrénovaný Qwen4-35B-A3B: paměť i tok/s má stejné, ale na stejný úkol podle výrobce spotřebuje v průměru o 29 % méně výstupních tokenů. Úspěšnost klesla v průměru o 1,3 procentního bodu, nejvíc u DeepSWE (o 6,9). Nezávislé ověření zatím není. Pro srovnání s původním modelem úměrně zkraťte pole Délka odpovědi (tokeny).",
-  "url": "https://bottlecapai.com/post/thinkingcap-qwen4-35b-a3b/"
+  "url": "https://bottlecapai.com/post/thinkingcap-qwen4-35b-a3b/",
+  "base": "Qwen/Qwen4-35B-A3B"
  },
  "bottlecapai/ThinkingCap-gemma-4-26B-A4B-it": {
   "text": "ThinkingCap je dotrénovaný Gemma 4 26B: paměť i tok/s má stejné, ale na stejný úkol podle výrobce spotřebuje v průměru o 39 % méně tokenů na přemýšlení. Úspěšnost klesla v průměru o 0,2 procentního bodu, nejvíc u dlouhých dokumentů (AA-LCR o 4,0). Nezávislé ověření zatím není. Pro srovnání s původním modelem úměrně zkraťte pole Délka odpovědi (tokeny).",
-  "url": "https://bottlecapai.com/post/thinkingcap-gemma-4-26b/"
+  "url": "https://bottlecapai.com/post/thinkingcap-gemma-4-26b/",
+  "base": "google/gemma-4-26B-A4B-it"
  },
  "bottlecapai/ThinkingCap-NVIDIA-Nemotron-3.5-Lightning-30B-A3B": {
   "text": "ThinkingCap je dotrénovaný Nemotron 3.5 Lightning: paměť i tok/s má stejné, ale na stejný úkol podle výrobce spotřebuje v průměru o 23 % méně tokenů na přemýšlení. Úspěšnost klesla v průměru o 0,9 procentního bodu, nejvíc u SciCode (o 2,5). Nezávislé ověření zatím není. Pro srovnání s původním modelem úměrně zkraťte pole Délka odpovědi (tokeny).",
-  "url": "https://bottlecapai.com/post/thinkingcap-nemotron-3-5-lightning/"
+  "url": "https://bottlecapai.com/post/thinkingcap-nemotron-3-5-lightning/",
+  "base": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"
  },
  "bottlecapai/ThinkingCap-Qwen3.8-27B-NVFP4": {
   "text": "ThinkingCap je dotrénovaný Qwen3.8-27B: paměť i tok/s má stejné, ale na stejný úkol podle výrobce spotřebuje v průměru o 37 % méně tokenů na přemýšlení. Úspěšnost klesla v průměru o 0,9 procentního bodu, nejvíc u matematiky (AIME o 3,9). Nezávislé ověření zatím není. Pro srovnání s původním modelem úměrně zkraťte pole Délka odpovědi (tokeny). V katalogu je volně přístupná verze NVFP4, původní váhy BF16 vyžadují registraci na Hugging Face.",
-  "url": "https://bottlecapai.com/post/thinkingcap-qwen3-8-27b/"
+  "url": "https://bottlecapai.com/post/thinkingcap-qwen3-8-27b/",
+  "base": "Qwen/Qwen3.8-27B"
  }
 }

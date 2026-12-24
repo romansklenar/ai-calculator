@@ -449,6 +449,17 @@ $('costChart').addEventListener('keydown', e => { const d = { ArrowLeft: -4, Arr
 let chartW = 0;
 new ResizeObserver(() => { const w = $('costBox').clientWidth; if (calc && w && Math.abs(w - chartW) > 1) { chartW = w; drawPayback(); } }).observe($('costBox').parentElement);
 
+// Why the table is empty; hosted APIs offer only some models, usually not fine-tuned versions
+function emptyTxt() {
+  const id = model.entry.id, apis = HW.api.filter(a => a.model === id), only = groups.size === 1 && groups.has('api');
+  if (only && !apis.length) {
+    const base = CAT.find(x => x.id === model.entry.meta?.note?.base), n = base ? HW.api.filter(a => a.model === base.id).length : 0;
+    return `Model <b>${esc(id)}</b> nenabízí žádné z hostovaných API, která kalkulačka sleduje. Není to tím, že by API zátěž nezvládlo. Model si můžete provozovat na vlastním nebo pronajatém stroji` +
+      (n ? `, nebo použít původní <button type="button" class="lnk" data-base="${esc(base.id)}">${esc(base.id)}</button> (počet nabídek API: ${n}).` : '.');
+  }
+  if (only && !apis.some(a => geoMatch({ api: a }))) return `Ve zvoleném regionu model žádné hostované API nenabízí. V ostatních regionech je počet nabídek ${apis.length}.`;
+  return 'Nic nevyhovuje. Zkuste nižší kvantizaci, kratší kontext, méně uživatelů nebo uvolněte cenové stropy a filtry.';
+}
 function draw() {
   if (!calc) return;
   drawPayback(); drawPresets(); drawCompare();
@@ -476,7 +487,7 @@ function draw() {
       r.per1M == null ? '–' : kc(r.per1M)
     ];
     return `<tr data-id="${esc(h.id)}" class="${h.id === selHw ? 'sel' : ''}">${cells.map((c, i) => `<td class="${COLS[i][2]}" data-l="${L[i]}">${c}</td>`).join('')}</tr>`;
-  }).join('') || '<tr><td colspan="9">Nic nevyhovuje. Zkuste nižší kvantizaci, kratší kontext, méně uživatelů nebo uvolněte cenové stropy a filtry.</td></tr>';
+  }).join('') || `<tr><td colspan="9">${emptyTxt()}</td></tr>`;
   const capTxt = isFinite(maxBuy()) ? `Vlastní HW dražší než ${kc(maxBuy())} je skrytý (${HW.hw.filter(h => overBuy(cs, h)).length} položek). ` : '';
   const costTxt = calc.capped ? `Kvůli stropu měsíční ceny nebo ceny za 1M tokenů je skryto ${nf(calc.capped)} položek. ` : '';
   const mine = myHw(), mineTxt = !mine ? '' : !rows.some(r => r.h.id === mine.id) ? `Váš stroj ${mine.name} skrývají cenové stropy. ` : (mine.maxUnits || 1) > unitsOf(mine) ? `U stroje ${mine.name} se počítá nejvýš s počtem ${unitsOf(mine)} ks podle pole Můj hardware. ` : '';
@@ -596,6 +607,7 @@ function renderSw() {
 const selectHw = id => { selHw = id; store.set('selHw', id); draw(); };
 $('hwt').addEventListener('click', e => {
   const c = e.target.closest('[data-cmp]'); if (c) return toggleCompare(c.dataset.cmp);
+  const b = e.target.closest('[data-base]'); if (b) return pickModel(CAT.find(x => x.id === b.dataset.base));
   const tr = e.target.closest('tr[data-id]'); if (tr) selectHw(tr.dataset.id);
 });
 $('recs').addEventListener('click', e => { const d = e.target.closest('[data-id]'); if (d) { selectHw(d.dataset.id); $('software').scrollIntoView(); } });
@@ -898,12 +910,16 @@ const eciNote = n => n?.eciName ? `${n.eciName}${n.eciApprox ? ' (jiný checkpoi
 const ownFit = r => r.p.fit === 'ok' ? (r.u > 1 ? `<span class="b cl">cluster ${r.u}×</span>` : '<span class="b ok">vejde se</span>') : r.p.fit === 'queue' ? `<span class="b off">naráz ${nf(r.p.active)} z ${nf(scen().users)}</span>` : `<span class="b off">offload ${nf(r.p.off * 100, 0)} %</span>`;
 function renderModels() {
   const h = myHw(), all = modelRows();
-  $('fhwnBox').hidden = !((h?.maxUnits || 1) > 1); $('ffastBox').hidden = $('fhwInfo').hidden = !h;
+  const max = h?.maxUnits || 1;
+  $('fhwnBox').hidden = max < 2;
+  for (const o of $('fhwn').options) o.disabled = +o.value > max; // Strix Halo: at most two
+  if (+$('fhwn').value > max && max > 1) $('fhwn').value = String(max);
+  $('ffastBox').hidden = $('fhwInfo').hidden = !h;
   mine = new Map(h ? all.map(e => [e.id, onMyHw(e, h)]).filter(([, r]) => r) : []);
   const found = !h ? all : all.filter(e => mine.has(e.id) && (!$('ffast').checked || mine.get(e.id).p.tps1 >= tpsMin()));
   if (h) {
     const s = scen();
-    $('fhwInfo').innerHTML = `Na <b>${unitsOf(h) > 1 ? `až ${unitsOf(h)}× ` : ''}${esc(h.name)}</b> poběží <b>${nf(mine.size)}</b> z ${nf(all.length)} modelů odpovídajících filtrům. Počítá se se <a href="#zatez">zátěží zadanou níže</a>: kontext ${nf(s.ctx / 1024)}k, ${nf(s.users)} naráz, prompt ${nf(s.prompt)} tokenů, požadavek ${nf(tpsMin())} tok/s. Vybírá se nejpřesnější kvantizace, která požadavek splní; když ho nesplní žádná, tak nejrychlejší z těch s aspoň 4 bity.`;
+    $('fhwInfo').innerHTML = `Na <b>${unitsOf(h) > 1 ? `až ${unitsOf(h)}× ` : ''}${esc(h.name)}</b> poběží <b>${nf(mine.size)}</b> z ${nf(all.length)} modelů odpovídajících filtrům. Počítá se se <a href="#zatez">zátěží zadanou níže</a>: kontext ${nf(s.ctx / 1024)}k, ${nf(s.users)} naráz, prompt ${nf(s.prompt)} tokenů, požadavek ${nf(tpsMin())} tok/s. Vybírá se nejpřesnější kvantizace, která požadavek splní; když ho nesplní žádná, tak nejrychlejší z těch s aspoň 4 bity.${max < 2 ? ' Počet strojů tu nejde zvolit: tento stroj kalkulačka s dalšími nespojuje, takže větší model by na víc kusech nespustil. Další kus by jen obsloužil další uživatele.' : ''}`;
   }
   const cols = mcols(), col = cols.find(c => c[0] === msortK) || cols.find(c => c[0] === 'eci') || cols[1];
   const dir = col[0] === msortK ? msortDir : -1; // the chosen column may be missing in this mode: best models first
