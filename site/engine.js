@@ -365,10 +365,12 @@ function perfSplit(m, q, s, mem, hw, units) {
 
 // ---- Choosing a quantization and the number of machines ----
 const runsVllm = h => h.kind === 'gpu' && !(h.vendor === 'amd' && !h.rocm);
-// Can this quantization actually run on this hardware?
-function fmtSupported(q, h) {
-  if (h.kind === 'tpu') return q.id === 'native' || q.id === 'bf16' || (q.id === 'fp8' && h.fp8);
-  if (h.kind === 'npu') return q.id === 'native' || q.id === 'bf16';
+// Weights published in FP8 or a 4-bit format, not in BF16
+const isPacked = m => m.fileSize > 0 && m.fileSize < m.total * 1.5;
+// Can this quantization of the model actually run on this hardware?
+function fmtSupported(q, h, m) {
+  // TPU v5e and v6e have no FP8 arithmetic (Google lists the same speed as for BF16), TPU7x has; packed native weights need it
+  if (h.kind === 'tpu' || h.kind === 'npu') return q.id === 'bf16' || (q.id === 'native' ? !isPacked(m) || !!h.fp8 : q.id === 'fp8' && !!h.fp8);
   if (h.kind === 'apple' || (h.vendor === 'amd' && !h.rocm)) return !q.vllm || q.id === 'native' || q.id === 'bf16';
   return q.need !== 'fp4' || !!h.fp4;
 }
@@ -389,8 +391,9 @@ function pickUnits(m, q, s, mem, h, max = h.maxUnits || 1, allowed = () => true)
 // Quantizations worth offering for a model on this machine: the published files (Q8 and Q4 as an estimate when none of them runs here),
 // nothing bigger than the native weights. Natively quantized weights (FP8, MXFP4) need vLLM; elsewhere their GGUF or MLX version is used.
 function quantChoices(m, h) {
-  const native = weightBytes(m, QUANTS[0]), packed = m.fileSize > 0 && m.fileSize < m.total * 1.5, known = QUANTS.some(q => m.qs?.[q.id] && fmtSupported(q, h));
-  return QUANTS.filter(q => fmtSupported(q, h) && (q.id === 'native' ? !packed || runsVllm(h) || h.kind === 'tpu'
+  const native = weightBytes(m, QUANTS[0]), chip = h.kind === 'tpu' || h.kind === 'npu', known = QUANTS.some(q => m.qs?.[q.id] && fmtSupported(q, h, m));
+  return QUANTS.filter(q => fmtSupported(q, h, m) && (q.id === 'native' ? !isPacked(m) || runsVllm(h) || chip
+    : q.id === 'bf16' && chip ? isPacked(m) && !h.fp8 // unpacked to BF16 where the chip cannot compute in FP8
     : (known ? !!m.qs[q.id] : q.id === 'q8' || q.id === 'q4') && weightBytes(m, q) <= native * 1.05));
 }
 // The best quantization of a model for a machine: the most precise one that reaches the target speed, otherwise the fastest one

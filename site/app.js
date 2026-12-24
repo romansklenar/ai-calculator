@@ -50,9 +50,12 @@ $('calcs').tBodies[0].innerHTML = CALCS.map(c => `<tr><td><a href="${esc(c[1])}"
 $('tabs').innerHTML = GROUPS.map(([k, n]) => `<button type="button" class="ghost" data-g="${k}" aria-pressed="${k === 'all'}">${n}</button>`).join('');
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
-const scen = () => ({
-  ctx: +$('ctx').value, users: clamp(Math.round(+$('users').value) || 1, 1, 10000), kvBytes: +$('kv').value,
-  prompt: clamp(+$('prompt').value || 1, 1, +$('ctx').value), wired: $('wired').checked, fill: 0.5,
+// Context the visitor asked for. The field itself is lowered for models that support less, the wish stays for the next model,
+// for the comparison and for the table of models (memory() limits every model to its own maximum).
+let wantCtx = +$('ctx').value;
+const scen = (ctx = wantCtx) => ({
+  ctx, users: clamp(Math.round(+$('users').value) || 1, 1, 10000), kvBytes: +$('kv').value,
+  prompt: clamp(+$('prompt').value || 1, 1, ctx), wired: $('wired').checked, fill: 0.5,
   spec: $('spec').value === '1', out: Math.max(1, +$('out').value || 500), cached: clamp(+$('cached').value || 0, 0, 100) / 100
 });
 // Typical loads. "users" are people waiting for an answer at the same moment, not the head count.
@@ -63,13 +66,12 @@ const PRESETS = [
   ['Hledání v dokumentech (RAG)', { ctx: 32768, users: 4, prompt: 12000, out: 500, cached: 10, tpsMin: 30 }, 'Dlouhé, pokaždé jiné úryvky dokumentů a krátká odpověď'],
   ['Dávkové zpracování', { ctx: 8192, users: 32, prompt: 3000, out: 300, cached: 0, tpsMin: 5 }, 'Mnoho úloh naráz, rozhoduje celková propustnost, ne rychlost jedné odpovědi']
 ];
-const maxCtxFor = c => { const ok = [...$('ctx').options].filter(o => !o.disabled && +o.value <= c); return (ok.pop() || $('ctx').options[0]).value; };
-const presetValue = (k, v) => k === 'ctx' ? maxCtxFor(v) : String(v); // models with a shorter context get what they support
-const drawPresets = () => { $('presets').innerHTML = PRESETS.map(([n, v, t], i) => `<button type="button" class="ghost" data-i="${i}" title="${esc(t)}" aria-pressed="${Object.entries(v).every(([k, x]) => $(k).value === presetValue(k, x))}">${esc(n)}</button>`).join(''); };
+const showCtx = () => { const ok = [...$('ctx').options].filter(o => !o.disabled && +o.value <= wantCtx); $('ctx').value = (ok.pop() || $('ctx').options[0]).value; }; // the most the model supports
+const drawPresets = () => { $('presets').innerHTML = PRESETS.map(([n, v, t], i) => `<button type="button" class="ghost" data-i="${i}" title="${esc(t)}" aria-pressed="${Object.entries(v).every(([k, x]) => k === 'ctx' ? wantCtx === x : $(k).value === String(x))}">${esc(n)}</button>`).join(''); };
 $('presets').addEventListener('click', e => {
   const b = e.target.closest('[data-i]'); if (!b) return;
   const i = +b.dataset.i;
-  for (const [k, v] of Object.entries(PRESETS[i][1])) $(k).value = presetValue(k, v);
+  for (const [k, v] of Object.entries(PRESETS[i][1])) if (k === 'ctx') { wantCtx = v; showCtx(); } else $(k).value = String(v);
   saveInputs(); render(); $('presets').children[i]?.focus();
 });
 const tpsMin = () => Math.max(1, +$('tpsMin').value || 60);
@@ -102,7 +104,7 @@ function pickModel(entry) {
   midEl.dispatchEvent(new Event('input', { bubbles: true }));
   const maxIdx = Math.max(1, CTX.filter(c => c <= model.m.maxCtx).length);
   [...$('ctx').options].forEach((o, i) => o.disabled = i >= maxIdx);
-  if (+$('ctx').value > model.m.maxCtx) $('ctx').value = String(CTX[maxIdx - 1]);
+  showCtx();
   selHw = null; render();
 }
 
@@ -225,7 +227,7 @@ const withinCaps = r => asShown(r.month) <= capOf('maxMonth') && asShown(r.per1M
 // One machine (or cluster) with its price
 function hwRow(h, m, q, s, mem, cs, capped) {
   const best = pickUnits(m, q, s, mem, h, unitsOf(h), u => !capped || !overBuy(cs, h, u)), c = monthly(cs, h, best.u);
-  return { ...best, ...c, fmtOk: fmtSupported(q, h), per1M: best.p.fit === 'no' ? null : costPer1M(c.month, best.p.tpsAgg, cs) };
+  return { ...best, ...c, fmtOk: fmtSupported(q, h, m), per1M: best.p.fit === 'no' ? null : costPer1M(c.month, best.p.tpsAgg, cs) };
 }
 const apiRow = (a, cs) => ({
   api: a, h: { id: 'api-' + a.provider + '-' + a.name, group: 'api', name: a.provider, sub: `${a.name} · ${nf(a.pin, 3)} / ${nf(a.pout, 2)} ${curSym(a.cur)} za 1M vstup / výstup`, src: a.src },
@@ -296,7 +298,7 @@ $('hwt').tHead.addEventListener('click', e => {
 
 // Computation (only when the model or inputs change) and rendering (also on row, group or sort selection)
 function compute() {
-  const m = model.m, q = QUANTS.find(x => x.id === $('quant').value) || QUANTS[6], s = kvScen(q, scen());
+  const m = model.m, q = QUANTS.find(x => x.id === $('quant').value) || QUANTS[6], s = kvScen(q, scen(+$('ctx').value));
   const mem = memory(m, q, s), cs = costs();
   const all = evalHw(m, q, s, mem, cs);
   rows = all.filter(withinCaps).sort((a, b) => fitRank(a) - fitRank(b) || a.month - b.month);
@@ -338,6 +340,7 @@ function drawModel() {
   const notes = [...m.notes];
   if (m.E) notes.push(`Rychlost generování odpovídá ~${bn(m.active * (m.L + m.loop) / m.L)} aktivních parametrů${m.loop ? ' (včetně opakovaných průchodů)' : ''}, paměť ale musí pojmout všech ${bn(m.total)}.`);
   if (q.vllm && +$('kv').value < 1) notes.push('vLLM a SGLang umí KV cache nejvýš v FP8, počítá se proto s ní místo Q4.');
+  if (+$('ctx').value < wantCtx) notes.push(`Zadaný kontext ${nf(wantCtx / 1024)}k tento model nepodporuje, počítá se s ${nf(+$('ctx').value / 1024)}k. U dalšího modelu se vrátí původní hodnota.`);
   if (m.lin) notes.push('Hybridní attention: KV cache roste jen ve vrstvách s plnou attention, proto je dlouhý kontext levný.');
   if (q.id !== 'native' && m.fileSize && mem.W > m.fileSize * 1.05) notes.push('Zvolená přesnost je vyšší než nativní soubory: zbytečné, model je už kvantizovaný.');
   $('mNotes').textContent = notes.join(' ');
@@ -564,7 +567,8 @@ function sources() {
 const NO_PERSIST = new Set(['q', 'mid', 'pcfg', 'papi', 'shareLink']);
 const persistable = () => [...document.querySelectorAll('input[id], select[id]')].filter(e => !NO_PERSIST.has(e.id) && !/hidden|file|password/.test(e.type));
 let restoring = false;
-function saveInputs() { if (!restoring) store.set('inputs', Object.fromEntries(persistable().map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value]))); }
+const readInput = e => e.type === 'checkbox' ? e.checked : e.id === 'ctx' ? String(wantCtx) : e.value;
+function saveInputs() { if (!restoring) store.set('inputs', Object.fromEntries(persistable().map(e => [e.id, readInput(e)]))); }
 function restoreInputs(saved) {
   if (!saved || typeof saved !== 'object') return;
   restoring = true;
@@ -575,9 +579,13 @@ function restoreInputs(saved) {
     if (e.type === 'checkbox') e.checked = !!v;
     else if (typeof v === 'string' && (e.tagName !== 'SELECT' || [...e.options].some(o => o.value === v && !o.disabled))) e.value = v;
   }
+  wantCtx = +$('ctx').value;
   restoring = false;
 }
-addEventListener('input', e => { if (e.target?.id && !NO_PERSIST.has(e.target.id)) saveInputs(); }, true);
+addEventListener('input', e => {
+  if (e.target?.id === 'ctx') wantCtx = +e.target.value;
+  if (e.target?.id && !NO_PERSIST.has(e.target.id)) saveInputs();
+}, true);
 
 // Fallback in the artifact db: private document data/users/<id>/prefs (only when localStorage is unavailable, typically on claude.ai)
 let prefsTimer = 0, prefsLoaded = false;
@@ -875,7 +883,7 @@ function cmpRow(c, cs) {
   return { c, e, m, q, mem, ...hwRow(h, m, q, s, mem, cs, false) };
 }
 function drawCompare() {
-  const cs = calc.cs, s = calc.s, list = cmp.map(c => cmpRow(c, cs)).filter(Boolean), n = list.length;
+  const cs = calc.cs, s = scen(), list = cmp.map(c => cmpRow(c, cs)).filter(Boolean), n = list.length;
   $('cmpBar').hidden = !n; $('cmpBarTxt').textContent = `V porovnání: ${n} ze ${MAX_CMP}`;
   $('cmpEmpty').hidden = n > 0; $('cmpClear').hidden = !n; $('cmpt').hidden = !n; $('cmpFoot').hidden = !n;
   if (!n) { $('cmpt').innerHTML = ''; return; }
@@ -954,7 +962,6 @@ function applyStored() {
 }
 
 // ---- Shareable link (format and validation in share.js) ----
-const readInput = e => e.type === 'checkbox' ? e.checked : e.value;
 // values of a fresh page from the markup (the current ones may already be restored by the browser)
 const DEFAULTS = Object.fromEntries(persistable().map(e => [e.id, e.type === 'checkbox' ? e.defaultChecked : e.tagName === 'SELECT' ? ([...e.options].find(o => o.defaultSelected) || e.options[0]).value : e.defaultValue]));
 const PUBLIC_URL = 'https://ai-hardware.romansklenar.cz/';

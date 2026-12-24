@@ -272,7 +272,7 @@ test('best quantization for a given machine', () => {
   assert.ok(bits(fast) >= 4 && bits(fast) < 5 && fast.p.tps1 > slow.p.tps1, 'the fastest one with about 4 bits when nothing reaches the target');
   const tight = E.bestQuant(m, s, mac(64), 1);
   assert.ok(tight.p.fit === 'ok' && tight.mem.need <= E.usableBytes(mac(64)), 'fits in the usable memory');
-  for (const h of HW.hw) for (const q of E.quantChoices(m, h)) assert.ok(E.fmtSupported(q, h), `${h.id} ${q.id}`);
+  for (const h of HW.hw) for (const q of E.quantChoices(m, h)) assert.ok(E.fmtSupported(q, h, m), `${h.id} ${q.id}`);
   // packed native weights (MXFP4) need vLLM, a Mac gets the GGUF or MLX file
   assert.ok(!E.quantChoices(E.modelFromEntry(entry('openai/gpt-oss-120b')), mac(128)).some(q => q.id === 'native'));
   // published files that only vLLM reads (NVFP4) must not hide the model from a Mac: Q8 and Q4 stay available as an estimate
@@ -297,4 +297,13 @@ test('prices belong to known items and API rows have unique ids', () => {
   const items = new Map([...HW.hw.map(h => [h.id, { ...h, ...h.rent }]), ...HW.api.map(x => [`api-${x.provider}-${x.name}`, x])]);
   for (const [id, { date, ...p }] of Object.entries(prices)) for (const [k, v] of Object.entries({ ...p, asOf: date })) assert.equal(items.get(id)[k], v, `${id} ${k}`);
   assert.ok([...HW.hw, ...HW.api].filter(x => x.auto).length > 0.85 * ids.length, 'most prices are refreshed automatically');
+});
+
+test('natively quantized weights need a chip with FP8 arithmetic', () => {
+  const r1 = E.modelFromEntry(entry('deepseek-ai/DeepSeek-R1')), llama = E.modelFromEntry(entry('unsloth/Llama-3.3-70B-Instruct')); // FP8 and BF16 files
+  const v6e = { kind: 'tpu', fp8: false }, v7x = { kind: 'tpu', fp8: true }, ids = (m, h) => E.quantChoices(m, h).map(q => q.id);
+  assert.deepEqual([E.fmtSupported(Q('native'), v6e, r1), E.fmtSupported(Q('native'), v7x, r1), E.fmtSupported(Q('native'), v6e, llama)], [false, true, true]);
+  assert.ok(E.fmtSupported(Q('bf16'), v6e, r1) && !E.fmtSupported(Q('fp8'), v6e, r1));
+  assert.deepEqual(ids(r1, v6e), ['bf16']);
+  assert.ok(ids(r1, v7x).includes('native') && !ids(r1, v7x).includes('bf16'));
 });
