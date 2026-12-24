@@ -349,7 +349,7 @@ function drawModel() {
   $('mSub').innerHTML = `${esc(m.type)}${m.vision ? ' · obraz' : ''}${m.audio ? ' · zvuk' : ''}${e.meta?.license ? ' · licence ' + esc(e.meta.license) : ''}${e.meta?.created ? ' · vydáno ' + esc(csDate(e.meta.created)) : ''}${e.custom ? '' : ` · <a href="https://huggingface.co/${esc(e.id)}">Hugging Face</a> · <a href="https://openrouter.ai/models?q=${encodeURIComponent(e.id.split('/').pop())}">ceny na OpenRouteru</a>`}`;
   const F = [
     ['Parametry celkem', bn(m.total)],
-    ['Aktivní na token', m.E ? bn(m.active) + ` (${esc(m.activeSrc)})` : 'vše (dense)'],
+    ['Aktivní na token', m.E ? bn(m.active) + (m.activeIn < m.active ? `, v promptu ${bn(m.activeIn)}` : '') + ` (${esc(m.activeSrc)})` : 'vše (dense)'],
     ['Architektura', m.E ? `MoE ${nf(m.k)} z ${nf(m.E)}${m.shared ? ' + ' + nf(m.shared) + ' sdílený' : ''}` : 'Dense'],
     ['Vrstvy', `${nf(m.L)}: ${kinds}${m.loop ? ` · ${nf(m.L + m.loop)} průchodů na token` : ''}`],
     ['Max. kontext', nf(m.maxCtx) + ' tok.'],
@@ -642,7 +642,7 @@ function sources() {
   $('srcs').innerHTML = L.map(([t, u]) => `<li><a href="${esc(u)}">${esc(t)}</a></li>`).join('') +
     '<li>Propustnost a výpočetní výkon: NVIDIA a Google z datasheetů (FP16 tensor, dense). U RTX PRO 4500, H100 NVL, B300, GB200, AMD Instinct, RTX 4000 Ada, A10 a Inferentia2 jde o obecně známé hodnoty, neověřené. RTX PRO 5000/4000 a DGX Spark mají BF16 odvozené z udaných FP4 TOPS. Apple výkon nepublikuje: použité hodnoty vycházejí z nezávislých měření (M5 ≈ 14, M5 Max ≈ 64 TFLOPS) a jsou přepočtené na počet GPU jader. Výpočetní výkon ovlivňuje hlavně čas do prvního tokenu a rychlost při dlouhém kontextu nebo mnoha uživatelích.</li>' +
     `<li>Ceny PC s NVIDIA/AMD: kompletní sestavy z agregátoru Zboží.cz a HelloComp.cz, počítače s NVIDIA GB10 ze Senetic.cz, Zboží.cz a gpuwerk.com (nejnižší nabídky k ${csDate(HW.read)}; stroje ze Senetic.cz a HelloComp.cz se obnovují každý týden, ostatní se udržují ručně), kde hotová sestava v ČR není, tak karta + sečtená cena dílů hostitelského PC s 64 GB DDR5. Ceny výrazně kolísají kvůli nedostatku pamětí (128 GB DDR5 ≈ 64 000 Kč). Spotřeba pod zátěží je odhad.</li>` +
-    '<li>Aktivní parametry MoE: z názvu modelu (…-A3B), jinak z configu (vše kromě neaktivních expertů, MTP vrstev a vstupních embeddingů). U modelů s n-gramovými embeddingy (Qwen3.8-Flash-Next, DeepSeek V4.x) a u GLM-4.5-Air a MiniMax-M3 z model cards. DeepSeek-V4.1-Flash je odhad.</li>';
+    '<li>Aktivní parametry MoE: z názvu modelu (…-A3B), jinak z configu (vše kromě neaktivních expertů, MTP vrstev a vstupních embeddingů). U modelů s n-gramovými embeddingy (Qwen3.8-Flash-Next, DeepSeek V4.x) a u GLM-4.5-Air a MiniMax-M3 z model cards.</li>';
 }
 
 // ---- Remember inputs across page reloads ----

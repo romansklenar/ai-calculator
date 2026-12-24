@@ -10,7 +10,9 @@ if (!fs.existsSync(D('cfg'))) { console.error('data/cfg is missing (not in git):
 const OV = {
   'bottlecapai/ThinkingCap-Qwen3.8-27B-NVFP4': { total: 27.78 }, // packed FP4 again; the BF16 repository is gated
   'deepseek-ai/DeepSeek-V4-Flash-0731': { active: 13 },
-  'deepseek-ai/DeepSeek-V4.1-Flash-1214': { active: 14, src: 'hrubý odhad' },
+  // causal encoder-decoder: 8B active per prompt token, 16B per generated one; 196B sit in a lookup table (Engram), see the model card
+  'deepseek-ai/DeepSeek-V4.1-Flash': { active: 16, activeIn: 8, ngram: 196 },
+  'deepseek-ai/DeepSeek-V4.1-Flash-1214': { active: 16, activeIn: 8, ngram: 196 },
   'Qwen/Qwen3.8-Flash-Next': { active: 6 },
   'zai-org/GLM-4.5-Air': { active: 12 },
   'MiniMaxAI/MiniMax-M3': { active: 23 },

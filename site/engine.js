@@ -162,13 +162,15 @@ function normalize(c, st, id, ov) {
   }
   if (num(c.ngram_vocab_size_base)) notes.push('Soubory obsahují i velkou tabulku n-gramových embeddingů a MTP vrstvy, proto má model víc parametrů, než uvádí název. Tabulka může na PC s kartou zůstat v systémové RAM bez ztráty rychlosti.');
   // n-gram embedding table: a few rows are looked up per token, so runtimes can keep it in host memory
-  const ngram = (num(c.ngram_vocab_size_base) || 0) * (num(c.ple_embed_dim) || 0);
+  const ngram = ov?.ngram ? ov.ngram * 1e9 : (num(c.ngram_vocab_size_base) || 0) * (num(c.ple_embed_dim) || 0);
+  // some models use fewer layers to read the prompt than to generate
+  const activeIn = ov?.activeIn ? ov.activeIn * 1e9 : active;
   const maxCtx = g('max_position_embeddings') || 32768;
   const dtype = c.quantization_config?.quant_method ? c.quantization_config.quant_method.toUpperCase() : (c.torch_dtype || c.dtype || 'bfloat16');
 
   return {
     id, L, h, nH, nKV, hd, E, k, shared, mi, moeL, full, slide, lin, linKind, win, loop, loopWin, mla, kvFull, kvSlide, compress,
-    linState, total, active, activeSrc, ngram: ngram < total ? ngram : 0, fileSize, maxCtx, dtype, notes,
+    linState, total, active, activeIn, activeSrc, ngram: ngram < total ? ngram : 0, fileSize, maxCtx, dtype, notes,
     vision: !!c.vision_config, audio: !!c.audio_config, tv: c.transformers_version || null, type: c.model_type || '?'
   };
 }
@@ -350,7 +352,7 @@ function perfSplit(m, q, s, mem, hw, units) {
     return (fit === 'off' ? wRead * (1 - off) / (bw * c.eff) + wRead * off / cbw : wRead / (bw * c.eff)) + N * perUser + fixed;
   };
   const prompt = Math.min(s.prompt, m.maxCtx);
-  const perToken = 2 * m.active * passes / (tf * c.fl * (moe ? c.moeF : 1)) + attnFlops(m, prompt * (1 + (s.cached || 0)) / 2) / (tf * c.attE); // the uncached rest is at the end of the prompt
+  const perToken = 2 * m.activeIn * passes / (tf * c.fl * (moe ? c.moeF : 1)) + attnFlops(m, prompt * (1 + (s.cached || 0)) / 2) * (m.activeIn / m.active) / (tf * c.attE); // the uncached rest is at the end of the prompt
   const prefill = prompt * (1 - (s.cached || 0)) * perToken + (fit === 'off' ? mem.W * off * passes / cbw : 0);
   const boost = n => s.spec && fit !== 'off' ? specBoost(m, n) : 1; // with weights in RAM the gain is not predictable
   const gen = step(N) / boost(N), tpsAgg = N / (gen + (s.out ? N * prefill / s.out : 0));
