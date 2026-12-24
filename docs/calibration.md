@@ -15,7 +15,7 @@ One decode step produces one token for each of the `N` users served at once:
 
 ```
 step(N) = weights read / (bandwidth · eff)
-        + layers · lay + MoE layers · moeLay + linear-attention layers · linLay + MLA layers · mlaLay
+        + layers · lay + MoE layers · moeLay + linear-attention layers · linLay + layers with MLA or compressed attention · mlaLay + sparse-attention layers · dsaLay
         + N · ( KV cache / (bandwidth · kvEff) + attention FLOPs / (TFLOPS · attD) + 2 · active parameters / (TFLOPS · tok) )
         + GPU synchronization
 ```
@@ -24,8 +24,9 @@ step(N) = weights read / (bandwidth · eff)
   active part plus `phi` × the additional experts touched by `N` users, `1 − (1 − k/E)^(N^0.95)`.
 - **Looped transformers** (GLM-5.4) run a block of layers several times: weights read, layer overheads and FLOPs count every pass, the
   memory for weights does not change. The repeated passes read the KV cache of the first one and keep only a short window of their own.
-- **Prompt processing** per token = `2 · active / (TFLOPS · fl · moeF)` + attention FLOPs at the average depth `/ (TFLOPS · attE)`.
-  The attention part grows with the prompt, so long prompts are slower than proportional.
+- **Prompt processing** per token = `2 · active / (TFLOPS · fl · moeF)` + attention FLOPs at the average depth `· mlaE / (TFLOPS · attE)` (`mlaE` only with MLA or compressed attention).
+  The attention part grows with the prompt, so long prompts are slower than proportional. `active` are the parameters used for input, which
+  some models (DeepSeek V4.1 Flash) state separately, times the number of passes of a looped model. With several GPUs in `vllm`, TFLOPS shrink by `tpC` and `tpP` per doubling.
 - **Total throughput** = `N / (step(N) + N · prompt time / answer length)`: a busy server also processes the prompts of the others.
 - **Active users** are limited by memory: `(usable memory − weights − reserve) / KV cache per user`. The rest waits in a queue.
 
@@ -64,7 +65,7 @@ The same GPU behaves differently under different software, so every class has it
 | `tpP` | compute efficiency of prompt processing per doubling of GPUs |
 | `mlaE` | cost of prompt attention in models with MLA or compressed attention (all classes) |
 
-The rows from `nv` to `tpP` exist only in `vllm`. Constants that are not fitted: `beta` 0.95 (independence of users in
+The rows from `nv` to `tpP` are fitted only in `vllm`. Constants that are not fitted: `beta` 0.95 (independence of users in
 expert selection), `ppEff` 0.8 (cluster of machines that pass layers on), `TP_UNITS` 0.75 (linked GB10 machines with vLLM formats: speed
 grows with units^0.75), `SPEC` (speculative decoding) and `cpuEff` 0.55 (RAM bandwidth when offloading).
 
@@ -73,7 +74,7 @@ grows with units^0.75), `SPEC` (speculative decoding) and `cpuEff` 0.55 (RAM ban
 1. For every measurement the engine predicts the speed for the same model, quantization, context and number of users.
 2. The error is the logarithm of predicted / measured, so 2× too fast and 2× too slow count the same. Above about 50 % it counts
    linearly, so a single odd measurement cannot bend the result.
-3. Every series (one model on one machine) has the same weight, however many points it has. Prompt speeds of the `vllm` class count half each.
+3. Every setup (one model on one machine with one engine and prompt length) has the same weight, however many points or series it has. Prompt speeds of the `vllm` class count half each.
 4. Weak priors keep coefficients near plausible values where there are few data.
 5. A Nelder-Mead search with restarts minimizes the sum. The result is deterministic. On a desktop it uses two low-priority threads and takes a few minutes; in CI it uses all cores.
 
@@ -89,14 +90,15 @@ An independent check in December 2026, before the data were added to the calibra
 22 % (median ratio 0.99); 199 of GPUs, GB10 and Strix Halo with stock engines 29 % (22 % on GB10, 42 % on Strix Halo). Heavily
 modified engines differ much more and are not covered.
 
-The page shows the **median** error first and the mean per class next to it: a few extremes raise the mean of `vllm` prompts to about
-40 %, while half of them are within about 26 %. The largest one, DeepSeek V4 Pro on H200, is a real result (two engines agree) and stays in.
+The page shows the **median** error first and the mean per class next to it: a few extremes raise the mean of `vllm` prompts to
+40 %, while half of them are within about 24 %. The largest one, DeepSeek V4 Pro on H200, is a real result (two engines agree) and stays in.
 
 In December 2026 the serving data were cleaned: 27 InferenceX series had been entered twice under different prompt lengths, its lengths are
 now the real averages (0.9 × nominal), and 5 series from development builds gave way to stable releases of the same configuration.
 This corrected the count of measurements; on the same points the prompt error did not change beyond noise (mean 40 → 42 %, median 27 → 26 %).
 
-Speculative decoding (`SPEC` in the engine) is a separate multiplier: the median of 159 published pairs with and without it.
+Speculative decoding (`SPEC` in the engine) is a separate multiplier from 159 published pairs with and without it: one median for dense and one
+for MoE models, fading with the number of users.
 
 The current accuracy is printed by `make calibrate` and shown on the page under "Ověření odhadu proti publikovaným benchmarkům".
 
@@ -111,7 +113,8 @@ The current accuracy is printed by `make calibrate` and shown on the page under 
 
 Sources: every series links its own. Data under CC BY 4.0: Spheron gpu-benchmarks, Radiance rtx-pro-6000-4gpu-llm-serving-benchmark and
 khadim-hussain llama-bench-consumer-gpus. MIT: radeonrun, dual-radeon-vllm. Selected results come from [InferenceX](https://inferencex.semianalysis.com/)
-(SemiAnalysis; its app declares the published data Apache 2.0 with attribution), others are cited from NVIDIA NIM and further pages.
+(SemiAnalysis; its app declares the published data Apache 2.0 with attribution), others are cited from NVIDIA NIM,
+kyuz0 (Strix Halo; the repositories have no licence) and further pages.
 The InferenceX API is excluded in the site's `robots.txt`, so nothing here fetches it on a schedule.
 
 ## 7. Adding a measurement
@@ -119,7 +122,7 @@ The InferenceX API is excluded in the site's `robots.txt`, so nothing here fetch
 `data/benchmarks.json`, one object per series; `out` = answer length, only when the speed is wall clock including the prompt; `runs` are `[context tokens, users, total generation tok/s, prompt tok/s or null]`.
 `hw` is an id from `data/hardware.base.json`; for other machines use `"spec": {"name", "kind", "bw", "tf"}` instead.
 
-Do not enter one run twice (a test checks it), and prefer a stable release to a nightly build of the same configuration.
+Do not enter one run twice (a test checks `data/serving.json` where the time to the first token is given), and prefer a stable release to a nightly build of the same configuration.
 
 `data/serving.json`, `runs` are `[users, total output tok/s, time to first token in s (optional)]`; `isl` / `osl` = input / output
 length as really sent (InferenceX: 0.9 × nominal), `kv` = bytes per KV cache value, `steady` = every request had its own prompt. The GPU must be listed in `gpus`.

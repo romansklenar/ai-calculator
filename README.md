@@ -51,7 +51,7 @@ All sources and their dates are listed on the page. Estimates are indicative; ve
 | `site/` | static page (`index.html`, `app.js`), compute engine (`engine.js`), shareable links (`share.js`) and built data (`catalog.json`, `hardware.json`, `benchmarks.json`) |
 | `scripts/` | data fetching (Hugging Face, Epoch AI, LMArena, CNB, hardware and cloud prices), build and calibration |
 | `tests/` | tests of the compute engine against hand-computed values, run by `make check` and CI |
-| `docs/` | [how the calibration works](docs/calibration.md), screenshots |
+| `docs/` | [how the calibration works](docs/calibration.md), [how to measure long prompts](docs/measuring.md), screenshots |
 | `data/` | source data: hardware price lists, calibration benchmarks, fetched intermediates |
 | `.github/workflows/pages.yml` | weekly data refresh and deployment to GitHub Pages |
 
@@ -63,7 +63,7 @@ Tool versions are pinned in `mise.toml` (Python 3.13.18, Node.js 24.24.0) and lo
 make help       # list targets
 make refresh    # fetch models, quantizations, benchmarks, rates and prices, build data and recalibrate
 make build      # build site/ from data/ (needs data/cfg, which is not in git: run make models first)
-make prices     # fetch hardware and cloud prices only
+make prices     # fetch models, then hardware, cloud and hosted API prices
 make check      # syntax check and engine tests
 python3 -m http.server -d site 8000   # local preview at http://localhost:8000
 ```

@@ -30,6 +30,8 @@ for (const b of B) {
     cases.push({ b, m, q, s, hw, cls: E.hwClass(hw), mem: E.memory(m, q, s), tps, pp, chunk: b.chunk, w: 1 / b.runs.length, group: b.hw || b.spec.name });
   }
 }
+const setup = b => [b.model, b.gpu, b.n, b.q, b.engine, b.isl, b.osl].join('|'), setupRuns = {}; // some sources list one setup as several series; together they weigh as one
+for (const b of SV.series) setupRuns[setup(b)] = (setupRuns[setup(b)] || 0) + b.runs.length;
 for (const b of SV.series) {
   const m = model(b.model), g = SV.gpus[b.gpu], q = Q(b.q);
   if (!m || !g) { skipped.add(b.model + ' on ' + b.gpu); continue; }
@@ -39,7 +41,7 @@ for (const b of SV.series) {
   const room = E.perf(m, q, full, E.memory(m, q, full), { ...hw, ram: 256 }).room; // RAM may hold an n-gram table
   for (const [N, tps, ttft] of b.runs) {
     const s = { ctx: b.isl + b.osl / 2, users: Math.min(N, Math.max(1, room)), kvBytes: b.kv, prompt: b.isl, fill: 1, engine: 'vllm', ...(b.steady ? { out: b.osl } : {}) };
-    cases.push({ b, m, q, s, hw: { ...hw, mem: Infinity }, cls: 'vllm', mem: E.memory(m, q, s), tps, pp: N === 1 && ttft && b.steady ? b.isl / ttft : null, users: N, w: 1 / b.runs.length, group: b.gpu });
+    cases.push({ b, m, q, s, hw: { ...hw, mem: Infinity }, cls: 'vllm', mem: E.memory(m, q, s), tps, pp: N === 1 && ttft && b.steady ? b.isl / ttft : null, users: N, w: 1 / setupRuns[setup(b)], group: b.gpu });
   }
 }
 const MIN_PROMPT = 1500; // a fixed start-up time dominates shorter prompts
@@ -84,9 +86,9 @@ function fitGroup(cls, train, P, keys, start) {
 }
 // start = coefficients to begin the search from (held-out fits begin at the full fit, which is close and saves time)
 const fit = (cls, train, start) => cls === 'vllm' ? fitGroup(cls, train, SERVE, ['tps', 'pp'], start) : (fitGroup(cls, train, PROMPT, ['pp'], start), fitGroup(cls, train, GEN, ['tps'], start));
-const mape = (cs, key, pred) => { const v = cs.filter(c => c[key] && c[pred]); return v.length ? Math.round(v.reduce((s, c) => s + Math.abs(c[pred][key] / c[key] - 1), 0) / v.length * 100) : null; };
-
-const mdape = (cs, key, pred) => { const v = cs.filter(c => c[key] && c[pred]).map(c => Math.abs(c[pred][key] / c[key] - 1)).sort((a, b) => a - b); return v.length ? Math.round(v[v.length >> 1] * 100) : null; }; // typical error
+const errors = (cs, key, pred) => cs.filter(c => c[key] && c[pred]).map(c => Math.abs(c[pred][key] / c[key] - 1));
+const mape = (...a) => { const v = errors(...a); return v.length ? Math.round(v.reduce((s, x) => s + x, 0) / v.length * 100) : null; };
+const mdape = (...a) => { const v = errors(...a).sort((a, b) => a - b); return v.length ? Math.round(v[v.length >> 1] * 100) : null; }; // typical error
 
 const folds = own => [[c => c.b.model, 'heldOut'], [c => c.group, 'heldHw']].flatMap(([by, key]) => {
   const groups = [...new Set(own.map(by))];
