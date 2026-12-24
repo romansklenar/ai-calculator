@@ -62,7 +62,7 @@ const scen = (ctx = wantCtx) => ({
 const PRESETS = [
   ['Osobní asistent', { ctx: 16384, users: 1, prompt: 2000, out: 500, cached: 50, tpsMin: 25, reqs: 50, peak: 2.5 }, 'Jeden člověk, běžné dotazy a texty'],
   ['Týmový chat', { ctx: 16384, users: 10, prompt: 3000, out: 500, cached: 50, tpsMin: 25, reqs: 2000, peak: 2.5 }, '10 lidí čeká na odpověď ve stejnou chvíli, to odpovídá zhruba stovce uživatelů'],
-  ['Týmový asistent nad dokumenty', { ctx: 131072, users: 10, prompt: 40000, out: 1500, cached: 60, tpsMin: 30, reqs: 3000, peak: 5 }, 'Firma o 100 lidech, složitější úlohy s vyčítáním dat z dokumentů: asi 30 volání modelu na člověka a den (třeba 5 úloh po 6 krocích), dokumenty zůstávají mezi kroky v cache, většina práce v pracovní době'],
+  ['Týmový asistent nad dokumenty', { ctx: 131072, users: 5, prompt: 45000, out: 800, cached: 80, tpsMin: 30, reqs: 3000, peak: 5 }, 'Firma o 100 lidech, agent nad dlouhými spisy: asi 500 úloh denně po 6 voláních modelu. Většina vstupu (historie případu a pokyny) se mezi kroky opakuje, proto je z velké části v cache'],
   ['Kódovací agent', { ctx: 131072, users: 1, prompt: 60000, out: 1000, cached: 90, tpsMin: 60, reqs: 1000, peak: 2.5 }, 'Dlouhý kontext, většina promptu zůstává v cache mezi kroky'],
   ['Hledání v dokumentech (RAG)', { ctx: 32768, users: 4, prompt: 12000, out: 500, cached: 10, tpsMin: 30, reqs: 1000, peak: 2.5 }, 'Dlouhé, pokaždé jiné úryvky dokumentů a krátká odpověď'],
   ['Dávkové zpracování', { ctx: 8192, users: 32, prompt: 3000, out: 300, cached: 0, tpsMin: 5, reqs: 20000, peak: 1 }, 'Mnoho úloh naráz, rozhoduje celková propustnost, ne rychlost jedné odpovědi']
@@ -243,7 +243,7 @@ function hwRow(h, m, q, s, mem, cs, capped) {
   return { ...best, ...c, load, reading, machines: machinesFor(cs, load), fmtOk: fmtSupported(q, h, m), per1M: best.p.fit === 'no' ? null : costPer1M(c.month, cs, load) };
 }
 const apiRow = (a, cs, month = apiPrice(cs, a)) => ({
-  api: a, h: { id: 'api-' + a.provider + '-' + a.name, group: 'api', name: a.provider, sub: `${a.name} · ${nf(a.pin, 3)} / ${nf(a.pout, 2)} ${curSym(a.cur)} za 1M vstup / výstup${a.pcache != null ? `, z cache ${nf(a.pcache, 3)}` : ''}`, src: a.src },
+  api: a, h: { id: 'api-' + a.provider + '-' + a.name, group: 'api', name: a.provider, sub: `${a.name}${a.via ? ` (${a.via})` : ''} · ${nf(a.pin, 3)} / ${nf(a.pout, 2)} ${curSym(a.cur)} za 1M vstup / výstup${a.pcache != null ? `, z cache ${nf(a.pcache, 3)}` : ''}`, src: a.src },
   u: 1, p: { fit: 'ok' }, fmtOk: true, month, per1M: costPer1M(month, cs)
 });
 const evalHw = (m, q, s, mem, cs) => [
@@ -632,7 +632,7 @@ function sources() {
     [`DigitalOcean Serverless Inference, USD za 1M tokenů (${autoApi('DigitalOcean Serverless Inference')})`, 'https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/'],
     [`OVHcloud Public Cloud GPU a dedikované servery, EUR bez DPH (veřejné katalogové API), ${auto('ovh')}`, 'https://www.ovhcloud.com/en/public-cloud/prices/'],
     [`OVHcloud AI Endpoints, EUR za 1M tokenů (${autoApi('OVHcloud AI Endpoints')})`, 'https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/'],
-    ...['Google Vertex AI', 'Mistral AI Studio', 'IONOS AI Model Hub', 'STACKIT AI Model Serving', 'DeepInfra', 'Fireworks AI', 'Groq', 'Cerebras'].map(p => [`${p}, ceny za 1M tokenů (${autoApi(p)})`, HW.api.find(a => a.provider === p)?.src || '#metodika']),
+    ...['Google Vertex AI', 'Mistral AI Studio', 'IONOS AI Model Hub', 'STACKIT AI Model Serving', 'DeepInfra', 'Fireworks AI', 'Groq', 'Cerebras', 'OpenRouter'].map(p => [`${p}, ceny za 1M tokenů (${autoApi(p)})`, HW.api.find(a => a.provider === p)?.src || '#metodika']).map(([t, u]) => t.startsWith('OpenRouter') ? [t, 'https://openrouter.ai/models'] : [t, u]),
     [`Ceny cloudů se závazkem na 1 a 3 roky: AWS Savings Plans bez platby předem, rezervace Azure, committed use discounts Google Cloud, OVHcloud a DigitalOcean (jen 1 rok); přepočteno na měsíc (${auto('aws')})`, 'https://aws.amazon.com/savingsplans/compute-pricing/'],
     ['Specifikace NVIDIA (datasheety, whitepaper Blackwell) a Google TPU', 'https://www.nvidia.com/en-us/data-center/h100/'],
     ['Epoch AI: Epoch Capabilities Index (CC-BY 4.0)', 'https://epoch.ai/benchmarks'],
@@ -829,11 +829,11 @@ function renderBench(B) {
   const cls = [['apple', 'Macy'], ['gpu', 'GPU s llama.cpp'], ['vllm', 'GPU s vLLM'], ['unified', 'NVIDIA GB10'], ['unifiedAmd', 'Strix Halo']];
   $('benchNote').textContent = `Odhad je kalibrovaný na ${nf(S.points)} publikovaných měřeních (${nf(S.models)} modelů, ${nf(S.hardware)} typů hardwaru, 1 až 1024 uživatelů). Průměrná odchylka generování u modelů, které kalibrace neviděla: ` +
     cls.filter(([k]) => C[k]).map(([k, n]) => `${n} ${pct(C[k].genHeldOut)}`).join(', ') + `. Zpracování promptu se odchyluje v průměru o ${pct(S.prompt)}. U úplně nových modelů, neobvyklého nastavení nebo upraveného softwaru bývá odchylka větší, při nezávislé zkoušce to bylo 22 až 42 %. ` +
-    'TPU a Inferentia ověřené nejsou vůbec, slabé podklady mají Strix Halo, víc karet přes PCIe a AMD Instinct. Před nákupem si nechte rezervu a najděte skutečné měření pro stejný model a stroj.';
+    'TPU a Inferentia ověřené nejsou vůbec, slabší podklady mají Strix Halo a AMD Instinct MI300X / MI325X. Před nákupem si nechte rezervu a najděte skutečné měření pro stejný model a stroj.';
   $('benchLead').textContent = `Každý řádek je jedna publikovaná série měření. Odchylka je průměr přes všechny její body, předpovězené kalibrací, která daný model neviděla. Vzorek ukazuje první a poslední bod série: uživatelé, naměřeno a odhad (součet za všechny uživatele).`;
   const name = id => HW.hw.find(h => h.id === id)?.name || id, rng = ([a, b], f = nf) => a === b ? f(a) : `${f(a)}–${f(b)}`;
-  const k = v => v < 1024 ? nf(v) : nf(v / 1024, v < 10240 ? 1 : 0) + 'k', pt = ([u, , t, p]) => `${nf(u)}×: ${nf(t, 0)} / ${nf(p, 0)}`;
-  $('bench').tBodies[0].innerHTML = R.map(b => `<tr><td>${b.n > 1 ? b.n + '× ' : ''}${esc(name(b.hw))}</td><td>${esc(b.model)} · ${esc(b.q)}<div class="sub">${esc(b.engine)}${b.heldOut ? '' : ' · použito i ke kalibraci'}</div></td><td class="r">${rng(b.users)}</td><td class="r">${rng(b.ctx, k)}</td><td class="r">${nf(b.points)}</td><td class="r">${pt(b.first)}${b.points > 1 ? '<br>' + pt(b.last) : ''}</td><td class="r">${pct(b.gen)}</td><td class="r">${pct(b.prompt)}</td><td>${srcLink(b.src)}</td></tr>`).join('');
+  const k = v => v < 1024 ? nf(v) : nf(v / 1024, v < 10240 ? 1 : 0) + 'k', pt = ([u, , t, p]) => t == null ? 'jen prompt' : `${nf(u)}×: ${nf(t, 0)} / ${nf(p, 0)}`;
+  $('bench').tBodies[0].innerHTML = R.map(b => `<tr><td>${b.n > 1 ? b.n + '× ' : ''}${esc(name(b.hw))}</td><td>${esc(b.model)} · ${esc(b.q)}<div class="sub">${esc(b.engine)}${b.date ? ' · ' + esc(csDate(b.date)) : ''}${b.heldOut ? '' : ' · použito i ke kalibraci'}</div></td><td class="r">${rng(b.users)}</td><td class="r">${rng(b.ctx, k)}</td><td class="r">${nf(b.points)}</td><td class="r">${pt(b.first)}${b.points > 1 ? '<br>' + pt(b.last) : ''}</td><td class="r">${pct(b.gen)}</td><td class="r">${pct(b.prompt)}</td><td>${srcLink(b.src)}</td></tr>`).join('');
 }
 
 // ---- Model selection by requirements ----
