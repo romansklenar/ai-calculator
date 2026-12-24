@@ -245,6 +245,8 @@ def gcp_page():
                     if cells[0] != h['name'].removeprefix('Google Cloud '):
                         continue
                     for field, title in (('hour', column), ('c1', 'Compute Resource CUDs - 1 Year (USD)'), ('c3', 'Compute Resource CUDs - 3 Year (USD)')):
+                        if field != 'hour' and 'DWS' in h['sub']:  # commitments apply to the regular machine, not to Flex-start
+                            continue
                         m = title in head and head.index(title) < len(cells) and re.match(r'\$([\d. ]+)/ 1 hour', cells[head.index(title)])
                         if m:
                             out.setdefault(h['id'], {})[field] = round(money(m[1]) * (1 if field == 'hour' else MONTH), 4)
@@ -305,7 +307,7 @@ def digitalocean():
         gpu, n, spot = re.match(r'do-gpu-(\w+?)x(\d)-\d+gb(-spot)?$', h['id']).groups()
         m = re.search(re.escape('|' + DO_GPU[gpu] + '|') + r'\$([\d.]+)\|/GPU/hour\|' + ('Current Spot Price' if spot else 'On-Demand Price'), t)
         if m:
-            year = re.search(re.escape('|' + DO_GPU[gpu] + '|') + r'\$([\d.]+)\|/GPU/hour\|12 Month Reserved Price', t)  # contract through their sales
+            year = not spot and re.search(re.escape('|' + DO_GPU[gpu] + '|') + r'\$([\d.]+)\|/GPU/hour\|12 Month Reserved Price', t)  # contract through their sales
             out[h['id']] = {'hour': round(int(n) * float(m[1]), 4), **({'c1': round(int(n) * float(year[1]) * MONTH, 2)} if year else {})}
     return out
 
@@ -432,7 +434,12 @@ def mistral():
     """One documentation page per model; key = its slug."""
     out = {}
     for a in with_key(api('Mistral AI Studio')):
-        m = re.search(r'\|Input \(/M Tokens\)\|\$\|([\d.]+)\|(?:Cached input \(/M Tokens\)\|\$\|([\d.]+)\|)?Output \(/M Tokens\)\|\$\|([\d.]+)\|', page('https://docs.mistral.ai/models/' + a['key']))
+        try:
+            text = page('https://docs.mistral.ai/models/' + a['key'])
+        except FETCH_ERRORS as e:  # main() reports the model as missing
+            print(f"  {a['id']}: page failed ({e.__class__.__name__})")
+            continue
+        m = re.search(r'\|Input \(/M Tokens\)\|\$\|([\d.]+)\|(?:Cached input \(/M Tokens\)\|\$\|([\d.]+)\|)?Output \(/M Tokens\)\|\$\|([\d.]+)\|', text)
         if m:
             out[a['id']] = {'pin': float(m[1]), 'pout': float(m[3]), **({'pcache': float(m[2])} if m[2] else {})}
     return out
@@ -515,6 +522,12 @@ def implausible(old, new):
     return any(old[f] and not 0.4 <= v / old[f] <= 2.5 and not (f == 'setup' and v == 0) for f, v in new.items())
 
 
+def keep_odd_commitments(old, new):
+    """A strange commitment price must not block the regular one: puts the last c1 / c3 back. Returns (prices, replaced fields)."""
+    odd = [f for f in ('c1', 'c3') if f in new and implausible({f: old[f]}, {f: new[f]})]
+    return {**new, **{f: old[f] for f in odd}}, odd
+
+
 def report_old(covered):
     """Prices without an automatic source: remind of them instead of letting them age silently."""
     limit = (datetime.date.today() - datetime.timedelta(days=MAX_AGE)).isoformat()
@@ -551,10 +564,10 @@ def main():
             if not new:
                 continue
             old = {f: current(h, f, saved) for f in new}
-            odd = [f for f in ('c1', 'c3') if f in new and implausible({f: old[f]}, {f: new[f]})]
-            if odd:  # a strange commitment price must not block the regular one
-                problem(f"Implausible commitment price ignored: {h['id']} {', '.join(f'{f} {old[f]} -> {new[f]}' for f in odd)}.")
-                new = {f: v for f, v in {**new, **{f: old[f] for f in odd}}.items() if v}
+            fetched = new
+            new, odd = keep_odd_commitments(old, fetched)
+            if odd:
+                problem(f"Implausible commitment price ignored: {h['id']} {', '.join(f'{f} {old[f]} -> {fetched[f]}' for f in odd)}.")
             if implausible(old, new):
                 problem(f"Implausible price change ignored: {h['id']} {old} -> {new}.")
                 continue

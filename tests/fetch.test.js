@@ -1,0 +1,87 @@
+// Tests of the price scripts, without network access. Usage: node --test tests/*.test.js
+const test = require('node:test'), assert = require('node:assert/strict'), path = require('path');
+const { execFileSync } = require('child_process');
+// Runs Python code next to the scripts; the code prints one JSON value on its last line
+const py = code => JSON.parse(execFileSync('python3', ['-B', '-c', code], { cwd: path.join(__dirname, '..', 'scripts'), encoding: 'utf8' }).trim().split('\n').pop());
+
+test('OpenRouter: only formats below 8 bits give way to dearer offers', () => {
+  const pick = (a, b) => py(`
+import json, fetch_openrouter as o
+offer = lambda q, price: {'status': 0, 'tag': 'x', 'uptime_last_1d': 100, 'quantization': q, 'pricing': {'prompt': price, 'completion': price}}
+print(json.dumps(o.cheapest([offer('${a}', '1e-7'), offer('${b}', '5e-7')])['quantization']))`);
+  assert.equal(pick('fp32', 'fp16'), 'fp32');
+  assert.equal(pick('unknown', 'fp8'), 'unknown');
+  for (const low of ['fp4', 'int4', 'mxfp4', 'fp6']) assert.equal(pick(low, 'fp8'), 'fp8', low);
+});
+
+test('OpenRouter: a failed request keeps the last price with its date and is reported', () => {
+  const [saved, reported] = py(`
+import json, os, tempfile, fetch_openrouter as o
+ids, reported = [f'a/m{i}' for i in range(25)], []
+offer = {'status': 0, 'tag': 'x', 'uptime_last_1d': 100, 'provider_name': 'P', 'pricing': {'prompt': '1e-6', 'completion': '2e-6'}}
+def get_json(url, **kw):
+    if url.endswith('/models'):
+        return {'data': [{'id': i, 'hugging_face_id': i} for i in ids]}
+    if '/a/m0/' in url and 'eu.' not in url or '/a/m1/' in url:
+        raise OSError('down')
+    return {'data': {'endpoints': [offer]}}
+o.get_json, o.model_ids, o.problem = get_json, lambda: ids, reported.append
+with tempfile.TemporaryDirectory() as d:
+    o.OUT = os.path.join(d, 'openrouter.json')
+    with open(o.OUT, 'w') as f:
+        json.dump({'date': '2026-01-05', 'models': {'a/m0': [{'region': '', 'pin': 9}, {'region': 'EU', 'pin': 8}]}}, f)
+    o.main()
+    with open(o.OUT) as f:
+        print(json.dumps([json.load(f), reported]))`);
+  assert.deepEqual(saved.models['a/m0'][0], { date: '2026-01-05', region: '', pin: 9 });
+  assert.deepEqual([saved.models['a/m0'].length, saved.models['a/m0'][1].pin, saved.models['a/m0'][1].date], [2, 1.08, undefined]);
+  assert.equal(saved.models['a/m1'], undefined, 'no earlier price');
+  assert.match(reported.join(), /3 of 50/);
+});
+
+test('an odd commitment price goes back to the last one, a dropped setup fee stays zero', () => {
+  assert.deepEqual(py(`
+import json, fetch_prices as f
+print(json.dumps(f.keep_odd_commitments({'month': 100, 'setup': 50, 'c1': 80}, {'month': 100, 'setup': 0, 'c1': 500})))`), [{ month: 100, setup: 0, c1: 80 }, ['c1']]);
+});
+
+test('one missing Mistral page does not block the other models', () => {
+  const [found, all] = py(`
+import json, fetch_prices as f
+items = f.with_key(f.api('Mistral AI Studio'))
+def page(url):
+    if url.endswith('/' + items[0]['key']):
+        raise OSError('404')
+    return '|Input (/M Tokens)|$|1|Output (/M Tokens)|$|2|'
+f.page = page
+print(json.dumps([list(f.mistral()), [a['id'] for a in items]]))`);
+  assert.deepEqual(found, all.slice(1));
+});
+
+test('DigitalOcean: a spot machine gets no reserved price', () => {
+  const out = py(`
+import json, fetch_prices as f
+f.page = lambda url: ''.join(f'|{g}|$2|/GPU/hour|On-Demand Price|{g}|$1|/GPU/hour|Current Spot Price|{g}|$1.5|/GPU/hour|12 Month Reserved Price' for g in f.DO_GPU.values())
+print(json.dumps(f.digitalocean()))`);
+  assert.ok(Object.keys(out).some(id => id.endsWith('-spot')));
+  for (const [id, p] of Object.entries(out)) assert.equal('c1' in p, !id.endsWith('-spot'), id);
+});
+
+test('measuring: a failed length does not lose the finished ones', () => {
+  const [series, code] = py(`
+import contextlib, io, json, sys, measure_prompts as m
+def request(url, body):
+    if len(body['prompt']) == 4000:
+        raise OSError('out of memory')
+    return 0.5, 2.0, {'prompt_tokens': len(body['prompt']), 'completion_tokens': 256}
+m.request, out, code = request, io.StringIO(), None
+sys.argv = ['x', '--model', 'a/b', '--gpu', 'G', '--quant', 'fp8', '--engine', 'E', '--lengths', '2000,4000,8000', '--cached', '0.5']
+with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+    try:
+        m.main()
+    except SystemExit as e:
+        code = e.code
+print(json.dumps([json.loads(out.getvalue()), code]))`);
+  assert.deepEqual(series.map(x => [x.isl, x.runs]), [[2000, [[1, 128, 0.5]]], [8000, [[1, 128, 0.5]]]]);
+  assert.match(code, /not measured/);
+});

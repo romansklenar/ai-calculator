@@ -38,7 +38,7 @@ refresh: clean-problems
 clean-problems:
 	@rm -f log/problems.md
 
-# the sources are independent, so refresh runs them in parallel (repos, meta and bench wait for models)
+# the sources are independent, so refresh runs them in parallel (repos, meta, bench and prices wait for models)
 data: models repos meta bench rates prices
 
 models:
