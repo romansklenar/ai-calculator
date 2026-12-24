@@ -295,7 +295,7 @@ const clusterSpeed = (q, hw, units) => units < 2 ? 1 : hw.unified && hw.vendor =
 // Performance on given hardware. Scenario s: users, prompt (tokens), fill = average context fill during generation (0-1),
 // out = answer length (when given, throughput includes processing the prompts of the other users), cached = share of the prompt in cache (0-1), spec = speculative decoding.
 // units > 1 = cluster of identical machines: memory adds up, speed follows clusterSpeed().
-// Returns fit (ok | queue = only `active` users fit at once | off = weights partly in RAM | no), tps1 (one user alone), tpsAgg (all users in steady load), ttft (single request), ttftMax (all users at once, the last one).
+// Returns fit (ok | queue = only `active` users fit at once | off = weights partly in RAM | no), tps1 (one user alone), tpsAgg (all users in steady load), ttft (single request), prompt (its length, cut to the context of the model), ttftMax (all users at once, the last one).
 function perf(m, q, s, mem, hw, units = 1) {
   const table = m.ngram * mem.bpw; // bytes of the n-gram table
   if (table && mem.need > usableBytes(hw, units, s.wired) && hw.kind === 'gpu' && !hw.unified && (hw.ram || 0) * units * GIB * 0.85 >= table) {
@@ -366,7 +366,7 @@ function perfSplit(m, q, s, mem, hw, units) {
   // Speculative decoding adds its own spread: the gain of 80 % of the pairs was within about 0.7-1.5x of the median.
   const spread = (r, v, n) => r && fit !== 'off' ? [v * r[0] * (boost(n) > 1 ? 0.7 : 1), v * r[1] * (boost(n) > 1 ? 1.5 : 1)] : null;
   const pr = fit !== 'off' && c.rangePrompt;
-  return { rangeTtft: pr ? [prefill / pr[1], prefill / pr[0]] : null, range1: spread(c.range, boost(1) / step(1), 1), rangeAgg: spread(s.users > 1 ? c.rangeMulti : c.range, tpsAgg, N), fit, off, engine, tps1: boost(1) / step(1), tpsGen: N / gen, tpsAgg, ttft: prefill, ttftMax, active: N, room };
+  return { rangeTtft: pr ? [prefill / pr[1], prefill / pr[0]] : null, range1: spread(c.range, boost(1) / step(1), 1), rangeAgg: spread(s.users > 1 ? c.rangeMulti : c.range, tpsAgg, N), fit, off, engine, tps1: boost(1) / step(1), tpsGen: N / gen, tpsAgg, prompt, ttft: prefill, ttftMax, active: N, room };
 }
 
 // ---- Choosing a quantization and the number of machines ----
@@ -422,10 +422,11 @@ function bestQuant(m, s, h, target, max = h.maxUnits || 1) {
 const VAT = 1.21;
 // Convert to CZK with or without VAT as selected. incl = the data price includes VAT (Apple, shops), otherwise it excludes it (cloud, API).
 const netKc = (cs, amount, cur, incl) => amount * (cur === 'CZK' ? 1 : cs.rate[cur]) * (incl === cs.vat ? 1 : incl ? 1 / VAT : VAT);
-// Share of the operating hours a machine is busy with the monthly volume; over 1 = it cannot deliver it. s.prompt = tokens of one prompt.
+// Share of the operating hours a machine is busy with the monthly volume; over 1 = it cannot deliver it.
+// p.prompt = tokens of the prompt that p.ttft belongs to: at most the context of the model, so it may be shorter than s.prompt.
 // Returns { load, reading }: reading = the part of the busy time spent on prompts, which draws more power than generating.
 function busyShare(cs, p, s) {
-  const gen = cs.tout * 1e6 / p.tpsGen, prompts = cs.tin * 1e6 * p.ttft / s.prompt / (p.copies || 1);
+  const gen = cs.tout * 1e6 / p.tpsGen, prompts = cs.tin * 1e6 * p.ttft / (p.prompt ?? s.prompt) / (p.copies || 1);
   return { load: (gen + prompts) / (cs.hours * 3600), reading: prompts / (gen + prompts) || 0 };
 }
 // Purchase and monthly cost: owned = depreciation + electricity (h.watt while generating, h.wattIn while reading prompts, h.idle otherwise),
@@ -452,5 +453,12 @@ function costAt(cs, r, k) {
   const n = machinesFor(cs, r.load * k);
   return monthly(cs, r.h, r.u * n, r.load * k / n, r.reading).month;
 }
+// Compares two cost curves over the same volumes: spans [first, last index] where a costs at most as much as b.
+// There may be several, the curves jump whenever a machine is added.
+function cheaperSpans(a, b) {
+  const spans = [];
+  a.forEach((v, i) => { if (v > b[i]) return; const last = spans.at(-1); if (last?.[1] === i - 1) last[1] = i; else spans.push([i, i]); });
+  return spans;
+}
 
-if (typeof module !== 'undefined') module.exports = { fmtSupported, kvScen, pickUnits, quantChoices, bestQuant, trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, attnFlops, maxUsers, engineOf, specBoost, CAL, setCal, hwClass, netKc, busyShare, monthly, apiPrice, costPer1M, machinesFor, costAt };
+if (typeof module !== 'undefined') module.exports = { fmtSupported, kvScen, pickUnits, quantChoices, bestQuant, trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, attnFlops, maxUsers, engineOf, specBoost, CAL, setCal, hwClass, netKc, busyShare, monthly, apiPrice, costPer1M, machinesFor, costAt, cheaperSpans };

@@ -68,3 +68,10 @@ test('a comparison travels in the link and is validated', async () => {
   assert.deepEqual(got.cmp, [{ model: 'a/b', quant: 'q4', hw: 'x' }]);
   assert.equal((await readShare('?' + new URLSearchParams({ cmp: Array(9).fill('a/b~q4~x').join('|') }), D)).cmp.length, 4);
 });
+
+test('a volume that is not in force stays out of the link', async () => {
+  // readers take tin / tout without reqs for an old link with a volume entered by hand and would drop the requests per day
+  const d = { ...D, reqs: '1600', tin: '200', tout: '20' }, back = async o => (await readShare(query(await shareUrl(BASE, { inputs: { ...d, users: '8', ...o } }, d)), d)).inputs;
+  assert.deepEqual(await back({ tin: '500' }), { users: '8' });
+  assert.deepEqual(await back({ tin: '500', reqs: '' }), { users: '8', reqs: '', tin: '500' });
+});

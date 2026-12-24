@@ -176,6 +176,23 @@ test('volume: busy share, cached API input, cost by volume', () => {
   assert.equal(E.costAt(cs, { api, month: 100 }, 3), 300);
 });
 
+test('a prompt longer than the context of the model takes the same time per token', () => {
+  // the comparison keeps the entered prompt, the main table cuts it to the context: the same volume must give the same load
+  const m = E.modelFromEntry(entry('Qwen/Qwen3-8B')), cs = { tin: 100, tout: 2, hours: 730 };
+  const load = prompt => { const s = scen({ ctx: 4 * m.maxCtx, prompt, out: 500 }); return E.busyShare(cs, E.perf(m, Q('q4'), s, E.memory(m, Q('q4'), s), hw('own-pro6000')), s).load; };
+  near(load(3 * m.maxCtx), load(m.maxCtx), 1e-9, 'load');
+});
+
+test('cost curves may cross more than once', () => {
+  assert.deepEqual(E.cheaperSpans([1, 1, 3, 3, 2], [2, 1, 2, 2, 2]), [[0, 1], [4, 4]]);
+  assert.deepEqual([E.cheaperSpans([1, 1], [2, 2]), E.cheaperSpans([3, 3], [2, 2])], [[[0, 1]], []]);
+});
+
+test('machines that may be interrupted have no commitment price', () => {
+  // committed use discounts and reservations belong to the regular machines
+  for (const h of HW.hw.filter(h => /DWS|spot/.test(h.sub))) assert.ok(!h.rent.c1 && !h.rent.c3, h.id);
+});
+
 test('hardware data are complete', () => {
   const ids = new Set();
   for (const h of HW.hw) {

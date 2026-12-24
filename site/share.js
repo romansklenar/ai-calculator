@@ -33,7 +33,8 @@ async function unpack(text) {
 async function shareUrl(base, state, defaults) {
   const flat = {};
   if (state.model) flat.model = state.model;
-  for (const [k, v] of Object.entries(state.inputs || {})) if (k in defaults && v !== defaults[k]) flat[k] = typeof v === 'boolean' ? (v ? '1' : '0') : String(v);
+  const byHand = !(+state.inputs?.reqs > 0); // a volume entered by hand counts only without requests per day; readers take tin / tout as a sign of it
+  for (const [k, v] of Object.entries(state.inputs || {})) if (k in defaults && v !== defaults[k] && (byHand || (k !== 'tin' && k !== 'tout'))) flat[k] = typeof v === 'boolean' ? (v ? '1' : '0') : String(v);
   if (state.groups?.length) flat.groups = state.groups.join(',');
   if (state.hw) flat.hw = state.hw;
   if (state.cmp?.length) flat.cmp = state.cmp.map(c => [c.model, c.quant, c.hw].join('~')).join('|');

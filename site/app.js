@@ -236,7 +236,8 @@ const capOf = id => +$(id).value > 0 ? +$(id).value : Infinity;
 const maxBuy = () => capOf('maxBuy');
 const asShown = x => x == null ? Infinity : x < 10 ? Math.round(x * 100) / 100 : Math.round(x);
 const overBuy = (cs, h, units = 1) => h.buy > 0 && asShown(netKc(cs, h.buy * units, 'CZK', h.buyVat)) > maxBuy();
-const withinCaps = r => asShown(r.month) <= capOf('maxMonth') && asShown(r.per1M) <= capOf('maxTok');
+// without any output volume there is no price per 1M tokens to compare
+const withinCaps = r => asShown(r.month) <= capOf('maxMonth') && (r.per1M == null && r.p.fit !== 'no' || asShown(r.per1M) <= capOf('maxTok'));
 // One machine (or cluster) with its price
 function hwRow(h, m, q, s, mem, cs, capped) {
   const best = pickUnits(m, q, s, mem, h, unitsOf(h), u => !capped || !overBuy(cs, h, u)), { load, reading } = best.p.fit === 'no' ? { load: 0, reading: 0 } : busyShare(cs, best.p, s), c = monthly(cs, h, best.u, load, reading);
@@ -277,6 +278,7 @@ const loadTxt = r => {
   return enough(r) ? `<div class="sub load">vytížení ${pct} %</div>`
     : `<div class="sub load s1" title="Průměrné vytížení ${pct} %. Aby stačil i ve špičce, bylo by potřeba ${n}× víc strojů.">${r.load > 1 ? 'objem nezvládne' : 've špičce nestačí'}, potřeba ${n}×</div>`;
 };
+const commitTxt = r => r.committed ? `<div class="sub">závazek ${r.committed === 1 ? '1 rok' : r.committed + ' roky'}</div>` : '';
 const fast = r => usable(r) && r.p.tps1 >= tpsMin();
 // meter: full width = 1.5× the target, tick = the target
 const meter = t => `<span class="mt ${speedCls(t)}" title="${nf(t, 0)} z požadovaných ${nf(tpsMin(), 0)} tok/s"><i style="width:${Math.min(100, t / tpsMin() / 1.5 * 100).toFixed(1)}%"></i><b></b></span>`;
@@ -402,9 +404,9 @@ function drawCostChart(series) {
   const X = k => M.l + (Math.log10(k) + 2) / 4 * (W - M.l - M.r), Y = v => H - M.b - (Math.log10(Math.max(v, 10 ** y0)) - y0) / (y1 - y0) * (H - M.t - M.b);
   const num = v => nf(v, v < 1 ? 2 : v < 10 ? 1 : 0), round = v => +v.toPrecision(2);
   const yt = Array.from({ length: y1 - y0 + 1 }, (_, i) => 10 ** (y0 + i)), xt = [0.01, 0.1, 1, 10, 100];
-  // first volume from which the owned machine is cheaper than the other one
-  const own = S.find(x => x.name === 'Vlastní stroj'), cross = own ? S.filter(x => x !== own).map(o => ({ o, i: ks.findIndex((_, i) => own.y[i] <= o.y[i]) })) : [];
-  const marks = cross.filter(c => c.i > 0).map(c => `<circle cx="${X(ks[c.i])}" cy="${Y(own.y[c.i])}" r="5" fill="var(--bg)" stroke="${c.o.color}" stroke-width="2.5"/>`).join('');
+  // volumes at which the owned machine is cheaper than the other one
+  const own = S.find(x => x.name === 'Vlastní stroj'), cross = own ? S.filter(x => x !== own).map(o => ({ o, spans: cheaperSpans(own.y, o.y) })) : [];
+  const marks = cross.flatMap(({ o, spans }) => spans.filter(([i]) => i > 0).map(([i]) => `<circle cx="${X(ks[i])}" cy="${Y(own.y[i])}" r="5" fill="var(--bg)" stroke="${o.color}" stroke-width="2.5"/>`)).join('');
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" tabindex="0" role="img" aria-label="Měsíční náklady podle objemu, hodnoty jsou v tabulce pod grafem">
     ${yt.map(v => `<line x1="${M.l}" x2="${W - M.r}" y1="${Y(v)}" y2="${Y(v)}" class="grid"/><text x="${M.l - 8}" y="${Y(v) + 4}" text-anchor="end">${v >= 1e6 ? nf(v / 1e6) + ' mil.' : nf(v)}</text>`).join('')}
     ${xt.map(k => `<text x="${X(k)}" y="${H - M.b + 18}" text-anchor="${k === 0.01 ? 'start' : k === 100 ? 'end' : 'middle'}">${num(round(unit.v * k))}</text>`).join('')}
@@ -414,9 +416,11 @@ function drawCostChart(series) {
     ${marks}<line class="cross" y1="${M.t}" y2="${H - M.b}" hidden/></svg><div class="tip" hidden></div>`;
   const label = x => `${x.name}: ${x.r.u > 1 ? x.r.u + '× ' : ''}${x.r.h.name}`;
   $('costKeys').innerHTML = S.map(x => `<span><i style="background:${x.color}"></i>${esc(label(x))}</span>`).join('');
-  $('costTxt').textContent = cross.map(({ o, i }) => {
+  $('costTxt').textContent = cross.map(({ o, spans }) => {
     const [who, than] = o.name === 'API' ? ['API', 'než API'] : ['Pronájem', 'než pronájem'];
-    return i < 0 ? `${who} vychází levněji než vlastní stroj v celém zobrazeném rozsahu.` : i === 0 ? `Vlastní stroj je levnější ${than} v celém zobrazeném rozsahu.` : `Vlastní stroj je levnější ${than} zhruba od ${num(round(unit.v * ks[i]))} ${unit.name}.`;
+    const at = i => num(round(unit.v * ks[i])), end = ks.length - 1;
+    const text = spans.map(([a, b]) => a === 0 ? `do ${at(b)}` : b === end ? `od ${at(a)}` : a === b ? `kolem ${at(a)}` : `mezi ${at(a)} a ${at(b)}`).join(', ');
+    return !spans.length ? `${who} vychází levněji než vlastní stroj v celém zobrazeném rozsahu.` : spans[0][0] === 0 && spans[0][1] === end ? `Vlastní stroj je levnější ${than} v celém zobrazeném rozsahu.` : `Vlastní stroj je levnější ${than} zhruba ${text} ${unit.name}.${spans.at(-1)[1] < end || spans.length > 1 ? ' Pořadí se mění podle toho, kdy je potřeba další stroj.' : ''}`;
   }).join(' ');
   const rowsK = [0.01, 0.1, 0.3, 1, 3, 10, 100];
   $('costTable').innerHTML = `<thead><tr><th class="r">${unit.name}</th>${S.map(x => `<th class="r">${esc(x.name)}</th>`).join('')}</tr></thead><tbody>${rowsK.map(k => `<tr><td class="r">${num(round(unit.v * k))}</td>${S.map(x => `<td class="r">${kc(costAt(cs, x.r, k))}</td>`).join('')}</tr>`).join('')}</tbody>`;
@@ -468,7 +472,7 @@ function draw() {
       usable(r) ? `<span title="${r.p.rangeAgg ? 'obvyklé rozmezí ' + rangeTxt(r.p.rangeAgg) : 'neověřeno'}">${nf(r.p.tpsAgg, 0)}</span>` + (s.users > 1 ? `<div class="sub">${perUserTxt(r)} na uživ.</div>` : '') : '–',
       // cluster: show the total and the per-machine breakdown so the multiplication is visible
       r.buy ? kc(r.buy) + (r.u > 1 ? `<div class="sub">${r.u}× ${kc(r.buy / r.u)}</div>` : '') : rr ? kc(rr.v) + rr.unit + (r.u > 1 ? `<div class="sub">${r.u}× ${kc(rr.v / r.u)}${rr.unit}</div>` : '') : '–',
-      `<b>${kc(r.month)}</b>${r.committed ? `<div class="sub">závazek ${r.committed === 1 ? '1 rok' : r.committed + ' roky'}</div>` : ''}${loadTxt(r)}`,
+      `<b>${kc(r.month)}</b>${commitTxt(r)}${loadTxt(r)}`,
       r.per1M == null ? '–' : kc(r.per1M)
     ];
     return `<tr data-id="${esc(h.id)}" class="${h.id === selHw ? 'sel' : ''}">${cells.map((c, i) => `<td class="${COLS[i][2]}" data-l="${L[i]}">${c}</td>`).join('')}</tr>`;
@@ -637,7 +641,7 @@ function sources() {
     [`DigitalOcean Serverless Inference, USD za 1M tokenů (${autoApi('DigitalOcean Serverless Inference')})`, 'https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/'],
     [`OVHcloud Public Cloud GPU a dedikované servery, EUR bez DPH (veřejné katalogové API), ${auto('ovh')}`, 'https://www.ovhcloud.com/en/public-cloud/prices/'],
     [`OVHcloud AI Endpoints, EUR za 1M tokenů (${autoApi('OVHcloud AI Endpoints')})`, 'https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/'],
-    ...['Google Vertex AI', 'Mistral AI Studio', 'IONOS AI Model Hub', 'STACKIT AI Model Serving', 'DeepInfra', 'Fireworks AI', 'Groq', 'Cerebras', 'OpenRouter'].map(p => [`${p}, ceny za 1M tokenů (${autoApi(p)})`, HW.api.find(a => a.provider === p)?.src || '#metodika']).map(([t, u]) => t.startsWith('OpenRouter') ? [t, 'https://openrouter.ai/models'] : [t, u]),
+    ...['Google Vertex AI', 'Mistral AI Studio', 'IONOS AI Model Hub', 'STACKIT AI Model Serving', 'DeepInfra', 'Fireworks AI', 'Groq', 'Cerebras', 'OpenRouter'].map(p => [`${p}, ceny za 1M tokenů (${autoApi(p)})`, p === 'OpenRouter' ? 'https://openrouter.ai/models' : HW.api.find(a => a.provider === p)?.src || '#metodika']),
     [`Ceny cloudů se závazkem na 1 a 3 roky: AWS Savings Plans bez platby předem, rezervace Azure, committed use discounts Google Cloud, OVHcloud a DigitalOcean (jen 1 rok); přepočteno na měsíc (${auto('aws')})`, 'https://aws.amazon.com/savingsplans/compute-pricing/'],
     ['Specifikace NVIDIA (datasheety, whitepaper Blackwell) a Google TPU', 'https://www.nvidia.com/en-us/data-center/h100/'],
     ['Epoch AI: Epoch Capabilities Index (CC-BY 4.0)', 'https://epoch.ai/benchmarks'],
@@ -718,7 +722,8 @@ const ASK = {
   hour: x => `on-demand (pay-as-you-go) Linux price of the whole instance/VM in ${x.rent.cur} per hour, excl. VAT, on ${({ gcp: 'Google Cloud', aws: 'AWS EC2', azure: 'Microsoft Azure', do: 'DigitalOcean', ovh: 'OVHcloud Public Cloud' })[x.group] || 'the provider'}, region as given (GPU + vCPU + RAM)`
 };
 function refItems(g) {
-  if (g === 'api') return HW.api.map(a => ({ id: 'api:' + a.provider + ':' + a.name, label: `${a.provider}: ${a.name}`, field: 'api', cur: a.cur, cur0: { pin: a.pin, pout: a.pout }, src: a.src, ask: `price per 1M input tokens and per 1M output tokens, ${a.cur} excl. VAT, ${a.name}` }));
+  // OpenRouter rows are left out: they are generated weekly and share one name across models, so a price could reach a wrong model
+  if (g === 'api') return HW.api.filter(a => a.provider !== 'OpenRouter').map(a => ({ id: 'api:' + a.provider + ':' + a.name, label: `${a.provider}: ${a.name}`, field: 'api', cur: a.cur, cur0: { pin: a.pin, pout: a.pout }, src: a.src, ask: `price per 1M input tokens and per 1M output tokens, ${a.cur} excl. VAT, ${a.name}` }));
   return HW.hw.filter(x => x.group === g).map(x => { const f = fieldOf(x); return { id: x.id, label: `${x.name} (${x.sub})`, field: f, cur: f === 'buy' ? 'CZK' : x.rent.cur, cur0: PRICE[f].get(x), src: x.src, ask: ASK[f](x) }; });
 }
 const curSym = c => ({ CZK: 'Kč', EUR: '€', USD: '$' }[c] || c);
@@ -734,10 +739,10 @@ function applyOverrides(o) {
   for (const [id, v] of Object.entries(items)) {
     if (!v || typeof v !== 'object') continue;
     if (id.startsWith('api:')) { const a = HW.api.find(x => 'api:' + x.provider + ':' + x.name === id); if (a && a.asOf && !(String(v.date) >= a.asOf)) continue; // the weekly refresh has a newer price
-      if (a && sane(+v.pin, a.pin) && sane(+v.pout, a.pout)) { a.pin = +v.pin; a.pout = +v.pout; a.asOf = String(v.date); a.auto = false; } continue; }
+      if (a && sane(+v.pin, a.pin) && sane(+v.pout, a.pout)) { if (a.pcache != null) a.pcache *= v.pin / a.pin; a.pin = +v.pin; a.pout = +v.pout; a.asOf = String(v.date); a.auto = false; } continue; }
     const x = HW.hw.find(h => h.id === id), p = Object.hasOwn(PRICE, v.field) ? PRICE[v.field] : null;
     if (x && x.asOf && !(String(v.date) >= x.asOf)) continue; // the weekly refresh has a newer price
-    if (x && p && sane(+v.value, p.get(x))) { p.set(x, +v.value); x.asOf = String(v.date); x.auto = false; }
+    if (x && p && sane(+v.value, p.get(x))) { for (const c of ['c1', 'c3']) if (x.rent?.[c]) x.rent[c] *= v.value / p.get(x); /* only the regular price was looked up: the discount stays */ p.set(x, +v.value); x.asOf = String(v.date); x.auto = false; }
   }
   const isoOf = d => String(d || '').split('.').map(x => x.trim().padStart(2, '0')).reverse().join('-'); // '3.12.2026' -> '2026-12-03'
   const freshRates = isoOf(OVR?.rates?.date) >= isoOf(BASE.rates.date); // otherwise the weekly refresh has newer rates
@@ -989,7 +994,7 @@ function drawCompare() {
     ['Propustnost celkem', run(r => r.p.tpsAgg), 1, r => usable(r) ? `${nf(r.p.tpsAgg, 0)} tok/s${s.users > 1 ? `<div class="sub">${perUserTxt(r)} na uživ.</div>` : ''}` : '–'],
     ['Čekání na 1. token', run(r => r.p.ttft), -1, r => usable(r) ? ttftCell(r, s.users) : '–'],
     ['Pořízení / sazba', null, 0, r => r.buy ? kc(r.buy) : r.h.rent ? kc(rentRate(cs, r.h, r.u).v) + rentRate(cs, r.h, r.u).unit : '–'],
-    ['Kč / měsíc', r => r.api || runs(r) ? r.month : null, -1, r => kc(r.month) + (r.committed ? `<div class="sub">závazek ${r.committed === 1 ? '1 rok' : r.committed + ' roky'}</div>` : '')],
+    ['Kč / měsíc', r => r.api || runs(r) ? r.month : null, -1, r => kc(r.month) + commitTxt(r)],
     ['Vytížení', run(r => r.load), 0, r => usable(r) ? (enough(r) ? nf(r.load * 100, r.load < 0.1 ? 1 : 0) + ' %' : loadTxt(r)) : '–'],
     ['Kč / 1M tokenů', r => r.api || runs(r) ? r.per1M : null, -1, r => r.per1M == null ? '–' : kc(r.per1M)],
     ...benchDefs().map(b => [b.name, r => bval(r.e, b.key), 1, r => { const v = bval(r.e, b.key); return v == null ? '–' : nf(v, b.dec ?? 1); }]),
@@ -1078,7 +1083,7 @@ const MINE = ['inputs', 'model', 'selHw', 'groups', 'cmp']; // the visitor's own
 const snapshot = () => Object.fromEntries(MINE.map(k => [k, store.get(k)]));
 // Shows settings from a link. Returns the model entry to select, or null to continue with the stored one.
 async function applyShared(sh) {
-  if (!store.get('mine')) store.set('mine', snapshot());
+  if (!store.get('mine')) { saveInputs(); store.set('mine', snapshot()); } // saved first: stored settings may predate requests per day
   const old = !('reqs' in sh.inputs) && ('tin' in sh.inputs || 'tout' in sh.inputs); // a link made before requests per day
   restoreInputs({ ...DEFAULTS, ...sh.inputs, ...(old ? { reqs: '' } : {}) }); saveInputs();
   setGroups(sh.groups || []); store.set('groups', [...groups]);
