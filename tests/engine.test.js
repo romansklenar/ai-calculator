@@ -193,6 +193,22 @@ test('machines that may be interrupted have no commitment price', () => {
   for (const h of HW.hw.filter(h => /DWS|spot/.test(h.sub))) assert.ok(!h.rent.c1 && !h.rent.c3, h.id);
 });
 
+test('every hosted API says how long ahead a model ends', () => {
+  for (const a of HW.api) assert.ok(a.end?.txt && /^https:/.test(a.end.src), `${a.provider}: ${a.model}`);
+  assert.equal(HW.retire, undefined);
+});
+
+test('load of a machine with several GPUs counts a copy of the model on each of them', () => {
+  const m = E.modelFromEntry(entry('Qwen/Qwen3-8B')), four = hw('gcp-g2-standard-48'), q = Q('q4'), cs = { tin: 100, tout: 10, hours: 730 };
+  const one = { ...four, n: 1, mem: four.mem / 4, bw: four.bw / 4, tf: four.tf / 4 };
+  const load = (h, users) => { const s = scen({ users, ctx: 8192, prompt: 2000, out: 500 }); return E.busyShare(cs, E.perf(m, q, s, E.memory(m, q, s), h), s).load; };
+  const speed = h => { const s = scen({ users: 1, ctx: 8192, prompt: 2000, out: 500 }); return E.perf(m, q, s, E.memory(m, q, s), h).tps1; };
+  near(speed(four), speed(one), 1e-9, 'a copy is as fast as the same card alone');
+  near(load(four, 1), load(one, 1) / 4, 1e-9, 'one user: the other cards take the next requests');
+  near(load(four, 8), load(one, 2) / 4, 1e-9, 'two users per card');
+  assert.ok(load(four, 5) <= load(four, 1), 'more users never lower the capacity');
+});
+
 test('hardware data are complete', () => {
   const ids = new Set();
   for (const h of HW.hw) {

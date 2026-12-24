@@ -84,6 +84,12 @@ for (const [model, rows] of Object.entries(router.models)) for (const r of rows)
   notes: [`Rozcestník mnoha poskytovatelů s jedním API kompatibilním s OpenAI. Cena platí pro ${r.via}: nejlevnější spolehlivou nabídku bez slev, spot a flex režimů. Chcete-li právě ji, zvolte poskytovatele v parametru provider, jinak OpenRouter vybírá sám.`,
     r.region ? 'Směrování jen v EU vyžaduje tarif Business, jeho poplatek 8 % je v ceně započítaný.' : 'V ceně je poplatek 5,5 % za dobití kreditu kartou. Kde se data zpracují, záleží na poskytovateli.']
 });
+// how long ahead the provider announces the end of a model
+for (const a of hw.api) {
+  const r = hw.retire[a.provider];
+  if (r) a.end = { txt: r.own && !a.model.startsWith(r.own) ? r.others : r.txt, src: r.src };
+}
+delete hw.retire;
 for (const h of hw.hw) {
   const p = prices[h.id];
   delete h.key;

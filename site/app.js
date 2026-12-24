@@ -278,6 +278,7 @@ const loadTxt = r => {
   return enough(r) ? `<div class="sub load">vytížení ${pct} %</div>`
     : `<div class="sub load s1" title="Průměrné vytížení ${pct} %. Aby stačil i ve špičce, bylo by potřeba ${n}× víc strojů.">${r.load > 1 ? 'objem nezvládne' : 've špičce nestačí'}, potřeba ${n}×</div>`;
 };
+const endTxt = r => r.api?.end ? `<div class="sub">Konec modelu: ${esc(r.api.end.txt)}</div>` : ''; // notice before the provider retires a model
 const commitTxt = r => r.committed ? `<div class="sub">závazek ${r.committed === 1 ? '1 rok' : r.committed + ' roky'}</div>` : '';
 const fast = r => usable(r) && r.p.tps1 >= tpsMin();
 // meter: full width = 1.5× the target, tick = the target
@@ -475,7 +476,7 @@ function draw() {
   $('hwt').tBodies[0].innerHTML = shown.map(r => {
     const h = r.h, rr = h.rent && rentRate(cs, h, r.u);
     const cells = [
-      `<b>${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(h.name)}</b><div class="sub">${esc(h.sub || '')}</div><button type="button" class="lnk" data-cmp="${esc(h.id)}">${inCompare(h.id) ? '✓ v porovnání' : '+ porovnat'}</button>`,
+      `<b>${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(h.name)}</b><div class="sub">${esc(h.sub || '')}</div>${endTxt(r)}<button type="button" class="lnk" data-cmp="${esc(h.id)}">${inCompare(h.id) ? '✓ v porovnání' : '+ porovnat'}</button>`,
       r.api ? '–' : gb(h.mem * r.u * 1e9),
       fitBadge(r),
       usable(r) ? `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)}</span>${meter(r.p.tps1)}${rangeSub(r)}` : '–',
@@ -523,6 +524,7 @@ function renderSw() {
   if (r.api) {
     const a = r.api;
     req.push(...(a.notes || []).map(esc));
+    if (a.end) req.push(`Konec modelu poskytovatel oznamuje: ${esc(a.end.txt)} (<a href="${esc(a.end.src)}">zdroj</a>, stav k 24. 12. 2026). Mějte vyzkoušený náhradní model.`);
     if (a.endpoint) cmds.push(['curl', `curl ${a.endpoint}/chat/completions \\\n  -H "Authorization: Bearer $API_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model": "…", "messages": [{"role": "user", "content": "Ahoj"}]}'`]);
     if (a.endpoint) cmds.push(['Python (OpenAI SDK)', `from openai import OpenAI\nclient = OpenAI(base_url="${a.endpoint}", api_key="…")\nr = client.chat.completions.create(model="…", messages=[{"role": "user", "content": "Ahoj"}])`]);
   } else if (h.kind === 'apple') {
@@ -1018,7 +1020,7 @@ function drawCompare() {
     ['Licence modelu', null, 0, r => esc(r.e.meta?.license || 'neuvedena')]
   ];
   $('cmpt').style.setProperty('--n', n); // equally wide columns, scrolling sideways when they do not fit
-  $('cmpt').innerHTML = `<thead><tr><th scope="col">Kombinace</th>${list.map((r, i) => `<th scope="col"><b>${esc(r.e.id.split('/').pop())}</b><div class="sub">${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}</div><div class="sub">${esc(r.h.sub || '')}</div>${r.api ? '' : `<select data-q="${i}" aria-label="Kvantizace">${QUANTS.map(q => `<option value="${q.id}"${q.id === r.q.id ? ' selected' : ''}>${esc(q.name)}</option>`).join('')}</select>`}<button type="button" class="lnk" data-open="${i}">Zobrazit výpočet</button> <button type="button" class="lnk" data-del="${i}">Odebrat</button></th>`).join('')}</tr></thead><tbody>` +
+  $('cmpt').innerHTML = `<thead><tr><th scope="col">Kombinace</th>${list.map((r, i) => `<th scope="col"><b>${esc(r.e.id.split('/').pop())}</b><div class="sub">${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}</div><div class="sub">${esc(r.h.sub || '')}</div>${endTxt(r)}${r.api ? '' : `<select data-q="${i}" aria-label="Kvantizace">${QUANTS.map(q => `<option value="${q.id}"${q.id === r.q.id ? ' selected' : ''}>${esc(q.name)}</option>`).join('')}</select>`}<button type="button" class="lnk" data-open="${i}">Zobrazit výpočet</button> <button type="button" class="lnk" data-del="${i}">Odebrat</button></th>`).join('')}</tr></thead><tbody>` +
     R.map(([name, val, dir, cell]) => {
       const v = val ? list.map(val) : [], ok = v.filter(num), best = ok.length > 1 && Math.min(...ok) < Math.max(...ok) ? (dir > 0 ? Math.max(...ok) : Math.min(...ok)) : null;
       return `<tr><th scope="row">${esc(name)}</th>${list.map((r, i) => `<td class="${best != null && v[i] === best ? 'best' : ''}">${cell(r)}</td>`).join('')}</tr>`;
