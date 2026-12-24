@@ -2483,7 +2483,12 @@
 "size": 465913694794
 }
 },
-"zai-org/GLM-5.4": {},
+"zai-org/GLM-5.4": {
+"fp8": {
+"repo": "zai-org/GLM-5.4-FP8",
+"size": 756958877018
+}
+},
 "bottlecapai/ThinkingCap-gemma-4-26B-A4B-it": {
 "gguf": {
 "repo": "bottlecapai/ThinkingCap-gemma-4-26B-A4B-it-GGUF",
