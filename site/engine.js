@@ -311,13 +311,14 @@ function perfAll(m, q, s, mem, hw, units) {
   // A model that fits on one GPU is better served by an independent copy on each of them (users divided among the copies)
   if (n < 2 || units > 1 || hw.kind !== 'gpu' || s.engine) return whole;
   const each = { ...s, users: Math.ceil(s.users / n) }, one = { ...hw, n: 1, mem: hw.mem / n, bw: hw.bw / n, tf: hw.tf / n, ram: 0 };
-  const copy = perfSplit(m, q, each, memory(m, q, each), one), copies = Math.min(n, s.users);
+  const copy = perfSplit(m, q, each, memory(m, q, each), one);
   if (copy.fit !== 'ok') return whole;
-  const tpsAgg = copy.tpsAgg / each.users * s.users;
-  return tpsAgg > whole.tpsAgg || whole.fit !== 'ok' ? { ...copy, tpsAgg, tpsGen: copy.tpsGen / each.users * s.users, copies, room: copy.room * n, rangeAgg: copy.rangeAgg?.map(x => x / each.users * s.users) } : whole;
+  const tpsAgg = copy.tpsAgg / each.users * s.users; // of the entered users; with fewer users than GPUs some copies wait
+  // equally fast (llama.cpp with one user): the copies are better, they can also take further requests
+  return tpsAgg > whole.tpsAgg * (1 - 1e-9) || whole.fit !== 'ok' ? { ...copy, tpsAgg, tpsGen: copy.tpsGen / each.users * s.users, copies: n, tpsFull: copy.tpsGen * n, room: copy.room * n, rangeAgg: copy.rangeAgg?.map(x => x / each.users * s.users) } : whole;
 }
 // One model instance over all GPUs of the machine
-function perfSplit(m, q, s, mem, hw, units) {
+function perfSplit(m, q, s, mem, hw, units = 1) {
   const usable = usableBytes(hw, units, s.wired);
   let room = maxUsers(mem, hw, units, s.wired); // users whose KV cache fits
   let fit = 'ok', off = 0, N = s.users; // N = users served at once
@@ -424,9 +425,10 @@ const VAT = 1.21;
 const netKc = (cs, amount, cur, incl) => amount * (cur === 'CZK' ? 1 : cs.rate[cur]) * (incl === cs.vat ? 1 : incl ? 1 / VAT : VAT);
 // Share of the operating hours a machine is busy with the monthly volume; over 1 = it cannot deliver it.
 // p.prompt = tokens of the prompt that p.ttft belongs to: at most the context of the model, so it may be shorter than s.prompt.
+// Copies of the model on several GPUs count all (p.tpsFull): requests above the entered number of users go to the idle ones.
 // Returns { load, reading }: reading = the part of the busy time spent on prompts, which draws more power than generating.
 function busyShare(cs, p, s) {
-  const gen = cs.tout * 1e6 / p.tpsGen, prompts = cs.tin * 1e6 * p.ttft / (p.prompt ?? s.prompt) / (p.copies || 1);
+  const gen = cs.tout * 1e6 / (p.tpsFull ?? p.tpsGen), prompts = cs.tin * 1e6 * p.ttft / (p.prompt ?? s.prompt) / (p.copies || 1);
   return { load: (gen + prompts) / (cs.hours * 3600), reading: prompts / (gen + prompts) || 0 };
 }
 // Purchase and monthly cost: owned = depreciation + electricity (h.watt while generating, h.wattIn while reading prompts, h.idle otherwise),
