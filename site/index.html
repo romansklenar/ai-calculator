@@ -45,12 +45,14 @@ th.r button.th{justify-content:flex-end}
 .upd[hidden]{display:none}
 .upd>div{min-width:200px}
 .caps{grid-template-columns:repeat(4,minmax(0,1fr))}
+.caps5{grid-template-columns:repeat(5,minmax(0,1fr))}
 .caps6{grid-template-columns:repeat(6,minmax(0,1fr))}
 .grid+.caps{margin-top:14px}
 .caps>div,.caps6>div{display:flex;flex-direction:column;justify-content:flex-end}
+@media(max-width:1000px){.caps5{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:1100px){.caps6{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:760px){.caps,.caps6{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:420px){.caps,.caps6{grid-template-columns:1fr}}
+@media(max-width:760px){.caps,.caps5,.caps6{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.caps,.caps5,.caps6{grid-template-columns:1fr}}
 .myhw{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;margin-bottom:14px}
 .myhw>div:first-child{flex:0 1 560px}.myhw [hidden],.myhw>[hidden]{display:none}
 button.lnk{min-height:28px;padding:2px 0;border:0;background:none;color:var(--mute);font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px;margin-right:10px}
@@ -63,6 +65,16 @@ button.lnk:hover{color:var(--ink)}
 #cmpt tbody tr{cursor:default}
 #cmpt td.best{color:var(--ok);font-weight:800}
 #cmpBar{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:6;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-weight:700;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#costBox{margin-top:22px;--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888)}
+#costBox[hidden]{display:none}
+#costChart{position:relative;margin:10px 0}
+#costChart svg{display:block;max-width:100%;touch-action:pan-y}
+#costChart svg:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+#costChart text{font-size:12px;fill:var(--mute)}
+#costChart .grid{stroke:var(--line)}#costChart .now{stroke:var(--mute);stroke-dasharray:4 4}#costChart .cross{stroke:var(--ink)}#costChart .cross[hidden],.tip[hidden]{display:none}
+#hwt th,#hwt td{padding-inline:7px}#hwt td .load.s1{color:var(--bad)}#hwt td .load{white-space:normal;max-width:9em;margin-left:auto}
+.tip{position:absolute;top:18px;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.18);white-space:nowrap}
+.tip i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:4px}
 .sp{font-weight:800}.s1{color:var(--bad)}.s2{color:var(--warn)}
 details.speed{margin-top:22px;border-top:1px solid var(--line);padding-top:8px}
 details.speed summary{cursor:pointer;font-weight:800;font-size:18px;min-height:44px;display:flex;align-items:center}
@@ -247,6 +259,14 @@ code{overflow-wrap:anywhere;font-size:.92em}
   <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:18px"><button id="share" type="button">Sdílet nastavení</button><button id="cmpAdd" type="button" class="ghost">Přidat do porovnání</button><span class="small" id="shareMsg" role="status">Zkopíruje odkaz s vybraným modelem, strojem a všemi vstupy výpočtu.</span><input id="shareLink" type="text" readonly hidden aria-label="Odkaz ke sdílení" style="flex:1 1 320px"></div>
   <div class="recs" id="recs"></div>
   <div id="payback" style="margin-top:22px"></div>
+  <div id="costBox" hidden>
+    <h3>Měsíční náklady podle objemu</h3>
+    <div class="keys" id="costKeys"></div>
+    <div id="costChart"></div>
+    <p id="costTxt"></p>
+    <p class="small">Obě osy jsou logaritmické. Když objem přeroste kapacitu, přidá se další stroj, proto křivky skáčou. Ceny v Kč za měsíc podle nastavení níže.</p>
+    <details class="cust"><summary>Hodnoty v tabulce</summary><div class="scroll"><table id="costTable"></table></div></details>
+  </div>
 </div>
 </section>
 
@@ -257,16 +277,17 @@ code{overflow-wrap:anywhere;font-size:.92em}
   <div class="grid caps6">
     <div><label for="hours">Provoz</label><select id="hours"><option value="730">Nonstop (730 h/měs.)</option><option value="352">16 h denně (352 h)</option><option value="176">Pracovní doba (176 h)</option><option value="40">Občasně (40 h)</option></select></div>
     <div><label for="geo">Region provozu</label><select id="geo"><option value="">všechny regiony</option><option value="EU">🇪🇺 EU (a vlastní HW)</option><option value="US">🇺🇸 USA</option><option value="other">ostatní (🇨🇦 🇬🇧 🌐)</option></select></div>
-    <div><label for="util">Vytížení v provozu (%)</label><input id="util" type="number" min="1" max="100" value="30"></div>
+    <div><label for="reqs">Dotazů denně</label><input id="reqs" type="number" min="0" value="1600" placeholder="objem zadám ručně" title="Měsíční objem tokenů se dopočítá z délky promptu a odpovědi. Prázdné pole = objem zadáte ručně."></div>
     <div><label for="amort">Odpis HW (měsíce)</label><input id="amort" type="number" min="1" value="36"></div>
-    <div><label for="tin">API vstup (mil. tokenů/měs.)</label><input id="tin" type="number" min="0" value="200"></div>
-    <div><label for="tout">API výstup (mil. tokenů/měs.)</label><input id="tout" type="number" min="0" value="20"></div>
+    <div><label for="tin">Vstup (mil. tokenů/měs.)</label><input id="tin" type="number" min="0" value="200"></div>
+    <div><label for="tout">Výstup (mil. tokenů/měs.)</label><input id="tout" type="number" min="0" value="20"></div>
   </div>
-  <div class="grid caps">
+  <div class="grid caps caps5">
     <div><label for="eur">Kurz EUR (Kč)</label><input id="eur" type="number" step="0.001"></div>
     <div><label for="usd">Kurz USD (Kč)</label><input id="usd" type="number" step="0.001"></div>
     <div><label for="gbp">Kurz GBP (Kč)</label><input id="gbp" type="number" step="0.001"></div>
     <div><label for="kwh">Elektřina (Kč/kWh)</label><input id="kwh" type="number" min="0" step="0.1" value="6"></div>
+    <div><label for="commit">Závazek u cloudu</label><select id="commit"><option value="0">bez závazku</option><option value="1">1 rok</option><option value="3">3 roky</option></select></div>
   </div>
   <div class="grid caps">
     <div><label for="maxBuy">Max. pořizovací cena (Kč)</label><input id="maxBuy" type="number" min="0" step="1000" placeholder="bez omezení"></div>
@@ -365,8 +386,9 @@ code{overflow-wrap:anywhere;font-size:.92em}
         <li><b>Offload</b> (llama.cpp <code>--n-cpu-moe</code>): část vah v systémové RAM se čte rychlostí RAM.</li>
         <li><b>Cluster</b>: když se model nevejde na jeden stroj, kalkulačka zkusí 2–4 stejné. Paměť se sčítá. Počítače s NVIDIA GB10 a formáty pro vLLM se zrychlí (dva asi 1,7×, čtyři asi 2,8×), ostatní si vrstvy předávají postupně a běží asi o 20 % pomaleji než jeden stroj.</li>
         <li><b>Spekulativní dekódování</b>: pomocný model navrhuje tokeny dopředu a hlavní je jen kontroluje, kvalita se nemění. Počítá se s mediánem ze 159 publikovaných dvojic měření: pro jednoho uživatele asi 2,1× u dense a 1,4× u MoE modelů. S počtem uživatelů zisk mizí, u MoE s mnoha uživateli může i zpomalit. U kódu bývá vyšší, u volného textu nižší. Model k tomu potřebuje MTP vrstvy nebo pomocný model.</li>
-        <li><b>Kč / měsíc</b>: vlastní HW = cena ÷ odpis + elektřina, pronájem = hodinová sazba × hodiny (kde existuje měsíční paušál, použije se levnější varianta; k tomu setup ÷ odpis), API = tokeny × cena.</li>
-        <li><b>Kč / 1M tokenů</b> = měsíční náklad ÷ (celková propustnost × hodiny × vytížení).</li>
+        <li><b>Kč / měsíc</b>: vlastní HW = cena ÷ odpis + elektřina (plný příkon, když stroj pracuje, jinak příkon v klidu), pronájem = hodinová sazba × hodiny (kde existuje měsíční paušál, použije se levnější varianta; k tomu setup ÷ odpis), API = tokeny × cena, část promptu z cache za cenu cache, pokud ji poskytovatel uvádí. Se závazkem na 1 nebo 3 roky se u cloudu použije cena se závazkem, pokud je levnější; platí se i za vypnutý stroj.</li>
+        <li><b>Vytížení</b>: objem = dotazy denně × dny provozu × délka promptu a odpovědi (nonstop 30,4 dne, jinak 22 pracovních dní). Vytížení je podíl provozní doby, který stroj na tento objem potřebuje při zadaném počtu souběžných uživatelů. Nad 100 % ho nezvládne.</li>
+        <li><b>Kč / 1M tokenů</b> = měsíční náklad ÷ výstupní tokeny za měsíc. Zahrnuje i zpracování promptů, proto jde vlastní stroj, pronájem a API přímo porovnat.</li>
       </ul>
       <details class="speed">
         <summary>Jak funguje kalibrace</summary>

@@ -13,7 +13,7 @@ const CURS = ['EUR', 'USD', 'GBP'];
 const CTX = [4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576];
 const GROUPS = [['all', 'Vše'], ['apple', 'Apple Mac'], ['own', 'Vlastní PC / GPU'], ['hetzner', 'Hetzner'], ['gcp', 'Google Cloud'], ['aws', 'AWS'], ['azure', 'Azure'], ['do', 'DigitalOcean'], ['ovh', 'OVHcloud'], ['api', 'Hostované API']];
 const OWNED = ['apple', 'own'], RENTED = ['hetzner', 'gcp', 'aws', 'azure', 'do', 'ovh'];
-const FIELDS = ['quant', 'ctx', 'users', 'kv', 'prompt', 'out', 'cached', 'spec', 'tpsMin', 'onlyfast', 'maxBuy', 'maxMonth', 'maxTok', 'geo', 'hours', 'util', 'amort', 'kwh', 'vat', 'eur', 'usd', 'gbp', 'tin', 'tout', 'wired', 'onlyfit'];
+const FIELDS = ['quant', 'ctx', 'users', 'kv', 'prompt', 'out', 'cached', 'spec', 'tpsMin', 'onlyfast', 'maxBuy', 'maxMonth', 'maxTok', 'geo', 'hours', 'reqs', 'amort', 'commit', 'kwh', 'vat', 'eur', 'usd', 'gbp', 'tin', 'tout', 'wired', 'onlyfit'];
 const SCEN_FIELDS = new Set(['quant', 'ctx', 'users', 'kv', 'prompt', 'out', 'cached', 'spec', 'wired']);
 const DRAW_ONLY = new Set(['onlyfit', 'onlyfast']);
 const HW_FIELDS = ['fhw', 'fhwn', 'ffast']; // "my hardware" above the model table
@@ -60,11 +60,11 @@ const scen = (ctx = wantCtx) => ({
 });
 // Typical loads. "users" are people waiting for an answer at the same moment, not the head count.
 const PRESETS = [
-  ['Osobní asistent', { ctx: 16384, users: 1, prompt: 2000, out: 500, cached: 50, tpsMin: 25 }, 'Jeden člověk, běžné dotazy a texty'],
-  ['Týmový chat', { ctx: 16384, users: 10, prompt: 3000, out: 500, cached: 50, tpsMin: 25 }, '10 lidí čeká na odpověď ve stejnou chvíli, to odpovídá zhruba stovce uživatelů'],
-  ['Kódovací agent', { ctx: 131072, users: 1, prompt: 60000, out: 1000, cached: 90, tpsMin: 60 }, 'Dlouhý kontext, většina promptu zůstává v cache mezi kroky'],
-  ['Hledání v dokumentech (RAG)', { ctx: 32768, users: 4, prompt: 12000, out: 500, cached: 10, tpsMin: 30 }, 'Dlouhé, pokaždé jiné úryvky dokumentů a krátká odpověď'],
-  ['Dávkové zpracování', { ctx: 8192, users: 32, prompt: 3000, out: 300, cached: 0, tpsMin: 5 }, 'Mnoho úloh naráz, rozhoduje celková propustnost, ne rychlost jedné odpovědi']
+  ['Osobní asistent', { ctx: 16384, users: 1, prompt: 2000, out: 500, cached: 50, tpsMin: 25, reqs: 50 }, 'Jeden člověk, běžné dotazy a texty'],
+  ['Týmový chat', { ctx: 16384, users: 10, prompt: 3000, out: 500, cached: 50, tpsMin: 25, reqs: 2000 }, '10 lidí čeká na odpověď ve stejnou chvíli, to odpovídá zhruba stovce uživatelů'],
+  ['Kódovací agent', { ctx: 131072, users: 1, prompt: 60000, out: 1000, cached: 90, tpsMin: 60, reqs: 1000 }, 'Dlouhý kontext, většina promptu zůstává v cache mezi kroky'],
+  ['Hledání v dokumentech (RAG)', { ctx: 32768, users: 4, prompt: 12000, out: 500, cached: 10, tpsMin: 30, reqs: 1000 }, 'Dlouhé, pokaždé jiné úryvky dokumentů a krátká odpověď'],
+  ['Dávkové zpracování', { ctx: 8192, users: 32, prompt: 3000, out: 300, cached: 0, tpsMin: 5, reqs: 20000 }, 'Mnoho úloh naráz, rozhoduje celková propustnost, ne rychlost jedné odpovědi']
 ];
 const showCtx = () => { const ok = [...$('ctx').options].filter(o => !o.disabled && +o.value <= wantCtx); $('ctx').value = (ok.pop() || $('ctx').options[0]).value; }; // the most the model supports
 const drawPresets = () => { $('presets').innerHTML = PRESETS.map(([n, v, t], i) => `<button type="button" class="ghost" data-i="${i}" title="${esc(t)}" aria-pressed="${Object.entries(v).every(([k, x]) => k === 'ctx' ? wantCtx === x : $(k).value === String(x))}">${esc(n)}</button>`).join(''); };
@@ -76,11 +76,23 @@ $('presets').addEventListener('click', e => {
 });
 const tpsMin = () => Math.max(1, +$('tpsMin').value || 60);
 // Cost inputs are read once per computation. Rate fields are optional: empty = current rate (CNB or web refresh).
+// Monthly volume follows from requests per day and the load above; without them it is entered in tin / tout by hand.
+const manualVol = { tin: $('tin').value, tout: $('tout').value };
+const daysOf = hours => hours >= 730 ? 30.4 : 22; // other operating hours stand for working days
+function volume() {
+  const reqs = Math.max(0, +$('reqs').value || 0), s = scen(), n = reqs * daysOf(+$('hours').value) / 1e6;
+  const v = reqs ? { tin: n * s.prompt, tout: n * s.out } : { tin: Math.max(0, +manualVol.tin || 0), tout: Math.max(0, +manualVol.tout || 0) };
+  for (const id of ['tin', 'tout']) {
+    $(id).disabled = !!reqs;
+    if (reqs) $(id).value = String(+v[id].toPrecision(3)); else if ($(id).value !== manualVol[id]) $(id).value = manualVol[id];
+  }
+  return { ...v, reqs, cached: s.cached };
+}
 function costs() {
   const rate = Object.fromEntries(CURS.map(c => [c, +$(c.toLowerCase()).value > 0 ? +$(c.toLowerCase()).value : HW.rates[c]]));
   return {
-    rate, vat: $('vat').value === '1', hours: +$('hours').value, util: clamp(+$('util').value || 30, 1, 100) / 100,
-    amort: Math.max(1, +$('amort').value || 36), kwh: Math.max(0, +$('kwh').value || 0), tin: Math.max(0, +$('tin').value || 0), tout: Math.max(0, +$('tout').value || 0)
+    rate, vat: $('vat').value === '1', hours: +$('hours').value, commit: +$('commit').value, ...volume(),
+    amort: Math.max(1, +$('amort').value || 36), kwh: Math.max(0, +$('kwh').value || 0)
   };
 }
 // Rental rate per month or hour (CZK) for the column and sorting
@@ -226,12 +238,12 @@ const overBuy = (cs, h, units = 1) => h.buy > 0 && asShown(netKc(cs, h.buy * uni
 const withinCaps = r => asShown(r.month) <= capOf('maxMonth') && asShown(r.per1M) <= capOf('maxTok');
 // One machine (or cluster) with its price
 function hwRow(h, m, q, s, mem, cs, capped) {
-  const best = pickUnits(m, q, s, mem, h, unitsOf(h), u => !capped || !overBuy(cs, h, u)), c = monthly(cs, h, best.u);
-  return { ...best, ...c, fmtOk: fmtSupported(q, h, m), per1M: best.p.fit === 'no' ? null : costPer1M(c.month, best.p.tpsAgg, cs) };
+  const best = pickUnits(m, q, s, mem, h, unitsOf(h), u => !capped || !overBuy(cs, h, u)), load = best.p.fit === 'no' ? 0 : busyShare(cs, best.p, s), c = monthly(cs, h, best.u, load);
+  return { ...best, ...c, load, fmtOk: fmtSupported(q, h, m), per1M: best.p.fit === 'no' ? null : costPer1M(c.month, cs, load) };
 }
-const apiRow = (a, cs) => ({
-  api: a, h: { id: 'api-' + a.provider + '-' + a.name, group: 'api', name: a.provider, sub: `${a.name} · ${nf(a.pin, 3)} / ${nf(a.pout, 2)} ${curSym(a.cur)} za 1M vstup / výstup`, src: a.src },
-  u: 1, p: { fit: 'ok' }, fmtOk: true, month: netKc(cs, cs.tin * a.pin + cs.tout * a.pout, a.cur, false), per1M: netKc(cs, a.pout, a.cur, false)
+const apiRow = (a, cs, month = apiPrice(cs, a)) => ({
+  api: a, h: { id: 'api-' + a.provider + '-' + a.name, group: 'api', name: a.provider, sub: `${a.name} · ${nf(a.pin, 3)} / ${nf(a.pout, 2)} ${curSym(a.cur)} za 1M vstup / výstup${a.pcache != null ? `, z cache ${nf(a.pcache, 3)}` : ''}`, src: a.src },
+  u: 1, p: { fit: 'ok' }, fmtOk: true, month, per1M: costPer1M(month, cs)
 });
 const evalHw = (m, q, s, mem, cs) => [
   ...HW.hw.filter(h => !overBuy(cs, h)).map(h => hwRow(h, m, q, s, mem, cs, true)), // a single machine over the budget is out
@@ -257,6 +269,8 @@ const usable = r => !r.api && runs(r);                     // speed is meaningfu
 const fitRank = r => r.api ? 0 : !r.fmtOk ? 3 : r.p.fit === 'ok' ? (r.u > 1 ? 1 : 0) : r.p.fit === 'queue' ? 1.5 : r.p.fit === 'off' ? 2 : 4;
 // speed vs. the user's target: s4 = meets it (optimal), s2 = at least 40 %, s1 = less
 const speedCls = t => t >= tpsMin() ? 's4' : t >= tpsMin() * 0.4 ? 's2' : 's1';
+const enough = r => r.api || r.load <= 1;                   // delivers the monthly volume
+const loadTxt = r => r.api || !usable(r) ? '' : enough(r) ? `<div class="sub load">vytížení ${nf(r.load * 100, r.load < 0.1 ? 1 : 0)} %</div>` : `<div class="sub load s1" title="Zadaný měsíční objem by potřeboval ${nf(Math.ceil(r.load))}× víc strojů">objem nezvládne, potřeba ${nf(Math.ceil(r.load))}×</div>`;
 const fast = r => usable(r) && r.p.tps1 >= tpsMin();
 // meter: full width = 1.5× the target, tick = the target
 const meter = t => `<span class="mt ${speedCls(t)}" title="${nf(t, 0)} z požadovaných ${nf(tpsMin(), 0)} tok/s"><i style="width:${Math.min(100, t / tpsMin() / 1.5 * 100).toFixed(1)}%"></i><b></b></span>`;
@@ -303,8 +317,9 @@ function compute() {
   const all = evalHw(m, q, s, mem, cs);
   rows = all.filter(withinCaps).sort((a, b) => fitRank(a) - fitRank(b) || a.month - b.month);
   const cheapest = (g, test) => rows.filter(r => g.includes(r.h.group) && geoMatch(r) && test(r)).sort((a, b) => a.month - b.month)[0];
-  // prefer hardware meeting the target speed, then a single machine over a cluster
-  const bestOf = g => cheapest(g, r => fast(r) && fitsVram(r) && r.u === 1) || cheapest(g, r => fast(r) && fitsVram(r)) || cheapest(g, r => fitsVram(r) && r.u === 1) || cheapest(g, fitsVram) || cheapest(g, runs);
+  // machines that deliver the monthly volume first; among them prefer the target speed, then a single machine over a cluster
+  const pick = (g, vol) => cheapest(g, r => vol(r) && fast(r) && fitsVram(r) && r.u === 1) || cheapest(g, r => vol(r) && fast(r) && fitsVram(r)) || cheapest(g, r => vol(r) && fitsVram(r) && r.u === 1) || cheapest(g, r => vol(r) && fitsVram(r)) || cheapest(g, r => vol(r) && runs(r));
+  const bestOf = g => pick(g, enough) || pick(g, () => true);
   const recs = [
     ['Nejlevnější vlastní', bestOf(OWNED)],
     ['Nejlevnější pronájem', bestOf(RENTED)],
@@ -351,16 +366,75 @@ function drawPayback() {
   const { recs, cs } = calc, by = k => recs.find(r => r[0] === k)?.[1], own = by('Nejlevnější vlastní'), rent = by('Nejlevnější pronájem'), api = by('Hostované API');
   const out = [];
   if (own && usable(own)) {
-    const power = own.month - own.buy / cs.amort, name = r => `${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}`;
+    const power = own.power, name = r => `${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}`;
     const months = alt => alt.month > power ? own.buy / (alt.month - power) : Infinity;
     const span = n => n < 1 ? 'za méně než měsíc' : n <= 120 ? `za ${nf(n, n < 10 ? 1 : 0)} měsíce`.replace(/^za ([\d\s]+) měsíce$/, 'za $1 měsíců') : 'prakticky nikdy (víc než 10 let)';
     if (rent) out.push(`<li><b>Proti pronájmu</b> ${name(rent)} (${kc(rent.month)} / měs.) se ${name(own)} za ${kc(own.buy)} zaplatí <b>${span(months(rent))}</b>.${own.p.tps1 < rent.p.tps1 * 0.5 ? ` Pronájem je ale výrazně rychlejší (${nf(rent.p.tps1, 0)} proti ${nf(own.p.tps1, 0)} tok/s).` : ''}</li>`);
-    if (api && api.month > 0) out.push(`<li><b>Proti API</b> ${esc(api.h.name)} (${kc(api.month)} / měs. při ${nf(cs.tin)} + ${nf(cs.tout)} mil. tokenů) se zaplatí <b>${span(months(api))}</b>. Měsíční náklady se vyrovnají zhruba při ${nf(own.month / api.month, 1)}násobku zadaného objemu.</li>`);
-    const capacity = own.p.tpsGen * 3600 * cs.hours / 1e6, load = (cs.tout / capacity) + cs.tin * 1e6 * own.p.ttft / calc.s.prompt / (own.p.copies || 1) / (3600 * cs.hours);
-    if (cs.tin + cs.tout > 0) out.push(`<li><b>Kapacita:</b> zadaný objem (${nf(cs.tin)} mil. vstup, ${nf(cs.tout)} mil. výstup) vytíží ${name(own)} na ${nf(load * 100, 0)} % doby provozu${load > 1 ? ', <b>nestačí tedy</b>: potřebujete rychlejší stroj, víc strojů nebo API' : ''}.</li>`);
+    if (api && api.month > 0) out.push(`<li><b>Proti API</b> ${esc(api.h.name)} (${kc(api.month)} / měs.) se zaplatí <b>${span(months(api))}</b>. </li>`);
+    const load = own.load;
+    if (cs.tin + cs.tout > 0) out.push(`<li><b>Kapacita:</b> zadaný objem (${cs.reqs ? `${nf(cs.reqs)} dotazů denně, ` : ''}${nf(cs.tin, cs.tin < 10 ? 1 : 0)} mil. tokenů vstup, ${nf(cs.tout, cs.tout < 10 ? 1 : 0)} mil. výstup za měsíc) vytíží ${name(own)} na ${nf(load * 100, 0)} % doby provozu${load > 1 ? ', <b>nestačí tedy</b>: potřebujete rychlejší stroj, víc strojů nebo API' : ''}.</li>`);
   }
+  drawCostChart([['Vlastní stroj', own], ['Pronájem', rent], ['API', api]].filter(([, r]) => r && (r.api || usable(r))));
   $('payback').innerHTML = out.length ? `<h3>Kdy se vyplatí vlastní hardware</h3><ul class="req">${out.join('')}</ul>` : '';
 }
+
+// Monthly cost by volume: at which load the owned machine beats renting and the API. Log scales, the entered volume is k = 1.
+const SERIES = { 'Vlastní stroj': 'var(--s1)', Pronájem: 'var(--s2)', API: 'var(--s3)' };
+let chart = null;
+function drawCostChart(series) {
+  const box = $('costChart'), { cs } = calc;
+  box.hidden = $('costBox').hidden = series.length < 2 || !(cs.tout > 0);
+  if (box.hidden) { chart = null; return; }
+  const unit = cs.reqs ? { v: cs.reqs, name: 'dotazů denně' } : { v: cs.tout, name: 'mil. výstupních tokenů měsíčně' };
+  const ks = Array.from({ length: 161 }, (_, i) => 10 ** (-2 + i / 40)); // 0.01 to 100 times the entered volume
+  const at = ([name, r]) => ({ name, r, color: SERIES[name], y: ks.map(k => costAt(cs, r, k)) });
+  const S = series.map(at), W = Math.max(300, box.clientWidth), H = 300, M = { l: 64, r: 14, t: 14, b: 44 };
+  const all = S.flatMap(x => x.y).filter(v => v > 0), y0 = Math.floor(Math.log10(Math.max(1, Math.min(...all)))), y1 = Math.ceil(Math.log10(Math.max(...all)));
+  const X = k => M.l + (Math.log10(k) + 2) / 4 * (W - M.l - M.r), Y = v => H - M.b - (Math.log10(Math.max(v, 10 ** y0)) - y0) / (y1 - y0) * (H - M.t - M.b);
+  const num = v => nf(v, v < 1 ? 2 : v < 10 ? 1 : 0), round = v => +v.toPrecision(2);
+  const yt = Array.from({ length: y1 - y0 + 1 }, (_, i) => 10 ** (y0 + i)), xt = [0.01, 0.1, 1, 10, 100];
+  // first volume from which the owned machine is cheaper than the other one
+  const own = S.find(x => x.name === 'Vlastní stroj'), cross = own ? S.filter(x => x !== own).map(o => ({ o, i: ks.findIndex((_, i) => own.y[i] <= o.y[i]) })) : [];
+  const marks = cross.filter(c => c.i > 0).map(c => `<circle cx="${X(ks[c.i])}" cy="${Y(own.y[c.i])}" r="5" fill="var(--bg)" stroke="${c.o.color}" stroke-width="2.5"/>`).join('');
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" tabindex="0" role="img" aria-label="Měsíční náklady podle objemu, hodnoty jsou v tabulce pod grafem">
+    ${yt.map(v => `<line x1="${M.l}" x2="${W - M.r}" y1="${Y(v)}" y2="${Y(v)}" class="grid"/><text x="${M.l - 8}" y="${Y(v) + 4}" text-anchor="end">${v >= 1e6 ? nf(v / 1e6) + ' mil.' : nf(v)}</text>`).join('')}
+    ${xt.map(k => `<text x="${X(k)}" y="${H - M.b + 18}" text-anchor="${k === 0.01 ? 'start' : k === 100 ? 'end' : 'middle'}">${num(round(unit.v * k))}</text>`).join('')}
+    <text x="${(W + M.l) / 2}" y="${H - 6}" text-anchor="middle">${unit.name}</text>
+    <line x1="${X(1)}" x2="${X(1)}" y1="${M.t}" y2="${H - M.b}" class="now"/><text x="${X(1) + 6}" y="${M.t + 10}">vaše zátěž</text>
+    ${S.map(x => `<path d="${x.y.map((v, i) => `${i ? 'L' : 'M'}${X(ks[i]).toFixed(1)} ${Y(v).toFixed(1)}`).join('')}" fill="none" stroke="${x.color}" stroke-width="2" stroke-linejoin="round"/>`).join('')}
+    ${marks}<line class="cross" y1="${M.t}" y2="${H - M.b}" hidden/></svg><div class="tip" hidden></div>`;
+  const label = x => `${x.name}: ${x.r.u > 1 ? x.r.u + '× ' : ''}${x.r.h.name}`;
+  $('costKeys').innerHTML = S.map(x => `<span><i style="background:${x.color}"></i>${esc(label(x))}</span>`).join('');
+  $('costTxt').textContent = cross.map(({ o, i }) => {
+    const [who, than] = o.name === 'API' ? ['API', 'než API'] : ['Pronájem', 'než pronájem'];
+    return i < 0 ? `${who} vychází levněji než vlastní stroj v celém zobrazeném rozsahu.` : i === 0 ? `Vlastní stroj je levnější ${than} v celém zobrazeném rozsahu.` : `Vlastní stroj je levnější ${than} zhruba od ${num(round(unit.v * ks[i]))} ${unit.name}.`;
+  }).join(' ');
+  const rowsK = [0.01, 0.1, 0.3, 1, 3, 10, 100];
+  $('costTable').innerHTML = `<thead><tr><th class="r">${unit.name}</th>${S.map(x => `<th class="r">${esc(x.name)}</th>`).join('')}</tr></thead><tbody>${rowsK.map(k => `<tr><td class="r">${num(round(unit.v * k))}</td>${S.map(x => `<td class="r">${kc(costAt(cs, x.r, k))}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  chart = { S, ks, X, unit, W, num, round, i: 80 };
+}
+function chartTip(i) {
+  const line = $('costChart').querySelector('.cross'), tip = $('costChart').querySelector('.tip');
+  if (!chart || !line) return;
+  if (i == null) { line.setAttribute('hidden', ''); tip.hidden = true; return; }
+  chart.i = i = clamp(i, 0, chart.ks.length - 1);
+  const x = chart.X(chart.ks[i]);
+  line.removeAttribute('hidden'); line.setAttribute('x1', x); line.setAttribute('x2', x);
+  tip.innerHTML = `<div>${chart.num(chart.round(chart.unit.v * chart.ks[i]))} ${chart.unit.name}</div>${chart.S.map(s => `<div><i style="background:${s.color}"></i><b>${kc(s.y[i])}</b> ${esc(s.name)}</div>`).join('')}`;
+  tip.hidden = false;
+  tip.style.left = clamp(x + 12, 0, chart.W - tip.offsetWidth - 4) + 'px';
+}
+$('costChart').addEventListener('pointermove', e => {
+  const svg = e.target.closest('svg'); if (!svg || !chart) return;
+  const x = (e.clientX - svg.getBoundingClientRect().left) * chart.W / svg.getBoundingClientRect().width;
+  chartTip(chart.ks.reduce((b, k, i) => Math.abs(chart.X(k) - x) < Math.abs(chart.X(chart.ks[b]) - x) ? i : b, 0));
+});
+$('costChart').addEventListener('pointerleave', () => chartTip(null));
+$('costChart').addEventListener('focusin', () => chartTip(80));
+$('costChart').addEventListener('focusout', () => chartTip(null));
+$('costChart').addEventListener('keydown', e => { const d = { ArrowLeft: -4, ArrowRight: 4 }[e.key]; if (d && chart) { e.preventDefault(); chartTip(chart.i + d); } });
+let chartW = 0;
+new ResizeObserver(() => { const w = $('costBox').clientWidth; if (calc && w && Math.abs(w - chartW) > 1) { chartW = w; drawPayback(); } }).observe($('costBox').parentElement);
 
 function draw() {
   if (!calc) return;
@@ -385,7 +459,7 @@ function draw() {
       usable(r) ? `<span title="${r.p.rangeAgg ? 'obvyklé rozmezí ' + rangeTxt(r.p.rangeAgg) : 'neověřeno'}">${nf(r.p.tpsAgg, 0)}</span>` + (s.users > 1 ? `<div class="sub">${perUserTxt(r)} na uživ.</div>` : '') : '–',
       // cluster: show the total and the per-machine breakdown so the multiplication is visible
       r.buy ? kc(r.buy) + (r.u > 1 ? `<div class="sub">${r.u}× ${kc(r.buy / r.u)}</div>` : '') : rr ? kc(rr.v) + rr.unit + (r.u > 1 ? `<div class="sub">${r.u}× ${kc(rr.v / r.u)}${rr.unit}</div>` : '') : '–',
-      `<b>${kc(r.month)}</b>`,
+      `<b>${kc(r.month)}</b>${r.committed ? `<div class="sub">závazek ${r.committed === 1 ? '1 rok' : r.committed + ' roky'}</div>` : ''}${loadTxt(r)}`,
       r.per1M == null ? '–' : kc(r.per1M)
     ];
     return `<tr data-id="${esc(h.id)}" class="${h.id === selHw ? 'sel' : ''}">${cells.map((c, i) => `<td class="${COLS[i][2]}" data-l="${L[i]}">${c}</td>`).join('')}</tr>`;
@@ -393,7 +467,7 @@ function draw() {
   const capTxt = isFinite(maxBuy()) ? `Vlastní HW dražší než ${kc(maxBuy())} je skrytý (${HW.hw.filter(h => overBuy(cs, h)).length} položek). ` : '';
   const costTxt = calc.capped ? `Kvůli stropu měsíční ceny nebo ceny za 1M tokenů je skryto ${nf(calc.capped)} položek. ` : '';
   const mine = myHw(), mineTxt = !mine ? '' : !rows.some(r => r.h.id === mine.id) ? `Váš stroj ${mine.name} skrývají cenové stropy. ` : (mine.maxUnits || 1) > unitsOf(mine) ? `U stroje ${mine.name} se počítá nejvýš s počtem ${unitsOf(mine)} ks podle pole Můj hardware. ` : '';
-  $('hwFoot').textContent = mineTxt + capTxt + costTxt + `Ceny ${cs.vat ? 's DPH' : 'bez DPH'} v Kč, kurz ${HW.rates.date}: 1 € = ${nf(cs.rate.EUR, 3)} Kč, 1 $ = ${nf(cs.rate.USD, 3)} Kč. U API je Kč / 1M cena výstupních tokenů. Rychlosti jsou odhad pro generování při kontextu zaplněném z poloviny; rozmezí pod nimi pokrylo 80 % publikovaných měření na podobných strojích, při výběru proto počítejte spíš s jeho dolní hranicí; „1. token“ je čas zpracování promptu o ${nf(s.prompt)} tokenech${s.cached ? ` (${nf(s.cached * 100)} % z cache)` : ''} pro jeden požadavek, „nápor“ platí, když pošlou prompt všichni naráz. „Celkem“ je trvalá propustnost všech uživatelů včetně zpracování jejich promptů při odpovědích o ${nf(s.out)} tokenech.${s.spec ? ' Rychlosti zahrnují obvyklý zisk ze spekulativního dekódování.' : ''}` +
+  $('hwFoot').textContent = mineTxt + capTxt + costTxt + `Ceny ${cs.vat ? 's DPH' : 'bez DPH'} v Kč, kurz ${HW.rates.date}: 1 € = ${nf(cs.rate.EUR, 3)} Kč, 1 $ = ${nf(cs.rate.USD, 3)} Kč. Kč / 1M je měsíční náklad vydělený zadaným objemem výstupních tokenů, zahrnuje tedy i prompty. Rychlosti jsou odhad pro generování při kontextu zaplněném z poloviny; rozmezí pod nimi pokrylo 80 % publikovaných měření na podobných strojích, při výběru proto počítejte spíš s jeho dolní hranicí; „1. token“ je čas zpracování promptu o ${nf(s.prompt)} tokenech${s.cached ? ` (${nf(s.cached * 100)} % z cache)` : ''} pro jeden požadavek, „nápor“ platí, když pošlou prompt všichni naráz. „Celkem“ je trvalá propustnost všech uživatelů včetně zpracování jejich promptů při odpovědích o ${nf(s.out)} tokenech.${s.spec ? ' Rychlosti zahrnují obvyklý zisk ze spekulativního dekódování.' : ''}` +
     (!calc.q.vllm && s.users >= 4 ? ' Zvolená kvantizace běží na llama.cpp nebo MLX. Na kartách NVIDIA a AMD Instinct zvládne víc uživatelů lépe vLLM: zvolte FP8, NVFP4 nebo AWQ.' : '');
   renderSw();
 }
@@ -567,7 +641,7 @@ function sources() {
 const NO_PERSIST = new Set(['q', 'mid', 'pcfg', 'papi', 'shareLink']);
 const persistable = () => [...document.querySelectorAll('input[id], select[id]')].filter(e => !NO_PERSIST.has(e.id) && !/hidden|file|password/.test(e.type));
 let restoring = false;
-const readInput = e => e.type === 'checkbox' ? e.checked : e.id === 'ctx' ? String(wantCtx) : e.value;
+const readInput = e => e.type === 'checkbox' ? e.checked : e.id === 'ctx' ? String(wantCtx) : e.id in manualVol ? manualVol[e.id] : e.value;
 function saveInputs() { if (!restoring) store.set('inputs', Object.fromEntries(persistable().map(e => [e.id, readInput(e)]))); }
 function restoreInputs(saved) {
   if (!saved || typeof saved !== 'object') return;
@@ -580,10 +654,14 @@ function restoreInputs(saved) {
     else if (typeof v === 'string' && (e.tagName !== 'SELECT' || [...e.options].some(o => o.value === v && !o.disabled))) e.value = v;
   }
   wantCtx = +$('ctx').value;
+  for (const id in manualVol) if (typeof saved[id] === 'string') manualVol[id] = saved[id];
+  // settings from the time before requests per day: a volume entered by hand stays in force
+  if (!('reqs' in saved) && Object.keys(manualVol).some(id => id in saved && saved[id] !== DEFAULTS[id])) $('reqs').value = '';
   restoring = false;
 }
 addEventListener('input', e => {
   if (e.target?.id === 'ctx') wantCtx = +e.target.value;
+  if (e.target?.id in manualVol) manualVol[e.target.id] = e.target.value;
   if (e.target?.id && !NO_PERSIST.has(e.target.id)) saveInputs();
 }, true);
 
@@ -897,8 +975,9 @@ function drawCompare() {
     ['Propustnost celkem', run(r => r.p.tpsAgg), 1, r => usable(r) ? `${nf(r.p.tpsAgg, 0)} tok/s${s.users > 1 ? `<div class="sub">${perUserTxt(r)} na uživ.</div>` : ''}` : '–'],
     ['Čekání na 1. token', run(r => r.p.ttft), -1, r => usable(r) ? ttftTxt(r.p.ttft) + (s.users > 1 ? `<div class="sub">nápor ${ttftTxt(r.p.ttftMax)}</div>` : '') : '–'],
     ['Pořízení / sazba', null, 0, r => r.buy ? kc(r.buy) : r.h.rent ? kc(rentRate(cs, r.h, r.u).v) + rentRate(cs, r.h, r.u).unit : '–'],
-    ['Kč / měsíc', r => r.api || runs(r) ? r.month : null, -1, r => kc(r.month) + (r.api ? '<div class="sub">při zadaném objemu tokenů</div>' : '')],
-    ['Kč / 1M tokenů', r => r.api || runs(r) ? r.per1M : null, -1, r => r.per1M == null ? '–' : kc(r.per1M) + (r.api ? '<div class="sub">jen výstup</div>' : '')],
+    ['Kč / měsíc', r => r.api || runs(r) ? r.month : null, -1, r => kc(r.month) + (r.committed ? `<div class="sub">závazek ${r.committed === 1 ? '1 rok' : r.committed + ' roky'}</div>` : '')],
+    ['Vytížení', run(r => r.load), 0, r => usable(r) ? (enough(r) ? nf(r.load * 100, r.load < 0.1 ? 1 : 0) + ' %' : loadTxt(r)) : '–'],
+    ['Kč / 1M tokenů', r => r.api || runs(r) ? r.per1M : null, -1, r => r.per1M == null ? '–' : kc(r.per1M)],
     ...benchDefs().map(b => [b.name, r => bval(r.e, b.key), 1, r => { const v = bval(r.e, b.key); return v == null ? '–' : nf(v, b.dec ?? 1); }]),
     ['Max. kontext modelu', null, 0, r => `${nf(r.m.maxCtx / 1024)}k${r.m.maxCtx < s.ctx ? '<div class="sub">méně než zadaná zátěž</div>' : ''}`],
     ['Licence modelu', null, 0, r => esc(r.e.meta?.license || 'neuvedena')]
@@ -986,7 +1065,8 @@ const snapshot = () => Object.fromEntries(MINE.map(k => [k, store.get(k)]));
 // Shows settings from a link. Returns the model entry to select, or null to continue with the stored one.
 async function applyShared(sh) {
   if (!store.get('mine')) store.set('mine', snapshot());
-  restoreInputs({ ...DEFAULTS, ...sh.inputs }); saveInputs();
+  const old = !('reqs' in sh.inputs) && ('tin' in sh.inputs || 'tout' in sh.inputs); // a link made before requests per day
+  restoreInputs({ ...DEFAULTS, ...sh.inputs, ...(old ? { reqs: '' } : {}) }); saveInputs();
   setGroups(sh.groups || []); store.set('groups', [...groups]);
   let entry = sh.entry ? addEntry(sh.entry) : CAT.find(x => x.id === sh.model) || null, text = 'Zobrazuje se nastavení ze sdíleného odkazu.';
   if (sh.model && !entry) {

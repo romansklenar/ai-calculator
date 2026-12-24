@@ -408,24 +408,35 @@ function bestQuant(m, s, h, target, max = h.maxUnits || 1) {
     || pick(r => r.p.fit === 'queue', r => r.p.active) || pick(good, speed) || pick(() => true, size) || null;
 }
 
-// ---- Prices and costs (cs = cost inputs: rate, vat, hours, util, amort, kwh) ----
+// ---- Prices and costs ----
+// cs = cost inputs: rate, vat, hours (operation per month), amort (months), kwh, tin / tout (million input / output tokens per month),
+// cached (share of the prompt in cache), commit (years of commitment for rented machines, 0 = none)
 const VAT = 1.21;
 // Convert to CZK with or without VAT as selected. incl = the data price includes VAT (Apple, shops), otherwise it excludes it (cloud, API).
 const netKc = (cs, amount, cur, incl) => amount * (cur === 'CZK' ? 1 : cs.rate[cur]) * (incl === cs.vat ? 1 : incl ? 1 / VAT : VAT);
-// Purchase and monthly cost: owned = depreciation + electricity, rental = monthly fee or hourly rate (whichever is cheaper) + setup fee
-function monthly(cs, h, units) {
+// Share of the operating hours a machine is busy with the monthly volume; over 1 = it cannot deliver it. s.prompt = tokens of one prompt.
+const busyShare = (cs, p, s) => (cs.tout * 1e6 / p.tpsGen + cs.tin * 1e6 * p.ttft / s.prompt / (p.copies || 1)) / (cs.hours * 3600);
+// Purchase and monthly cost: owned = depreciation + electricity (full power while busy, idle power otherwise),
+// rental = monthly fee or hourly rate + setup fee, or the price with a commitment when it is chosen and cheaper (paid also when switched off)
+function monthly(cs, h, units, load = 1) {
   if (h.buy) {
-    const buy = netKc(cs, h.buy, 'CZK', h.buyVat) * units;
-    const power = netKc(cs, h.watt * units * cs.hours / 1000 * cs.kwh, 'CZK', true);
-    return { buy, month: buy / cs.amort + power };
+    const buy = netKc(cs, h.buy, 'CZK', h.buyVat) * units, idle = h.idle ?? h.watt;
+    const power = netKc(cs, (idle + (h.watt - idle) * Math.min(1, load)) * units * cs.hours / 1000 * cs.kwh, 'CZK', true);
+    return { buy, power, month: buy / cs.amort + power };
   }
-  if (h.rent.month) {
-    const m = Math.min(h.rent.month, h.rent.hour ? h.rent.hour * cs.hours : Infinity);
-    return { month: netKc(cs, (m + (h.rent.setup || 0) / cs.amort) * units, h.rent.cur, false) };
-  }
-  return { month: netKc(cs, h.rent.hour * cs.hours * units, h.rent.cur, false) };
+  const r = h.rent, free = Math.min(r.month ?? Infinity, r.hour ? r.hour * cs.hours : Infinity) + (r.setup || 0) / cs.amort;
+  const bound = cs.commit && r['c' + cs.commit] || Infinity; // CZK conversion below; c1, c3 = monthly price with a 1- or 3-year commitment
+  return { month: netKc(cs, Math.min(free, bound) * units, r.cur, false), ...(bound < free ? { committed: cs.commit } : {}) };
 }
-// Cost of 1M generated tokens at the given total throughput and utilization
-const costPer1M = (month, tpsAgg, cs) => month / (tpsAgg * 3600 * cs.hours * cs.util / 1e6);
+// Hosted API: cached input is billed at its own price where the provider publishes one
+const apiPrice = (cs, a) => netKc(cs, cs.tin * (a.pin * (1 - (cs.cached || 0)) + (a.pcache ?? a.pin) * (cs.cached || 0)) + cs.tout * a.pout, a.cur, false);
+// Cost of 1M output tokens including the prompts belonging to them; an overloaded machine delivers only a part of the volume
+const costPer1M = (month, cs, load = 0) => cs.tout > 0 ? month / (cs.tout / Math.max(1, load)) : null;
+// Monthly cost when the volume is k times the entered one: API grows with it, machines are added when the volume needs them
+function costAt(cs, r, k) {
+  if (r.api) return r.month * k;
+  const n = Math.max(1, Math.ceil(r.load * k - 1e-9));
+  return monthly(cs, r.h, r.u * n, r.load * k / n).month;
+}
 
-if (typeof module !== 'undefined') module.exports = { fmtSupported, kvScen, pickUnits, quantChoices, bestQuant, trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, attnFlops, maxUsers, engineOf, specBoost, CAL, setCal, hwClass, netKc, monthly, costPer1M };
+if (typeof module !== 'undefined') module.exports = { fmtSupported, kvScen, pickUnits, quantChoices, bestQuant, trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, attnFlops, maxUsers, engineOf, specBoost, CAL, setCal, hwClass, netKc, busyShare, monthly, apiPrice, costPer1M, costAt };

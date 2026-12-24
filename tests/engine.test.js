@@ -134,7 +134,7 @@ test('a model with bad data is recognized', () => {
 });
 
 test('costs: VAT, exchange rate, depreciation, electricity', () => {
-  const cs = { rate: { EUR: 25, USD: 20 }, vat: false, hours: 730, util: 0.5, amort: 36, kwh: 6 };
+  const cs = { rate: { EUR: 25, USD: 20 }, vat: false, hours: 730, amort: 36, kwh: 6, tin: 100, tout: 10, cached: 0 };
   // 121 000 CZK incl. VAT = 100 000 net; 100 W · 730 h · 6 CZK / 1.21
   const own = { buy: 121000, buyVat: true, watt: 100 };
   near(E.monthly(cs, own, 1).buy, 100000, 1e-9, 'net purchase');
@@ -145,8 +145,32 @@ test('costs: VAT, exchange rate, depreciation, electricity', () => {
   // the monthly fee applies only when it is cheaper than the hourly rate; setup is spread over the depreciation period
   near(E.monthly(cs, { rent: { month: 360, setup: 36, hour: 1, cur: 'EUR' } }, 1).month, 361 * 25, 1e-9, 'monthly fee');
   near(E.monthly({ ...cs, hours: 40 }, { rent: { month: 360, setup: 36, hour: 1, cur: 'EUR' } }, 1).month, 41 * 25, 1e-9, 'hourly is cheaper');
-  // 100 tok/s · 730 h · 50 % = 131.4M tokens
-  near(E.costPer1M(13140, 100, cs), 100, 1e-9, 'cost per 1M tokens');
+  // half busy: (20 + (100 - 20) / 2) W = 60 W; overloaded machines run at full power
+  near(E.monthly(cs, { ...own, idle: 20 }, 1, 0.5).power, 0.06 * 730 * 6 / 1.21, 1e-9, 'idle and busy power');
+  near(E.monthly(cs, { ...own, idle: 20 }, 1, 3).power, 0.1 * 730 * 6 / 1.21, 1e-9, 'power is capped');
+  // a commitment is used when chosen and cheaper, also for machines that run only part of the month
+  const r = { rent: { hour: 2, c1: 1000, cur: 'USD' } };
+  assert.deepEqual(E.monthly({ ...cs, commit: 1 }, r, 2), { month: 2 * 1000 * 20, committed: 1 });
+  assert.deepEqual(E.monthly({ ...cs, commit: 1, hours: 40 }, r, 1), { month: 2 * 40 * 20 });
+  assert.deepEqual(E.monthly({ ...cs, commit: 3 }, r, 1), { month: 2 * 730 * 20 }, 'no 3-year price');
+  near(E.costPer1M(1000, cs), 100, 1e-9, 'cost per 1M output tokens');
+  near(E.costPer1M(1000, cs, 2), 200, 1e-9, 'an overloaded machine delivers half of them');
+});
+
+test('volume: busy share, cached API input, cost by volume', () => {
+  const cs = { rate: { EUR: 25, USD: 20 }, vat: false, hours: 100, amort: 36, kwh: 6, tin: 36, tout: 3.6, cached: 0 };
+  // 3.6M tokens at 100 tok/s = 10 h; 36M input tokens = 9 000 prompts of 4 000 tokens, 4 s each = 10 h; together 20 of 100 hours
+  const p = { tpsGen: 100, ttft: 4 }, s = { prompt: 4000 };
+  near(E.busyShare(cs, p, s), 0.2, 1e-9, 'busy share');
+  near(E.busyShare(cs, { ...p, copies: 2 }, s), 0.15, 1e-9, 'copies process prompts in parallel');
+  const api = { pin: 1, pout: 5, pcache: 0.1, cur: 'USD' };
+  near(E.apiPrice(cs, api), (36 + 18) * 20, 1e-9, 'API without cache');
+  near(E.apiPrice({ ...cs, cached: 0.9 }, api), (3.6 + 3.24 + 18) * 20, 1e-9, '90 % of the input from cache');
+  near(E.apiPrice({ ...cs, cached: 0.9 }, { ...api, pcache: undefined }), (36 + 18) * 20, 1e-9, 'no cache price published');
+  // five times the volume just fits, a little more needs a second machine
+  const h = { rent: { hour: 1, cur: 'USD' } }, row = { h, u: 1, load: 0.2 };
+  assert.deepEqual([1, 5, 5.1].map(k => E.costAt(cs, row, k)), [2000, 2000, 4000]);
+  assert.equal(E.costAt(cs, { api, month: 100 }, 3), 300);
 });
 
 test('hardware data are complete', () => {
