@@ -109,7 +109,7 @@ function normalize(c, st, id, ov) {
   if (loop) notes.push(`Smyčková architektura: ${c.loop_layers} vrstev se pro každý token počítá ${c.loop_cycles}×, celkem ${L + loop} průchodů místo ${L}. Paměť na váhy se tím nemění, generování i zpracování promptu je pomalejší.`);
 
   // KV cache: elements per token per layer
-  const mla = num(c.kv_lora_rank) > 0;
+  const mla = num(c.kv_lora_rank) > 0, dsa = num(c.index_topk) > 0;
   let kvFull, kvSlide;
   if (mla) {
     kvFull = c.kv_lora_rank + (c.qk_rope_head_dim || 0) + (c.index_topk ? (c.index_head_dim || 128) / 2 : 0);
@@ -169,7 +169,7 @@ function normalize(c, st, id, ov) {
   const dtype = c.quantization_config?.quant_method ? c.quantization_config.quant_method.toUpperCase() : (c.torch_dtype || c.dtype || 'bfloat16');
 
   return {
-    id, L, h, nH, nKV, hd, E, k, shared, mi, moeL, full, slide, lin, linKind, win, loop, loopWin, mla, kvFull, kvSlide, compress,
+    id, L, h, nH, nKV, hd, E, k, shared, mi, moeL, full, slide, lin, linKind, win, loop, loopWin, mla, dsa, kvFull, kvSlide, compress,
     linState, total, active, activeIn, activeSrc, ngram: ngram < total ? ngram : 0, fileSize, maxCtx, dtype, notes,
     vision: !!c.vision_config, audio: !!c.audio_config, tv: c.transformers_version || null, type: c.model_type || '?'
   };
@@ -252,16 +252,17 @@ function memory(m, q, s) {
 // Calibration per software and hardware class: vllm = vLLM / SGLang / TensorRT-LLM on discrete GPUs, the others = llama.cpp / MLX.
 // Time of one decode step for N concurrent users (all terms add up):
 //   weights read / (bw · eff) + layers · lay + MoE layers · moeLay + linear-attention layers · linLay + MLA layers · mlaLay
+//   + sparse-attention layers · dsaLay
 //   + N · [KV / (bw · kvEff) + attention FLOPs / (tf · attD) + 2 · active / (tf · tok)] + synchronization between GPUs
 // Weights read = active + phi · inactive experts touched by the N users, 1 − (1 − k/E)^(N^beta).
-// Prompt processing per token: 2 · active / (tf · fl [· moeF]) + attention FLOPs at the average depth / (tf · attE)
+// Prompt processing per token: 2 · active / (tf · fl [· moeF]) + attention FLOPs at the average depth [· mlaE] / (tf · attE)
 // Defaults; scripts/calibrate.js writes fitted values to data/calibration.json and the build embeds them in hardware.json (setCal).
-const BASE = { eff: 0.8, lay: 0.05, kvEff: 0.85, attD: 0.055, moeLay: 0.03, linLay: 0.01, mlaLay: 0.01, phi: 0.6, tok: 1, fl: 0.45, moeF: 0.35, attE: 0.12 };
+const BASE = { eff: 0.8, lay: 0.05, kvEff: 0.85, attD: 0.055, moeLay: 0.03, linLay: 0.01, mlaLay: 0.01, dsaLay: 0, phi: 0.6, tok: 1, fl: 0.45, moeF: 0.35, attE: 0.12, mlaE: 1 };
 const CAL = {
   gpu: { ...BASE }, unified: { ...BASE }, unifiedAmd: { ...BASE }, apple: { ...BASE }, tpu: { ...BASE, eff: 0.6 },
   // GPU synchronization: nv/pcie = ms per layer, nvN/pcieN = ms per layer and user, tpC = compute efficiency per doubling of GPUs,
-  // amdMoe = relative MoE speed of AMD MI300-class cards
-  vllm: { ...BASE, attD: 0.65, tok: 1.5, fl: 1, attE: 1.4, nv: 0.026, pcie: 0.055, nvN: 0.00025, pcieN: 0.0126, tpC: 0.8, amdMoe: 0.24 },
+  // tpP = the same for prompts, amdMoe = relative MoE speed of AMD MI300-class cards, amdNew = relative speed of MI350X / MI355X
+  vllm: { ...BASE, attD: 0.65, tok: 1.5, fl: 1, attE: 1.4, nv: 0.026, pcie: 0.055, nvN: 0.00025, pcieN: 0.0126, tpC: 0.8, amdMoe: 0.24, amdNew: 1, tpP: 1 },
   beta: 0.95, ppEff: 0.8, cpuEff: 0.55
 };
 function setCal(c) { for (const [k, v] of Object.entries(c || {})) if (k in CAL) CAL[k] = typeof v === 'object' ? { ...CAL[k], ...v } : v; }
@@ -334,14 +335,14 @@ function perfSplit(m, q, s, mem, hw, units) {
   const c = engine === 'vllm' ? V : CAL[hwClass(hw)];
   const moe = m.E > 0 && m.k > 0, split = engine === 'vllm' || hw.kind === 'tpu' || hw.kind === 'npu';
   // vLLM splits every layer across the GPUs (tensor parallel); llama.cpp puts whole layers on them, so they work one after another
-  const amd = engine === 'vllm' && moe && hw.vendor === 'amd' && hw.bw / n < 7000 ? V.amdMoe : 1;
+  const amd = engine !== 'vllm' || hw.vendor !== 'amd' ? 1 : hw.bw / n >= 7000 ? V.amdNew : moe ? V.amdMoe : 1;
   const bw = hw.bw * 1e9 * amd / (split ? 1 : n) * clusterSpeed(q, hw, units);
   const tf = (hw.tf || 10) * 1e12 * amd * (split ? V.tpC ** Math.log2(n) : 1 / n) * Math.max(1, clusterSpeed(q, hw, units));
   const cbw = (hw.cpubw || 60) * 1e9 * CAL.cpuEff;
   const activeB = m.active * mem.bpw, kr = moe ? m.k / m.E : 0;
   const inactiveB = moe ? Math.max(0, mem.W - activeB - m.ngram * mem.bpw) : 0; // inactive experts (bytes)
   const L = (m.L || 32) + m.loop, passes = L / (m.L || 32), pcie = hw.link === 'pcie', sync = split && n > 1;
-  const fixed = (L * (c.lay + (sync ? (pcie ? V.pcie : V.nv) : 0)) + (moe ? (m.moeL + m.loop) * c.moeLay : 0) + m.lin * c.linLay + (m.mla ? L * c.mlaLay : 0)) / 1000;
+  const fixed = (L * (c.lay + (sync ? (pcie ? V.pcie : V.nv) : 0)) + (moe ? (m.moeL + m.loop) * c.moeLay : 0) + m.lin * c.linLay + (m.mla || m.compress ? L * c.mlaLay : 0) + (m.dsa ? L * (c.dsaLay || 0) : 0)) / 1000;
   const depth = mem.ctx * s.fill;
   const reread = m.loopWin ? m.loop * m.kvFull * s.kvBytes * depth : 0; // repeated passes read the cache of the first one again
   const perUser = (mem.perSeq * s.fill + reread + m.linState) / (bw * c.kvEff) + attnFlops(m, depth) / (tf * c.attD) + 2 * m.active * passes / (tf * c.tok)
@@ -352,7 +353,9 @@ function perfSplit(m, q, s, mem, hw, units) {
     return (fit === 'off' ? wRead * (1 - off) / (bw * c.eff) + wRead * off / cbw : wRead / (bw * c.eff)) + N * perUser + fixed;
   };
   const prompt = Math.min(s.prompt, m.maxCtx);
-  const perToken = 2 * m.activeIn * passes / (tf * c.fl * (moe ? c.moeF : 1)) + attnFlops(m, prompt * (1 + (s.cached || 0)) / 2) * (m.activeIn / m.active) / (tf * c.attE); // the uncached rest is at the end of the prompt
+  const tfP = tf * (split && n > 1 ? (V.tpP ?? 1) ** Math.log2(n) : 1); // prompts gain less from more GPUs than generation
+  const mid = prompt * (1 + (s.cached || 0)) / 2;
+  const perToken = 2 * m.activeIn * passes / (tfP * c.fl * (moe ? c.moeF : 1)) + attnFlops(m, mid) * (m.activeIn / m.active) * (m.mla || m.compress ? c.mlaE ?? 1 : 1) / (tfP * c.attE); // the uncached rest is at the end of the prompt
   const prefill = prompt * (1 - (s.cached || 0)) * perToken + (fit === 'off' ? mem.W * off * passes / cbw : 0);
   const boost = n => s.spec && fit !== 'off' ? specBoost(m, n) : 1; // with weights in RAM the gain is not predictable
   const gen = step(N) / boost(N), tpsAgg = N / (gen + (s.out ? N * prefill / s.out : 0));

@@ -58,8 +58,12 @@ The same GPU behaves differently under different software, so every class has it
 | `nvN`, `pcieN` | the same per layer and user |
 | `tpC` | compute efficiency per doubling of the number of GPUs |
 | `amdMoe` | relative MoE speed of AMD MI300X / MI325X |
+| `amdNew` | relative speed of AMD MI350X / MI355X |
+| `dsaLay` | ms per layer with sparse attention (DSA: GLM-5, DeepSeek V3.2 / V4) |
+| `tpP` | compute efficiency of prompt processing per doubling of GPUs |
+| `mlaE` | cost of prompt attention in models with MLA or compressed attention (all classes) |
 
-The last three rows and `nv`, `pcie` exist only in `vllm`. Constants that are not fitted: `beta` 0.95 (independence of users in
+The rows from `nv` to `tpP` exist only in `vllm`. Constants that are not fitted: `beta` 0.95 (independence of users in
 expert selection), `ppEff` 0.8 (cluster of machines that pass layers on), `TP_UNITS` 0.75 (linked GB10 machines with vLLM formats: speed
 grows with units^0.75), `SPEC` (speculative decoding) and `cpuEff` 0.55 (RAM bandwidth when offloading).
 
@@ -68,9 +72,9 @@ grows with units^0.75), `SPEC` (speculative decoding) and `cpuEff` 0.55 (RAM ban
 1. For every measurement the engine predicts the speed for the same model, quantization, context and number of users.
 2. The error is the logarithm of predicted / measured, so 2× too fast and 2× too slow count the same. Above about 50 % it counts
    linearly, so a single odd measurement cannot bend the result.
-3. Every series (one model on one machine) has the same weight, however many points it has.
+3. Every series (one model on one machine) has the same weight, however many points it has. Prompt speeds of the `vllm` class count half each.
 4. Weak priors keep coefficients near plausible values where there are few data.
-5. A Nelder-Mead search with restarts minimizes the sum. The result is deterministic and takes under a minute.
+5. A Nelder-Mead search with restarts minimizes the sum. The result is deterministic. On a desktop it uses two low-priority threads and takes a few minutes; in CI it uses all cores.
 
 ## 5. Validation
 
@@ -93,7 +97,12 @@ The current accuracy is printed by `make calibrate` and shown on the page under 
 - Weak data: Strix Halo, several GPUs over PCIe (RTX 3090 / 4090 mostly), MoE models on AMD MI300X / MI325X. Few llama.cpp
   measurements with several users on discrete GPUs, no data for TPU and Inferentia.
 - Latency of a burst (`ttftMax`) is derived from the formula, not calibrated.
-- New engine versions get faster; measurements age.
+- New engine versions get faster; measurements age. When a newer measurement of the same model, machine and engine is available, replace the
+  old one instead of adding to it. Series without `date` were collected before December 2026.
+
+Sources: every series links its own. Data under CC BY 4.0: Spheron gpu-benchmarks, Radiance rtx-pro-6000-4gpu-llm-serving-benchmark and
+khadim-hussain llama-bench-consumer-gpus. MIT: radeonrun, dual-radeon-vllm. Single results are also cited from InferenceX (SemiAnalysis),
+NVIDIA NIM and other pages.
 
 ## 7. Adding a measurement
 
@@ -103,7 +112,8 @@ The current accuracy is printed by `make calibrate` and shown on the page under 
 `data/serving.json`, `runs` are `[users, total output tok/s, time to first token in s (optional)]`; `isl` / `osl` = input / output
 length, `kv` = bytes per KV cache value, `steady` = every request had its own prompt. The GPU must be listed in `gpus`.
 
-Leave the prompt speed out (`null`) for prompts under about 1,500 tokens: a fixed start-up time dominates there, mainly on Macs.
+Prompt speeds of prompts under 1,500 tokens are ignored (`MIN_PROMPT`): a fixed start-up time dominates there. With `"chunk": 2048` the prompt speed is that
+of 2,048 new tokens after the given context (llama-bench `-d`), not the average over the whole prompt. `date` is the day of the measurement.
 Use stock builds of the engines only, not forks with custom kernels.
 
 Use output tokens only (not input + output), a fixed number of concurrent requests and runs without speculative decoding. The model

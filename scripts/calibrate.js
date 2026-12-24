@@ -1,21 +1,22 @@
 // Calibrates the performance model against published measurements:
 //   data/benchmarks.json  llama.cpp / MLX, runs [context tokens, users, total generation tok/s, prompt tok/s or null];
-//                         out = answer length when the speed is wall clock, i.e. includes prompt processing
+//                         out = answer length when the speed is wall clock, i.e. includes prompt processing;
+//                         chunk = the prompt speed belongs to that many new tokens after the given context
 //   data/serving.json     vLLM / SGLang / TensorRT-LLM, runs [users, total output tok/s, time to first token (s)];
 //                         steady = every request has its own prompt, so throughput includes prompt processing
 // Every class is fitted separately (Nelder-Mead on a robust log error with weak priors, each series weighs the same).
 // Accuracy is reported on held-out models: each model is predicted by a calibration that never saw it.
 // Writes data/calibration.json (embedded into hardware.json by the build) and site/benchmarks.json.
 // Usage: node scripts/build.js && node scripts/calibrate.js && node scripts/build.js
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), os = require('os'), { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 const ROOT = path.join(__dirname, '..'), J = p => JSON.parse(fs.readFileSync(path.join(ROOT, p)));
 const E = require(path.join(ROOT, 'site', 'engine.js'));
 const cat = J('site/catalog.json'), HW = J('site/hardware.json').hw, B = J('data/benchmarks.json'), SV = J('data/serving.json');
 
 // parameter: [prior, prior width in log units, upper bound]
 const GEN = { eff: [0.8, 0.3, 1], lay: [0.05, 0.7], kvEff: [0.85, 0.3, 1], attD: [0.055, 1.5, 1], moeLay: [0.03, 1.5], linLay: [0.01, 1.5], mlaLay: [0.01, 1.5], phi: [0.6, 0.7, 1.5], tok: [1, 1, 3] };
-const PROMPT = { fl: [0.45, 1, 1.5], moeF: [0.35, 0.7, 1], attE: [0.12, 1, 2] };
-const SERVE = { ...GEN, ...PROMPT, fl: [0.7, 1, 1.5], attE: [0.2, 1, 2], nv: [0.035, 0.7], pcie: [0.15, 0.7], nvN: [0.0004, 1.5], pcieN: [0.003, 1.5], tpC: [0.93, 0.1, 1], amdMoe: [0.7, 0.5, 1.3] };
+const PROMPT = { fl: [0.45, 1, 1.5], moeF: [0.35, 0.7, 1], attE: [0.12, 1, 2], mlaE: [1, 0.7] };
+const SERVE = { ...GEN, ...PROMPT, dsaLay: [0.01, 1.5], fl: [0.7, 1, 1.5], attE: [0.2, 1, 2], nv: [0.035, 0.7], pcie: [0.15, 0.7], nvN: [0.0004, 1.5], pcieN: [0.003, 1.5], tpC: [0.93, 0.1, 1], tpP: [0.9, 0.3, 1.2], amdMoe: [0.7, 0.5, 1.3], amdNew: [0.9, 0.3, 1.2] };
 
 const model = id => { const e = cat.find(x => x.id === id); return e && { ...E.modelFromEntry(e), maxCtx: Infinity }; }; // benchmarks may exceed the nominal context limit
 const Q = id => E.QUANTS.find(x => x.id === id);
@@ -25,8 +26,8 @@ for (const b of B) {
   if (!m || !h) { skipped.add(b.model + ' on ' + (b.hw || b.spec.name)); continue; }
   const hw = { n: 1, ...h, mem: Infinity, ...(b.tf ? { tf: b.tf } : {}) }; // tf: the measured card is a faster edition
   for (const [ctx, users, tps, pp] of b.runs) {
-    const s = { ctx: ctx + (b.out || 0) / 2, users, kvBytes: 2, prompt: ctx, wired: true, fill: 1, engine: 'llama', ...(b.out ? { out: b.out } : {}) }, q = Q(b.q);
-    cases.push({ b, m, q, s, hw, cls: E.hwClass(hw), mem: E.memory(m, q, s), tps, pp, w: 1 / b.runs.length, group: b.hw || b.spec.name });
+    const s = { ctx: Math.max(1, ctx) + (b.out || 0) / 2, users, kvBytes: 2, prompt: Math.max(1, ctx), wired: true, fill: 1, engine: 'llama', ...(b.out ? { out: b.out } : {}) }, q = Q(b.q);
+    cases.push({ b, m, q, s, hw, cls: E.hwClass(hw), mem: E.memory(m, q, s), tps, pp, chunk: b.chunk, w: 1 / b.runs.length, group: b.hw || b.spec.name });
   }
 }
 for (const b of SV.series) {
@@ -41,8 +42,15 @@ for (const b of SV.series) {
     cases.push({ b, m, q, s, hw: { ...hw, mem: Infinity }, cls: 'vllm', mem: E.memory(m, q, s), tps, pp: N === 1 && ttft && b.steady ? b.isl / ttft : null, users: N, w: 1 / b.runs.length, group: b.gpu });
   }
 }
+const MIN_PROMPT = 1500; // a fixed start-up time dominates shorter prompts
+for (const c of cases) if (c.pp && !c.chunk && c.s.prompt < MIN_PROMPT) c.pp = null;
 for (const x of skipped) console.warn('skipped (not in catalog):', x);
-const predict = c => { const p = E.perf(c.m, c.q, c.s, c.mem, c.hw); return { tps: p.tpsAgg, pp: c.s.prompt / (p.ttft + (c.cls === 'vllm' ? 1 / p.tps1 : 0)) }; };
+const ttft = (c, prompt) => { const s = { ...c.s, ctx: prompt, prompt }; return E.perf(c.m, c.q, s, E.memory(c.m, c.q, s), c.hw).ttft; };
+const predict = c => {
+  const p = E.perf(c.m, c.q, c.s, c.mem, c.hw);
+  if (c.chunk) return { tps: p.tpsAgg, pp: c.chunk / (ttft(c, c.s.prompt + c.chunk) - ttft(c, c.s.prompt)) }; // speed of the next tokens at a given depth
+  return { tps: p.tpsAgg, pp: c.s.prompt / (p.ttft + (c.cls === 'vllm' ? 1 / p.tps1 : 0)) };
+};
 
 function nelderMead(f, x0) {
   const n = x0.length;
@@ -78,25 +86,43 @@ function fitGroup(cls, train, P, keys, start) {
 const fit = (cls, train, start) => cls === 'vllm' ? fitGroup(cls, train, SERVE, ['tps', 'pp'], start) : (fitGroup(cls, train, PROMPT, ['pp'], start), fitGroup(cls, train, GEN, ['tps'], start));
 const mape = (cs, key, pred) => { const v = cs.filter(c => c[key] && c[pred]); return v.length ? Math.round(v.reduce((s, c) => s + Math.abs(c[pred][key] / c[key] - 1), 0) / v.length * 100) : null; };
 
-const fitted = {}, report = {};
-for (const cls of new Set(cases.map(c => c.cls))) {
-  const own = cases.filter(c => c.cls === cls);
+const folds = own => [[c => c.b.model, 'heldOut'], [c => c.group, 'heldHw']].flatMap(([by, key]) => {
+  const groups = [...new Set(own.map(by))];
+  return groups.length > 1 ? groups.map(g => [by, key, g]) : [];
+});
+const toCal = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? +v.toPrecision(3) : v]));
+// Worker: fits one class; the held-out fits of a class are shared among several workers
+if (!isMainThread) {
+  try { os.setPriority(os.constants.priority.PRIORITY_LOW); } catch { }
+  const { cls, part, parts } = workerData, own = cases.filter(c => c.cls === cls), held = [];
   fit(cls, own);
   const full = { ...E.CAL[cls] };
-  for (const [by, key] of [[c => c.b.model, 'heldOut'], [c => c.group, 'heldHw']]) {
-    const groups = [...new Set(own.map(by))];
-    if (groups.length > 1) for (const g of groups) {
-      fit(cls, own.filter(c => by(c) !== g), full);
-      for (const c of own) if (by(c) === g) c[key] = predict(c);
-    }
-  }
-  fitted[cls] = Object.fromEntries(Object.entries(full).map(([k, v]) => [k, +v.toPrecision(3)]));
-  E.CAL[cls] = { ...fitted[cls] };
+  folds(own).forEach(([by, key, g], i) => {
+    if (i % parts !== part) return;
+    fit(cls, own.filter(c => by(c) !== g), full);
+    own.forEach((c, k) => { if (by(c) === g) held.push([k, key, predict(c)]); });
+  });
+  parentPort.postMessage({ cls, full, held });
+  return;
+}
+const run = data => new Promise((ok, no) => new Worker(__filename, { workerData: data }).on('message', ok).on('error', no));
+
+(async () => {
+const fitted = {}, report = {}, classes = [...new Set(cases.map(c => c.cls))], cpus = process.env.CI ? os.availableParallelism() : 2; // on a desktop two quiet threads, all cores only in CI
+const cost = classes.map(cls => { const own = cases.filter(c => c.cls === cls); return own.length * folds(own).length; }), total = cost.reduce((a, b) => a + b, 0);
+const jobs = classes.flatMap((cls, i) => { const parts = Math.max(1, Math.round(cost[i] / total * cpus)); return Array.from({ length: parts }, (_, part) => ({ cls, part, parts })); });
+const results = [];
+await Promise.all(Array.from({ length: cpus }, async () => { for (let j; (j = jobs.shift());) results.push(await run(j)); }));
+for (const cls of classes) {
+  const own = cases.filter(c => c.cls === cls), mine = results.filter(r => r.cls === cls), full = mine[0].full;
+  for (const r of mine) for (const [k, key, p] of r.held) own[k][key] = p;
+  fitted[cls] = toCal(full);
+  E.CAL[cls] = { ...E.CAL[cls], ...fitted[cls] };
   for (const c of own) c.fit = predict(c);
   const multi = own.filter(c => (c.users || c.s.users) > 1);
   // interval that contained 80 % of the measurements, as multiples of the estimate (held-out predictions)
   const interval = cs => {
-    const r = cs.filter(c => c.heldOut).map(c => c.tps / c.heldOut.tps).sort((a, b) => a - b), at = p => +r[Math.round(p * (r.length - 1))].toFixed(2);
+    const r = cs.filter(c => c.heldOut && c.tps).map(c => c.tps / c.heldOut.tps).sort((a, b) => a - b), at = p => +r[Math.round(p * (r.length - 1))].toFixed(2);
     return r.length >= 10 ? [Math.min(1, at(0.1)), Math.max(1, at(0.9))] : null;
   };
   const one = interval(own.filter(c => (c.users || c.s.users) === 1)), many = interval(multi);
@@ -106,8 +132,8 @@ for (const cls of new Set(cases.map(c => c.cls))) {
 // one row per series for the page
 const rows = [...new Set(cases.map(c => c.b))].map(b => {
   const cs = cases.filter(c => c.b === b), pred = cs[0].heldOut ? 'heldOut' : 'fit', u = cs.map(c => c.users || c.s.users), ctx = cs.map(c => c.s.ctx);
-  const r0 = cs[0], r1 = cs[cs.length - 1], x = v => +v.toPrecision(3), at = c => [c.users || c.s.users, Math.round(c.s.ctx), x(c.tps), x(c[pred].tps)];
-  return { hw: b.hw || b.gpu || b.spec.name, n: b.n || 1, model: b.model, q: b.q, engine: b.note || b.engine, points: cs.length, users: [Math.min(...u), Math.max(...u)], ctx: [Math.min(...ctx), Math.max(...ctx)].map(Math.round), first: at(r0), last: at(r1), gen: mape(cs, 'tps', pred), prompt: mape(cs, 'pp', pred), src: b.src, heldOut: pred === 'heldOut' };
+  const r0 = cs[0], r1 = cs[cs.length - 1], x = v => v == null ? null : +v.toPrecision(3), at = c => [c.users || c.s.users, Math.round(c.s.ctx), x(c.tps), x(c[pred].tps)];
+  return { hw: b.hw || b.gpu || b.spec.name, n: b.n || 1, model: b.model, q: b.q, engine: b.note || b.engine, points: cs.length, users: [Math.min(...u), Math.max(...u)], ctx: [Math.min(...ctx), Math.max(...ctx)].map(Math.round), first: at(r0), last: at(r1), gen: mape(cs, 'tps', pred), prompt: mape(cs, 'pp', pred), src: b.src, date: b.date, heldOut: pred === 'heldOut' };
 });
 const multi = cases.filter(c => (c.users || c.s.users) > 1);
 const summary = { points: cases.length, models: new Set(cases.map(c => c.b.model)).size, hardware: new Set(cases.map(c => c.group)).size, gen: mape(cases, 'tps', 'heldOut'), genMulti: mape(multi, 'tps', 'heldOut'), multiPoints: multi.length, prompt: mape(cases, 'pp', 'heldOut'), classes: report };
@@ -116,3 +142,4 @@ console.table(report);
 console.log(`held-out error: generation ${summary.gen} %, several users ${summary.genMulti} %, prompt ${summary.prompt} % (${cases.length} points)`);
 fs.writeFileSync(path.join(ROOT, 'data', 'calibration.json'), JSON.stringify(fitted));
 fs.writeFileSync(path.join(ROOT, 'site', 'benchmarks.json'), JSON.stringify({ summary, rows }));
+})();
