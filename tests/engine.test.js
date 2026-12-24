@@ -333,4 +333,6 @@ test('natively quantized weights need a chip with FP8 arithmetic', () => {
   assert.ok(E.fmtSupported(Q('bf16'), v6e, r1) && !E.fmtSupported(Q('fp8'), v6e, r1));
   assert.deepEqual(ids(r1, v6e), ['bf16']);
   assert.ok(ids(r1, v7x).includes('native') && !ids(r1, v7x).includes('bf16'));
+  // Q8 of an FP8 model is no better than the original where vLLM runs, a Mac needs it
+  assert.ok(!ids(r1, hw('own-pro6000')).includes('q8') && ids(r1, { kind: 'apple' }).includes('q8'));
 });

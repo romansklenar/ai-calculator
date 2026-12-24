@@ -396,10 +396,11 @@ function pickUnits(m, q, s, mem, h, max = h.maxUnits || 1, allowed = () => true)
 // Quantizations worth offering for a model on this machine: the published files (Q8 and Q4 as an estimate when none of them runs here),
 // nothing bigger than the native weights. Natively quantized weights (FP8, MXFP4) need vLLM; elsewhere their GGUF or MLX version is used.
 function quantChoices(m, h) {
-  const native = weightBytes(m, QUANTS[0]), chip = h.kind === 'tpu' || h.kind === 'npu', known = QUANTS.some(q => m.qs?.[q.id] && fmtSupported(q, h, m));
-  return QUANTS.filter(q => fmtSupported(q, h, m) && (q.id === 'native' ? !isPacked(m) || runsVllm(h) || chip
-    : q.id === 'bf16' && chip ? isPacked(m) && !h.fp8 // unpacked to BF16 where the chip cannot compute in FP8
-    : (known ? !!m.qs[q.id] : q.id === 'q8' || q.id === 'q4') && weightBytes(m, q) <= native * 1.05));
+  const size = weightBytes(m, QUANTS[0]), chip = h.kind === 'tpu' || h.kind === 'npu', known = QUANTS.some(q => m.qs?.[q.id] && fmtSupported(q, h, m));
+  const native = fmtSupported(QUANTS[0], h, m) && (!isPacked(m) || runsVllm(h) || chip);
+  return QUANTS.filter(q => q.id === 'native' ? native : fmtSupported(q, h, m) && (q.id === 'bf16' && chip ? isPacked(m) && !h.fp8 // unpacked to BF16 where the chip cannot compute in FP8
+    // a conversion of about the same size as usable native weights is no more precise, only slower (Q8 of an FP8 model)
+    : (known ? !!m.qs[q.id] : q.id === 'q8' || q.id === 'q4') && weightBytes(m, q) <= size * (native ? 0.95 : 1.05)));
 }
 // The best quantization of a model for a machine: the most precise one that reaches the target speed, otherwise the fastest one
 // with at least about 4 bits per weight; lower precision only when nothing better fits. Returns { q, mem, h, u, p } or null when nothing runs.
