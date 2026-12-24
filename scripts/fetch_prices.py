@@ -1,7 +1,7 @@
 """Current hardware, cloud and hosted model prices from sources that need no API key -> data/prices.json, a layer over
 data/hardware.base.json. Price lists: Azure Retail Prices API (VMs, Foundry), AWS (EC2, Bedrock), OVHcloud catalogs, the Google Cloud
 price file of Cyclenerd/google-cloud-pricing-cost-calculator. Public pages: apple.com/cz configurator, Hetzner, DigitalOcean,
-Google TPU, OVHcloud AI Endpoints and product pages of two shops.
+Google accelerator machines and TPU, IONOS, STACKIT, Mistral, Fireworks, Groq, OVHcloud AI Endpoints and product pages of two shops.
 Optional: APPLE_PRICELIST_URL = shared Airtable view of a reseller. Only its retail price column is read, matching
 configurations take precedence. The URL is not public: keep it in the environment / repository secret, never print it.
 A failing source keeps its last known prices; implausible changes (outside 0.4-2.5x) are ignored. Prices without an automatic
@@ -113,7 +113,7 @@ def aws_plan(kind, term, loc, family=''):
     try:
         raw = get(f'https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/computesavingsplan/USD/current/{path}/Linux/Shared/index.json', tries=3)
     except urllib.error.HTTPError as e:
-        if e.code in (403, 404):
+        if e.code == 404:  # anything else must not silently switch to the dearer general plan
             return {}
         raise
     rows = json.loads(gzip.decompress(raw) if raw[:2] == b'\x1f\x8b' else raw)['regions'][loc].values()
@@ -546,6 +546,10 @@ def main():
             if not new:
                 continue
             old = {f: current(h, f, saved) for f in new}
+            odd = [f for f in ('c1', 'c3') if f in new and implausible({f: old[f]}, {f: new[f]})]
+            if odd:  # a strange commitment price must not block the regular one
+                problem(f"Implausible commitment price ignored: {h['id']} {', '.join(f'{f} {old[f]} -> {new[f]}' for f in odd)}.")
+                new = {f: v for f, v in {**new, **{f: old[f] for f in odd}}.items() if v}
             if implausible(old, new):
                 problem(f"Implausible price change ignored: {h['id']} {old} -> {new}.")
                 continue

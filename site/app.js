@@ -345,7 +345,7 @@ function drawModel() {
   $('mName').textContent = e.id;
   const linName = { gdn: 'Gated DeltaNet', kda: 'KDA', mamba: 'Mamba', conv: 'konvoluce' }[m.linKind] || esc(m.linKind);
   const kinds = [m.full && `${nf(m.full)}× plná${m.mla ? ' (MLA)' : ''}`, m.slide && `${nf(m.slide)}× sliding (okno ${nf(m.win)})`, m.lin && `${nf(m.lin)}× lineární (${linName})`].filter(Boolean).join(', ');
-  $('mSub').innerHTML = `${esc(m.type)}${m.vision ? ' · obraz' : ''}${m.audio ? ' · zvuk' : ''}${e.meta?.license ? ' · licence ' + esc(e.meta.license) : ''}${e.meta?.created ? ' · vydáno ' + esc(csDate(e.meta.created)) : ''}${e.custom ? '' : ` · <a href="https://huggingface.co/${esc(e.id)}">Hugging Face</a>`}`;
+  $('mSub').innerHTML = `${esc(m.type)}${m.vision ? ' · obraz' : ''}${m.audio ? ' · zvuk' : ''}${e.meta?.license ? ' · licence ' + esc(e.meta.license) : ''}${e.meta?.created ? ' · vydáno ' + esc(csDate(e.meta.created)) : ''}${e.custom ? '' : ` · <a href="https://huggingface.co/${esc(e.id)}">Hugging Face</a> · <a href="https://openrouter.ai/models?q=${encodeURIComponent(e.id.split('/').pop())}">ceny na OpenRouteru</a>`}`;
   const F = [
     ['Parametry celkem', bn(m.total)],
     ['Aktivní na token', m.E ? bn(m.active) + ` (${esc(m.activeSrc)})` : 'vše (dense)'],
