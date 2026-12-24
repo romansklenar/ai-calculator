@@ -7,7 +7,7 @@ prompt again with a new ending, which shows what the prefix cache saves in agent
 Usage: python3 scripts/measure_prompts.py --model Qwen/Qwen4-35B-A3B --gpu "RTX PRO 6000" --quant fp8 --engine "vLLM 0.34.0"
 See docs/measuring.md for the whole procedure.
 """
-import argparse, datetime, json, random, statistics, sys, time, urllib.request
+import argparse, datetime, http.client, json, random, statistics, sys, time, urllib.request
 
 
 def request(url, body):
@@ -52,14 +52,14 @@ def main():
     body = lambda prompt: {"model": a.served or a.model, "prompt": prompt, "max_tokens": a.out, "temperature": 0,
                            "ignore_eos": True, "stream": True, "stream_options": {"include_usage": True}}
     request(a.url, body(tokens(2000)))  # warm-up: the first request compiles kernels
-    series = []
-    for length in map(int, a.lengths.split(",")):
+
+    def measure(length):
         cold, warm, speed = [], [], []
         for _ in range(a.repeat):
             prompt = tokens(length)
             ttft, total, usage = request(a.url, body(prompt))
             if usage.get("prompt_tokens") not in (None, length, length + 1):  # some servers add a start token
-                sys.exit(f"the server counted {usage['prompt_tokens']} prompt tokens instead of {length}")
+                raise RuntimeError(f"the server counted {usage['prompt_tokens']} prompt tokens instead of {length}")
             cold.append(ttft)
             speed.append(usage.get("completion_tokens", a.out) / total)
             if a.cached:
@@ -68,9 +68,19 @@ def main():
         ttft = statistics.median(cold)
         note = f", {a.cached:.0%} repeated: {statistics.median(warm):.3f} s" if warm else ""
         print(f"{length:>7} tokens: first token {ttft:.3f} s ({min(cold):.3f}-{max(cold):.3f}), {length / ttft:,.0f} tok/s{note}", file=sys.stderr)
-        series.append({"gpu": a.gpu, "n": a.n, "model": a.model, "q": a.quant, "kv": 2, "engine": a.engine, "isl": length, "osl": a.out,
-                       "src": a.src, "date": datetime.date.today().isoformat(), "runs": [[1, round(statistics.median(speed), 2), round(ttft, 5)]], "steady": True})
+        return {"gpu": a.gpu, "n": a.n, "model": a.model, "q": a.quant, "kv": 2, "engine": a.engine, "isl": length, "osl": a.out,
+                "src": a.src, "date": datetime.date.today().isoformat(), "runs": [[1, round(statistics.median(speed), 2), round(ttft, 5)]], "steady": True}
+
+    series, failed = [], False
+    for length in map(int, a.lengths.split(",")):
+        try:
+            series.append(measure(length))
+        except (OSError, http.client.HTTPException, RuntimeError, ValueError) as e:  # keep what has been measured, the GPU is paid by the hour
+            failed = True
+            print(f"{length:>7} tokens: failed ({e.__class__.__name__}: {e})", file=sys.stderr)
     print(json.dumps(series, indent=1))
+    if failed:
+        sys.exit("some lengths were not measured")
 
 
 if __name__ == "__main__":

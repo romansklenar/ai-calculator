@@ -1,7 +1,7 @@
 # Measuring long prompts on a rented GPU
 
 Almost all published prompt speeds of vLLM and SGLang belong to prompts of about 8,000 tokens. One session on a rented card fills the
-gap up to 120,000 tokens. The script needs only Python and a running server; it has been tried against a mock server, not on a GPU yet.
+gap up to 120,000 tokens. `data/serving.json` is for vLLM and SGLang; results of llama.cpp belong to `data/benchmarks.json` in its format. The script needs only Python and a running server; it has been tried against a mock server, not on a GPU yet.
 
 1. Rent a machine with one GPU listed under `gpus` in [`data/serving.json`](../data/serving.json), e.g. RTX PRO 6000 (96 GB). Allow
    about 3 hours including the model download, and note the price per hour. **You pay until you delete the machine and its disk.**
