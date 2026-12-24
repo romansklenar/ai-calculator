@@ -1,0 +1,25 @@
+# Measuring long prompts on a rented GPU
+
+Almost all published prompt speeds of vLLM and SGLang belong to prompts of about 8,000 tokens. One session on a rented card fills the
+gap up to 120,000 tokens. The script needs only Python and a running server; it has been tried against a mock server, not on a GPU yet.
+
+1. Rent a machine with one GPU listed under `gpus` in [`data/serving.json`](../data/serving.json), e.g. RTX PRO 6000 (96 GB). Allow
+   about 3 hours including the model download, and note the price per hour. **You pay until you delete the machine and its disk.**
+2. Start a stable release of the server, only for this machine:
+
+   ```bash
+   vllm serve Qwen/Qwen4-35B-A3B-FP8 --host 127.0.0.1 --port 8000 --max-model-len 131072
+   ```
+
+   Keep the other settings at their defaults, no speculative decoding. Write down `vllm --version`.
+3. Copy [`scripts/measure_prompts.py`](../scripts/measure_prompts.py) there and run it, with nothing else using the server:
+
+   ```bash
+   python3 measure_prompts.py --model Qwen/Qwen4-35B-A3B --served Qwen/Qwen4-35B-A3B-FP8 --gpu "RTX PRO 6000" --quant fp8 \
+     --engine "vLLM 0.34.0" --cached 0.85 > result.json
+   ```
+
+   `--cached 0.85` also sends each prompt with a new ending and prints how long the first token takes when 85 % of it repeats.
+4. Download `result.json`, then delete the machine and its disk.
+5. Append the series to `data/serving.json`, `src` should be a public URL with the result. Run `make calibrate build check` and compare
+   the held-out error before and after ([how the calibration works](calibration.md)).
