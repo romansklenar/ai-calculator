@@ -62,6 +62,7 @@ const scen = (ctx = wantCtx) => ({
 const PRESETS = [
   ['Osobní asistent', { ctx: 16384, users: 1, prompt: 2000, out: 500, cached: 50, tpsMin: 25, reqs: 50, peak: 2.5 }, 'Jeden člověk, běžné dotazy a texty'],
   ['Týmový chat', { ctx: 16384, users: 10, prompt: 3000, out: 500, cached: 50, tpsMin: 25, reqs: 2000, peak: 2.5 }, '10 lidí čeká na odpověď ve stejnou chvíli, to odpovídá zhruba stovce uživatelů'],
+  ['Týmový asistent nad dokumenty', { ctx: 131072, users: 10, prompt: 40000, out: 1500, cached: 60, tpsMin: 30, reqs: 3000, peak: 5 }, 'Firma o 100 lidech, složitější úlohy s vyčítáním dat z dokumentů: asi 30 volání modelu na člověka a den (třeba 5 úloh po 6 krocích), dokumenty zůstávají mezi kroky v cache, většina práce v pracovní době'],
   ['Kódovací agent', { ctx: 131072, users: 1, prompt: 60000, out: 1000, cached: 90, tpsMin: 60, reqs: 1000, peak: 2.5 }, 'Dlouhý kontext, většina promptu zůstává v cache mezi kroky'],
   ['Hledání v dokumentech (RAG)', { ctx: 32768, users: 4, prompt: 12000, out: 500, cached: 10, tpsMin: 30, reqs: 1000, peak: 2.5 }, 'Dlouhé, pokaždé jiné úryvky dokumentů a krátká odpověď'],
   ['Dávkové zpracování', { ctx: 8192, users: 32, prompt: 3000, out: 300, cached: 0, tpsMin: 5, reqs: 20000, peak: 1 }, 'Mnoho úloh naráz, rozhoduje celková propustnost, ne rychlost jedné odpovědi']
