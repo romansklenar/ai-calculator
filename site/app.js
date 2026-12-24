@@ -62,7 +62,7 @@ const scen = (ctx = wantCtx) => ({
 const PRESETS = [
   ['Osobní asistent', { ctx: 16384, users: 1, prompt: 2000, out: 500, cached: 50, tpsMin: 25, reqs: 50, peak: 2.5 }, 'Jeden člověk, běžné dotazy a texty'],
   ['Týmový chat', { ctx: 16384, users: 10, prompt: 3000, out: 500, cached: 50, tpsMin: 25, reqs: 2000, peak: 2.5 }, '10 lidí čeká na odpověď ve stejnou chvíli, to odpovídá zhruba stovce uživatelů'],
-  ['Týmový asistent nad dokumenty', { ctx: 131072, users: 5, prompt: 45000, out: 800, cached: 80, tpsMin: 30, reqs: 3000, peak: 5 }, 'Firma o 100 lidech, agent nad dlouhými spisy: asi 500 úloh denně po 6 voláních modelu. Většina vstupu (historie případu a pokyny) se mezi kroky opakuje, proto je z velké části v cache'],
+  ['Týmový asistent nad dokumenty', { ctx: 262144, users: 5, prompt: 60000, out: 1200, cached: 85, tpsMin: 30, reqs: 2500, peak: 5 }, 'Firma o 100 lidech, agent čte dlouhé spisy: asi 300 úloh denně po 8 voláních modelu. Spis a pokyny se mezi kroky opakují, proto je většina vstupu v cache. Kontext počítá i s neobvykle dlouhými spisy'],
   ['Kódovací agent', { ctx: 131072, users: 1, prompt: 60000, out: 1000, cached: 90, tpsMin: 60, reqs: 1000, peak: 2.5 }, 'Dlouhý kontext, většina promptu zůstává v cache mezi kroky'],
   ['Hledání v dokumentech (RAG)', { ctx: 32768, users: 4, prompt: 12000, out: 500, cached: 10, tpsMin: 30, reqs: 1000, peak: 2.5 }, 'Dlouhé, pokaždé jiné úryvky dokumentů a krátká odpověď'],
   ['Dávkové zpracování', { ctx: 8192, users: 32, prompt: 3000, out: 300, cached: 0, tpsMin: 5, reqs: 20000, peak: 1 }, 'Mnoho úloh naráz, rozhoduje celková propustnost, ne rychlost jedné odpovědi']
