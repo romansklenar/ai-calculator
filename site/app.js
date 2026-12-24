@@ -1043,7 +1043,7 @@ function applyStored() {
 // ---- Shareable link (format and validation in share.js) ----
 // values of a fresh page from the markup (the current ones may already be restored by the browser)
 const DEFAULTS = Object.fromEntries(persistable().map(e => [e.id, e.type === 'checkbox' ? e.defaultChecked : e.tagName === 'SELECT' ? ([...e.options].find(o => o.defaultSelected) || e.options[0]).value : e.defaultValue]));
-const PUBLIC_URL = 'https://ai-hardware.romansklenar.cz/';
+const PUBLIC_URL = 'https://ai-kalkulacka.romansklenar.cz/';
 // links made in the claude.ai artifact (a private sandboxed frame) lead to the public site
 const shareBase = () => /(^|\.)romansklenar\.cz$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) ? location.origin + location.pathname : PUBLIC_URL;
 $('share').addEventListener('click', async () => {

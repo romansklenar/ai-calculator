@@ -1,10 +1,10 @@
-# AI Hardware Calculator
+# AI Calculator
 
 **What hardware do you need to run an open-weight LLM, how fast will it be, and what will it cost?**
 
 Pick a model from Hugging Face, set the quantization, context length, number of concurrent users and your target speed. The calculator works out the memory requirement from the model's `config.json`, estimates generation speed (calibrated against published llama.cpp, MLX and vLLM measurements) and compares owned hardware with cloud rentals and hosted APIs, including the software stack and ready-to-run commands.
 
-**Live:** https://ai-hardware.romansklenar.cz/ · The UI is in Czech, prices are in CZK (converted at Czech National Bank rates).
+**Live:** https://ai-kalkulacka.romansklenar.cz/ · The UI is in Czech, prices are in CZK (converted at Czech National Bank rates).
 
 ![Calculation for Qwen4-35B-A3B: 38 GB of memory, breakdown of weights and KV cache, and the cheapest owned, rented and hosted options](docs/screenshot-calculation.jpg)
 
@@ -15,7 +15,7 @@ Pick a model from Hugging Face, set the quantization, context length, number of 
 - **Side-by-side comparison** of up to 4 combinations of model, quantization and machine or hosted API under the same load, and one-click presets of typical loads.
 - **Accurate memory model.** Weights use the actual file sizes of GGUF, MLX, FP8, AWQ and NVFP4 quantizations on Hugging Face. The KV cache only counts layers that need it: full attention, sliding windows, linear attention (Gated DeltaNet, KDA, Mamba), MLA latents and DeepSeek V4 compression are all handled from the config. MoE models need memory for all experts but run at the speed of the active ones.
 - **Calibrated speed estimates, including many users.** Generation, prompt processing and queueing are modelled from memory bandwidth, compute, KV cache, attention cost and GPU interconnect, fitted to about 1,570 published measurements (39 models, 39 kinds of hardware, 1 to 1024 concurrent users) separately for vLLM-class servers and for llama.cpp / MLX. Speeds for one user come with the interval that contained 80 % of the measurements (none for TPU, Inferentia and offloading, where there are no data). Cross-validated mean error on models the calibration never saw is 22 %, more for unusual setups. Speculative decoding can be switched on.
-- **Shareable links.** *Sdílet nastavení* copies a link with the selected model, machine and all changed inputs, e.g. [`?model=Qwen/Qwen4-35B-A3B&users=8&hw=own-rtx5090`](https://ai-hardware.romansklenar.cz/?model=Qwen/Qwen4-35B-A3B&users=8&hw=own-rtx5090). Parameters are the ids of the form fields, so links can be written by hand. Pasted models and very long links are compressed into `?s=…` in the browser, no external shortener is involved (`site/share.js`).
+- **Shareable links.** *Sdílet nastavení* copies a link with the selected model, machine and all changed inputs, e.g. [`?model=Qwen/Qwen4-35B-A3B&users=8&hw=own-rtx5090`](https://ai-kalkulacka.romansklenar.cz/?model=Qwen/Qwen4-35B-A3B&users=8&hw=own-rtx5090). Parameters are the ids of the form fields, so links can be written by hand. Pasted models and very long links are compressed into `?s=…` in the browser, no external shortener is involved (`site/share.js`).
 - **Payback.** When owned hardware pays off against renting and hosted APIs, and whether it can deliver the token volume you enter.
 - **Hardware and prices** across more than 180 machines, instances and hosted APIs with region flags (🇪🇺 🇺🇸 🇨🇦 🇬🇧) and filters for region, purchase price, monthly cost, price per 1M tokens and speed:
   - owned: Apple Mac mini, Mac Studio and MacBook Pro (apple.com/cz), PCs with GeForce and RTX PRO GPUs, NVIDIA GB10 (DGX Spark), AMD Ryzen AI Max+ 395, multi-machine clusters;

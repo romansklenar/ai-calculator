@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kalkulačka AI hardwaru</title>
-<meta name="claude:search" content="Kalkulačka hardwaru pro provoz jazykových modelů z Hugging Face. Vyberete model, kvantizaci, kontext, počet uživatelů a požadovanou rychlost a stránka spočítá potřebnou paměť, odhad rychlosti s barevným indikátorem a ceny vlastního HW (Apple Mac, NVIDIA, AMD) i pronájmu (Hetzner, OVHcloud, Google Cloud, AWS, Azure, DigitalOcean) a hostovaných API, včetně potřebného softwaru. Obsahuje i srovnání existujících VRAM kalkulaček.">
+<title>AI kalkulačka</title>
+<meta name="claude:search" content="AI kalkulačka: kde provozovat jazykový model z Hugging Face, na vlastním hardwaru, v pronájmu, nebo přes API. Vyberete model, kvantizaci, kontext, počet uživatelů a požadovanou rychlost a stránka spočítá potřebnou paměť, odhad rychlosti s barevným indikátorem a ceny vlastního HW (Apple Mac, NVIDIA, AMD) i pronájmu (Hetzner, OVHcloud, Google Cloud, AWS, Azure, DigitalOcean) a hostovaných API, včetně potřebného softwaru. Obsahuje i srovnání existujících VRAM kalkulaček.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -163,7 +163,8 @@ code{overflow-wrap:anywhere;font-size:.92em}
 
 <header class="band top">
 <div class="wrap">
-  <h1>Kalkulačka AI hardwaru</h1>
+  <h1>AI kalkulačka</h1>
+  <p class="lead"><b>Kde provozovat jazykový model: vlastní hardware, pronájem, nebo API. Kolik to stojí a jak rychle to poběží.</b></p>
   <p class="lead">Nejdřív v tabulce vyberte model podle potřeb, pak nastavte zátěž. Kalkulačka spočítá paměť, rychlost a měsíční cenu provozu na Macu, vlastním GPU, v cloudu (Hetzner, OVHcloud, Google Cloud, AWS, Azure, DigitalOcean) nebo přes hostované API a doporučí potřebný software.</p>
   <nav class="nav scroll" aria-label="Sekce"><a href="#vyber">Výběr modelu</a><a href="#vysledek">Výsledek</a><a href="#hardware">Hardware a ceny</a><a href="#porovnani">Porovnání</a><a href="#software">Software</a><a href="#kalkulacky">Existující kalkulačky</a><a href="#metodika">Metodika a zdroje</a></nav>
 </div>
@@ -397,7 +398,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
           <li><b>Pro každý software a typ stroje zvlášť:</b> vLLM, SGLang a TensorRT-LLM na samostatných GPU, llama.cpp na samostatných GPU, NVIDIA GB10 (DGX Spark), Strix Halo a Mac. TPU a Inferentia kalibrované nejsou.</li>
           <li><b>Jak:</b> pro každé měření se spočítá odhad pro stejný model, kvantizaci, kontext a počet uživatelů. Hledají se koeficienty, při kterých je celkový rozdíl nejmenší. Každá série má stejnou váhu a jednotlivá odlehlá měření výsledek nevychýlí.</li>
           <li><b>Ověření:</b> každý model se postupně vynechá, kalibrace proběhne na ostatních a vynechaný model se předpoví. Uvedené odchylky pocházejí z tohoto testu.</li>
-          <li><b>Kdy:</b> při každé týdenní obnově dat. Podrobný popis je v <a href="https://github.com/romansklenar/ai-hardware-calculator/blob/main/docs/calibration.md">dokumentaci na GitHubu</a> (anglicky).</li>
+          <li><b>Kdy:</b> při každé týdenní obnově dat. Podrobný popis je v <a href="https://github.com/romansklenar/ai-calculator/blob/main/docs/calibration.md">dokumentaci na GitHubu</a> (anglicky).</li>
         </ul>
       </details>
       <p class="note" id="benchNote"></p>
