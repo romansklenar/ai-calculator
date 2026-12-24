@@ -56,8 +56,9 @@ bench: models
 rates:
 	$(PY) scripts/fetch_rates.py
 
-prices:
+prices: models
 	$(PY) scripts/fetch_prices.py
+	$(PY) scripts/fetch_openrouter.py
 
 build:
 	$(NODE) scripts/build.js
@@ -74,7 +75,7 @@ check:
 	$(NODE) --check scripts/build.js
 	$(NODE) --check scripts/calibrate.js
 	$(NODE) --check scripts/check_model.js
-	$(PY) -m py_compile scripts/common.py scripts/fetch_models.py scripts/fetch_repos.py scripts/fetch_meta.py scripts/fetch_bench.py scripts/fetch_rates.py scripts/fetch_prices.py scripts/airtable.py
+	$(PY) -m py_compile scripts/common.py scripts/fetch_models.py scripts/fetch_repos.py scripts/fetch_meta.py scripts/fetch_bench.py scripts/fetch_rates.py scripts/fetch_prices.py scripts/fetch_openrouter.py scripts/airtable.py
 	$(NODE) --test tests/*.test.js
 	@rm -rf scripts/__pycache__
 
