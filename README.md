@@ -1,6 +1,6 @@
 # AI Calculator
 
-**What hardware do you need to run an open-weight LLM, how fast will it be, and what will it cost?**
+**Where to run an open-weight LLM: own hardware, rented GPUs or a hosted API? How fast will it be, and what will it cost?**
 
 Pick a model from Hugging Face, set the quantization, context length, number of concurrent users and your target speed. The calculator works out the memory requirement from the model's `config.json`, estimates generation speed (calibrated against published llama.cpp, MLX and vLLM measurements) and compares owned hardware with cloud rentals and hosted APIs, including the software stack and ready-to-run commands.
 
@@ -16,11 +16,11 @@ Pick a model from Hugging Face, set the quantization, context length, number of 
 - **Accurate memory model.** Weights use the actual file sizes of GGUF, MLX, FP8, AWQ and NVFP4 quantizations on Hugging Face. The KV cache only counts layers that need it: full attention, sliding windows, linear attention (Gated DeltaNet, KDA, Mamba), MLA latents and DeepSeek V4 compression are all handled from the config. MoE models need memory for all experts but run at the speed of the active ones.
 - **Calibrated speed estimates, including many users.** Generation, prompt processing and queueing are modelled from memory bandwidth, compute, KV cache, attention cost and GPU interconnect, fitted to about 1,570 published measurements (39 models, 39 kinds of hardware, 1 to 1024 concurrent users) separately for vLLM-class servers and for llama.cpp / MLX. Speeds for one user come with the interval that contained 80 % of the measurements (none for TPU, Inferentia and offloading, where there are no data). Cross-validated mean error on models the calibration never saw is 22 %, more for unusual setups. Speculative decoding can be switched on.
 - **Shareable links.** *Sdílet nastavení* copies a link with the selected model, machine and all changed inputs, e.g. [`?model=Qwen/Qwen4-35B-A3B&users=8&hw=own-rtx5090`](https://ai-kalkulacka.romansklenar.cz/?model=Qwen/Qwen4-35B-A3B&users=8&hw=own-rtx5090). Parameters are the ids of the form fields, so links can be written by hand. Pasted models and very long links are compressed into `?s=…` in the browser, no external shortener is involved (`site/share.js`).
-- **Payback.** When owned hardware pays off against renting and hosted APIs, and whether it can deliver the token volume you enter.
-- **Hardware and prices** across more than 180 machines, instances and hosted APIs with region flags (🇪🇺 🇺🇸 🇨🇦 🇬🇧) and filters for region, purchase price, monthly cost, price per 1M tokens and speed:
+- **Payback.** Monthly cost by volume (chart): from how many requests per day owned hardware beats renting and hosted APIs. Requests per day give the token volume, utilization and electricity (idle, generating, reading prompts) of every machine, and whether it copes with the busiest hour. Clouds with a 1- or 3-year commitment, API prices with cached input.
+- **Hardware and prices** across more than 250 machines, instances and hosted APIs with region flags (🇪🇺 🇺🇸 🇨🇦 🇬🇧) and filters for region, purchase price, monthly cost, price per 1M tokens and speed:
   - owned: Apple Mac mini, Mac Studio and MacBook Pro (apple.com/cz), PCs with GeForce and RTX PRO GPUs, NVIDIA GB10 (DGX Spark), AMD Ryzen AI Max+ 395, multi-machine clusters;
   - rented: Hetzner, OVHcloud, Google Cloud (GPU and TPU), AWS, Azure, DigitalOcean;
-  - hosted APIs: Hetzner Inference API, Amazon Bedrock, Microsoft Foundry, DigitalOcean Serverless Inference, OVHcloud AI Endpoints.
+  - hosted APIs: Amazon Bedrock, Microsoft Foundry, Google Vertex AI, Mistral, IONOS, STACKIT, OVHcloud, Hetzner, DigitalOcean, DeepInfra, Fireworks, Groq, Cerebras.
 - **Monthly cost and cost per million tokens,** including amortization, electricity, utilization and VAT settings.
 - **Software requirements and commands** for the selected machine: vLLM / SGLang on NVIDIA and AMD ROCm, llama.cpp with MoE offload, MLX and Ollama on Mac, vLLM on TPU and Inferentia, with links to the actual quantized repositories.
 
@@ -37,8 +37,8 @@ Pick a model from Hugging Face, set the quantization, context length, number of 
 | Capabilities (tools, reasoning) | chat templates of each model |
 | Quality indicators | Epoch Capabilities Index and LMArena leaderboard (both CC-BY 4.0) |
 | Speed calibration | published measurements of llama.cpp / MLX (`data/benchmarks.json`) and vLLM / SGLang / TensorRT-LLM (`data/serving.json`), cross-validated by `scripts/calibrate.js`; [how it works](docs/calibration.md) |
-| Prices refreshed weekly | Apple CZ configurator; Azure Retail Prices API (VMs, Foundry); AWS price files (EC2, Bedrock); OVHcloud catalogs and AI Endpoints; Hetzner GEX servers and Inference API; Google Cloud VMs via [google-cloud-pricing-cost-calculator](https://github.com/Cyclenerd/google-cloud-pricing-cost-calculator) (Apache 2.0) and TPU; DigitalOcean GPU Droplets and Serverless Inference; complete machines from Senetic and HelloComp (`scripts/fetch_prices.py` → `data/prices.json`) |
-| Prices maintained by hand | PCs with GeForce, RTX PRO and Strix Halo, a few NVIDIA GB10 machines, GLM 5.3 on Bedrock (`data/hardware.base.json`) |
+| Prices refreshed weekly | Apple CZ configurator; Azure Retail Prices API (VMs, Foundry); AWS price files (EC2, Bedrock); OVHcloud catalogs and AI Endpoints; Hetzner GEX servers and Inference API; Google Cloud VMs via [google-cloud-pricing-cost-calculator](https://github.com/Cyclenerd/google-cloud-pricing-cost-calculator) (Apache 2.0) and TPU; DigitalOcean GPU Droplets and Serverless Inference; price pages or public lists of Google Vertex AI, Mistral, IONOS, STACKIT, DeepInfra, Fireworks, Groq and Cerebras; commitments of AWS, Azure, Google Cloud, OVHcloud and DigitalOcean; complete machines from Senetic and HelloComp (`scripts/fetch_prices.py` → `data/prices.json`) |
+| Prices maintained by hand | PCs with GeForce, RTX PRO and Strix Halo, a few NVIDIA GB10 machines, GLM 5.3 and 5.4 on Bedrock (`data/hardware.base.json`) |
 | Hardware specs | vendor datasheets, in `data/hardware.base.json` |
 | Exchange rates | Czech National Bank daily rates |
 

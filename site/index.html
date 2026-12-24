@@ -45,14 +45,12 @@ th.r button.th{justify-content:flex-end}
 .upd[hidden]{display:none}
 .upd>div{min-width:200px}
 .caps{grid-template-columns:repeat(4,minmax(0,1fr))}
-.caps5{grid-template-columns:repeat(5,minmax(0,1fr))}
 .caps6{grid-template-columns:repeat(6,minmax(0,1fr))}
 .grid+.caps{margin-top:14px}
 .caps>div,.caps6>div{display:flex;flex-direction:column;justify-content:flex-end}
-@media(max-width:1000px){.caps5{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:1100px){.caps6{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:760px){.caps,.caps5,.caps6{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:420px){.caps,.caps5,.caps6{grid-template-columns:1fr}}
+@media(max-width:760px){.caps,.caps6{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.caps,.caps6{grid-template-columns:1fr}}
 .myhw{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;margin-bottom:14px}
 .myhw>div:first-child{flex:0 1 560px}.myhw [hidden],.myhw>[hidden]{display:none}
 button.lnk{min-height:28px;padding:2px 0;border:0;background:none;color:var(--mute);font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px;margin-right:10px}
@@ -265,7 +263,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
     <div class="keys" id="costKeys"></div>
     <div id="costChart"></div>
     <p id="costTxt"></p>
-    <p class="small">Obě osy jsou logaritmické. Když objem přeroste kapacitu, přidá se další stroj, proto křivky skáčou. Ceny v Kč za měsíc podle nastavení níže.</p>
+    <p class="small">Obě osy jsou logaritmické. Když stroj přestane stačit v nejrušnější hodině (pole Špička), přidá se další, proto křivky skáčou. U API se platí jen za tokeny, špičky jeho cenu nemění. Před nákupem si nechte rezervu. Ceny v Kč za měsíc podle nastavení níže.</p>
     <details class="cust"><summary>Hodnoty v tabulce</summary><div class="scroll"><table id="costTable"></table></div></details>
   </div>
 </div>
@@ -283,12 +281,13 @@ code{overflow-wrap:anywhere;font-size:.92em}
     <div><label for="tin">Vstup (mil. tokenů/měs.)</label><input id="tin" type="number" min="0" value="200"></div>
     <div><label for="tout">Výstup (mil. tokenů/měs.)</label><input id="tout" type="number" min="0" value="20"></div>
   </div>
-  <div class="grid caps caps5">
+  <div class="grid caps6" style="margin-top:14px">
     <div><label for="eur">Kurz EUR (Kč)</label><input id="eur" type="number" step="0.001"></div>
     <div><label for="usd">Kurz USD (Kč)</label><input id="usd" type="number" step="0.001"></div>
     <div><label for="gbp">Kurz GBP (Kč)</label><input id="gbp" type="number" step="0.001"></div>
     <div><label for="kwh">Elektřina (Kč/kWh)</label><input id="kwh" type="number" min="0" step="0.1" value="6"></div>
     <div><label for="commit">Závazek u cloudu</label><select id="commit"><option value="0">bez závazku</option><option value="1">1 rok</option><option value="3">3 roky</option></select></div>
+    <div><label for="peak">Špička</label><select id="peak" title="Kolikrát víc dotazů přijde v nejrušnější hodině než v průměrné hodině provozu"><option value="1">rovnoměrně celý den</option><option value="2.5" selected>běžná (2,5× průměr)</option><option value="5">výrazná (5× průměr)</option></select></div>
   </div>
   <div class="grid caps">
     <div><label for="maxBuy">Max. pořizovací cena (Kč)</label><input id="maxBuy" type="number" min="0" step="1000" placeholder="bez omezení"></div>
@@ -389,6 +388,8 @@ code{overflow-wrap:anywhere;font-size:.92em}
         <li><b>Spekulativní dekódování</b>: pomocný model navrhuje tokeny dopředu a hlavní je jen kontroluje, kvalita se nemění. Počítá se s mediánem ze 159 publikovaných dvojic měření: pro jednoho uživatele asi 2,1× u dense a 1,4× u MoE modelů. S počtem uživatelů zisk mizí, u MoE s mnoha uživateli může i zpomalit. U kódu bývá vyšší, u volného textu nižší. Model k tomu potřebuje MTP vrstvy nebo pomocný model.</li>
         <li><b>Kč / měsíc</b>: vlastní HW = cena ÷ odpis + elektřina (zvlášť příkon při čtení promptů, při generování a v klidu; hodnoty jsou z měření u zásuvky, kde existují, jinak odhad), pronájem = hodinová sazba × hodiny (kde existuje měsíční paušál, použije se levnější varianta; k tomu setup ÷ odpis), API = tokeny × cena, část promptu z cache za cenu cache, pokud ji poskytovatel uvádí. Se závazkem na 1 nebo 3 roky se u cloudu použije cena se závazkem, pokud je levnější; platí se i za vypnutý stroj.</li>
         <li><b>Vytížení</b>: objem = dotazy denně × dny provozu × délka promptu a odpovědi (nonstop 30,4 dne, jinak 22 pracovních dní). Vytížení je podíl provozní doby, který stroj na tento objem potřebuje při zadaném počtu souběžných uživatelů. Nad 100 % ho nezvládne.</li>
+        <li><b>OpenRouter</b> a podobné rozcestníky v tabulce nejsou: podmínky OpenRouteru zakazují jeho data automaticky přebírat a část cen se liší od ceníků samotných poskytovatelů. Nabízí ale většinu modelů přes jedno API; k ceně tokenů si při dobití kreditu kartou účtuje poplatek 5,5 % (prosinec 2026).</li>
+        <li><b>Špička</b>: dotazy nechodí rovnoměrně, stroj proto musí stačit i na nejrušnější hodinu. Běžná špička počítá s 2,5násobkem průměru, při nonstop provozu to znamená asi desetinu denních dotazů za jednu hodinu. Je to předpoklad, ne měření: vlastní provoz odhadněte podle svých dat.</li>
         <li><b>Kč / 1M tokenů</b> = měsíční náklad ÷ výstupní tokeny za měsíc. Zahrnuje i zpracování promptů, proto jde vlastní stroj, pronájem a API přímo porovnat.</li>
       </ul>
       <details class="speed">

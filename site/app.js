@@ -13,7 +13,7 @@ const CURS = ['EUR', 'USD', 'GBP'];
 const CTX = [4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576];
 const GROUPS = [['all', 'Vše'], ['apple', 'Apple Mac'], ['own', 'Vlastní PC / GPU'], ['hetzner', 'Hetzner'], ['gcp', 'Google Cloud'], ['aws', 'AWS'], ['azure', 'Azure'], ['do', 'DigitalOcean'], ['ovh', 'OVHcloud'], ['api', 'Hostované API']];
 const OWNED = ['apple', 'own'], RENTED = ['hetzner', 'gcp', 'aws', 'azure', 'do', 'ovh'];
-const FIELDS = ['quant', 'ctx', 'users', 'kv', 'prompt', 'out', 'cached', 'spec', 'tpsMin', 'onlyfast', 'maxBuy', 'maxMonth', 'maxTok', 'geo', 'hours', 'reqs', 'amort', 'commit', 'kwh', 'vat', 'eur', 'usd', 'gbp', 'tin', 'tout', 'wired', 'onlyfit'];
+const FIELDS = ['quant', 'ctx', 'users', 'kv', 'prompt', 'out', 'cached', 'spec', 'tpsMin', 'onlyfast', 'maxBuy', 'maxMonth', 'maxTok', 'geo', 'hours', 'reqs', 'amort', 'commit', 'peak', 'kwh', 'vat', 'eur', 'usd', 'gbp', 'tin', 'tout', 'wired', 'onlyfit'];
 const SCEN_FIELDS = new Set(['quant', 'ctx', 'users', 'kv', 'prompt', 'out', 'cached', 'spec', 'wired']);
 const DRAW_ONLY = new Set(['onlyfit', 'onlyfast']);
 const HW_FIELDS = ['fhw', 'fhwn', 'ffast']; // "my hardware" above the model table
@@ -60,11 +60,11 @@ const scen = (ctx = wantCtx) => ({
 });
 // Typical loads. "users" are people waiting for an answer at the same moment, not the head count.
 const PRESETS = [
-  ['Osobní asistent', { ctx: 16384, users: 1, prompt: 2000, out: 500, cached: 50, tpsMin: 25, reqs: 50 }, 'Jeden člověk, běžné dotazy a texty'],
-  ['Týmový chat', { ctx: 16384, users: 10, prompt: 3000, out: 500, cached: 50, tpsMin: 25, reqs: 2000 }, '10 lidí čeká na odpověď ve stejnou chvíli, to odpovídá zhruba stovce uživatelů'],
-  ['Kódovací agent', { ctx: 131072, users: 1, prompt: 60000, out: 1000, cached: 90, tpsMin: 60, reqs: 1000 }, 'Dlouhý kontext, většina promptu zůstává v cache mezi kroky'],
-  ['Hledání v dokumentech (RAG)', { ctx: 32768, users: 4, prompt: 12000, out: 500, cached: 10, tpsMin: 30, reqs: 1000 }, 'Dlouhé, pokaždé jiné úryvky dokumentů a krátká odpověď'],
-  ['Dávkové zpracování', { ctx: 8192, users: 32, prompt: 3000, out: 300, cached: 0, tpsMin: 5, reqs: 20000 }, 'Mnoho úloh naráz, rozhoduje celková propustnost, ne rychlost jedné odpovědi']
+  ['Osobní asistent', { ctx: 16384, users: 1, prompt: 2000, out: 500, cached: 50, tpsMin: 25, reqs: 50, peak: 2.5 }, 'Jeden člověk, běžné dotazy a texty'],
+  ['Týmový chat', { ctx: 16384, users: 10, prompt: 3000, out: 500, cached: 50, tpsMin: 25, reqs: 2000, peak: 2.5 }, '10 lidí čeká na odpověď ve stejnou chvíli, to odpovídá zhruba stovce uživatelů'],
+  ['Kódovací agent', { ctx: 131072, users: 1, prompt: 60000, out: 1000, cached: 90, tpsMin: 60, reqs: 1000, peak: 2.5 }, 'Dlouhý kontext, většina promptu zůstává v cache mezi kroky'],
+  ['Hledání v dokumentech (RAG)', { ctx: 32768, users: 4, prompt: 12000, out: 500, cached: 10, tpsMin: 30, reqs: 1000, peak: 2.5 }, 'Dlouhé, pokaždé jiné úryvky dokumentů a krátká odpověď'],
+  ['Dávkové zpracování', { ctx: 8192, users: 32, prompt: 3000, out: 300, cached: 0, tpsMin: 5, reqs: 20000, peak: 1 }, 'Mnoho úloh naráz, rozhoduje celková propustnost, ne rychlost jedné odpovědi']
 ];
 const showCtx = () => { const ok = [...$('ctx').options].filter(o => !o.disabled && +o.value <= wantCtx); $('ctx').value = (ok.pop() || $('ctx').options[0]).value; }; // the most the model supports
 const drawPresets = () => { $('presets').innerHTML = PRESETS.map(([n, v, t], i) => `<button type="button" class="ghost" data-i="${i}" title="${esc(t)}" aria-pressed="${Object.entries(v).every(([k, x]) => k === 'ctx' ? wantCtx === x : $(k).value === String(x))}">${esc(n)}</button>`).join(''); };
@@ -91,7 +91,7 @@ function volume() {
 function costs() {
   const rate = Object.fromEntries(CURS.map(c => [c, +$(c.toLowerCase()).value > 0 ? +$(c.toLowerCase()).value : HW.rates[c]]));
   return {
-    rate, vat: $('vat').value === '1', hours: +$('hours').value, commit: +$('commit').value, ...volume(),
+    rate, vat: $('vat').value === '1', hours: +$('hours').value, commit: +$('commit').value, peak: +$('peak').value || 1, ...volume(),
     amort: Math.max(1, +$('amort').value || 36), kwh: Math.max(0, +$('kwh').value || 0)
   };
 }
@@ -239,7 +239,7 @@ const withinCaps = r => asShown(r.month) <= capOf('maxMonth') && asShown(r.per1M
 // One machine (or cluster) with its price
 function hwRow(h, m, q, s, mem, cs, capped) {
   const best = pickUnits(m, q, s, mem, h, unitsOf(h), u => !capped || !overBuy(cs, h, u)), { load, reading } = best.p.fit === 'no' ? { load: 0, reading: 0 } : busyShare(cs, best.p, s), c = monthly(cs, h, best.u, load, reading);
-  return { ...best, ...c, load, reading, fmtOk: fmtSupported(q, h, m), per1M: best.p.fit === 'no' ? null : costPer1M(c.month, cs, load) };
+  return { ...best, ...c, load, reading, machines: machinesFor(cs, load), fmtOk: fmtSupported(q, h, m), per1M: best.p.fit === 'no' ? null : costPer1M(c.month, cs, load) };
 }
 const apiRow = (a, cs, month = apiPrice(cs, a)) => ({
   api: a, h: { id: 'api-' + a.provider + '-' + a.name, group: 'api', name: a.provider, sub: `${a.name} · ${nf(a.pin, 3)} / ${nf(a.pout, 2)} ${curSym(a.cur)} za 1M vstup / výstup${a.pcache != null ? `, z cache ${nf(a.pcache, 3)}` : ''}`, src: a.src },
@@ -269,8 +269,13 @@ const usable = r => !r.api && runs(r);                     // speed is meaningfu
 const fitRank = r => r.api ? 0 : !r.fmtOk ? 3 : r.p.fit === 'ok' ? (r.u > 1 ? 1 : 0) : r.p.fit === 'queue' ? 1.5 : r.p.fit === 'off' ? 2 : 4;
 // speed vs. the user's target: s4 = meets it (optimal), s2 = at least 40 %, s1 = less
 const speedCls = t => t >= tpsMin() ? 's4' : t >= tpsMin() * 0.4 ? 's2' : 's1';
-const enough = r => r.api || r.load <= 1;                   // delivers the monthly volume
-const loadTxt = r => r.api || !usable(r) ? '' : enough(r) ? `<div class="sub load">vytížení ${nf(r.load * 100, r.load < 0.1 ? 1 : 0)} %</div>` : `<div class="sub load s1" title="Zadaný měsíční objem by potřeboval ${nf(Math.ceil(r.load))}× víc strojů">objem nezvládne, potřeba ${nf(Math.ceil(r.load))}×</div>`;
+const enough = r => r.api || r.machines === 1; // delivers the volume even in the busiest hour
+const loadTxt = r => {
+  if (r.api || !usable(r)) return '';
+  const pct = nf(r.load * 100, r.load < 0.1 ? 1 : 0), n = nf(r.machines);
+  return enough(r) ? `<div class="sub load">vytížení ${pct} %</div>`
+    : `<div class="sub load s1" title="Průměrné vytížení ${pct} %. Aby stačil i ve špičce, bylo by potřeba ${n}× víc strojů.">${r.load > 1 ? 'objem nezvládne' : 've špičce nestačí'}, potřeba ${n}×</div>`;
+};
 const fast = r => usable(r) && r.p.tps1 >= tpsMin();
 // meter: full width = 1.5× the target, tick = the target
 const meter = t => `<span class="mt ${speedCls(t)}" title="${nf(t, 0)} z požadovaných ${nf(tpsMin(), 0)} tok/s"><i style="width:${Math.min(100, t / tpsMin() / 1.5 * 100).toFixed(1)}%"></i><b></b></span>`;
@@ -372,7 +377,7 @@ function drawPayback() {
     if (rent) out.push(`<li><b>Proti pronájmu</b> ${name(rent)} (${kc(rent.month)} / měs.) se ${name(own)} za ${kc(own.buy)} zaplatí <b>${span(months(rent))}</b>.${own.p.tps1 < rent.p.tps1 * 0.5 ? ` Pronájem je ale výrazně rychlejší (${nf(rent.p.tps1, 0)} proti ${nf(own.p.tps1, 0)} tok/s).` : ''}</li>`);
     if (api && api.month > 0) out.push(`<li><b>Proti API</b> ${esc(api.h.name)} (${kc(api.month)} / měs.) se zaplatí <b>${span(months(api))}</b>. </li>`);
     const load = own.load;
-    if (cs.tin + cs.tout > 0) out.push(`<li><b>Kapacita:</b> zadaný objem (${cs.reqs ? `${nf(cs.reqs)} dotazů denně, ` : ''}${nf(cs.tin, cs.tin < 10 ? 1 : 0)} mil. tokenů vstup, ${nf(cs.tout, cs.tout < 10 ? 1 : 0)} mil. výstup za měsíc) vytíží ${name(own)} na ${nf(load * 100, 0)} % doby provozu${load > 1 ? ', <b>nestačí tedy</b>: potřebujete rychlejší stroj, víc strojů nebo API' : ''}.</li>`);
+    if (cs.tin + cs.tout > 0) out.push(`<li><b>Kapacita:</b> zadaný objem (${cs.reqs ? `${nf(cs.reqs)} dotazů denně, ` : ''}${nf(cs.tin, cs.tin < 10 ? 1 : 0)} mil. tokenů vstup, ${nf(cs.tout, cs.tout < 10 ? 1 : 0)} mil. výstup za měsíc) vytíží ${name(own)} na ${nf(load * 100, 0)} % doby provozu${enough(own) ? cs.peak > 1 ? ` a ve špičce na ${nf(load * cs.peak * 100, 0)} %` : '' : `, <b>${load > 1 ? 'nestačí tedy' : 've špičce tedy nestačí'}</b>: potřebujete ${nf(own.machines)}× víc těchto strojů, rychlejší stroj, nebo API`}.</li>`);
   }
   drawCostChart([['Vlastní stroj', own], ['Pronájem', rent], ['API', api]].filter(([, r]) => r && (r.api || usable(r))));
   $('payback').innerHTML = out.length ? `<h3>Kdy se vyplatí vlastní hardware</h3><ul class="req">${out.join('')}</ul>` : '';
@@ -619,13 +624,15 @@ function sources() {
     [`Google Cloud TPU, USD za čip-hodinu (${auto('gcp')})`, 'https://cloud.google.com/tpu/pricing'],
     ['Google AI Hypercomputer, návody pro inference na GKE', 'https://docs.cloud.google.com/ai-hypercomputer/docs/tutorials'],
     [`AWS EC2 on-demand USD/h (eu-central-1, H200/B200/B300 us-east-1), ${auto('aws')}`, 'https://aws.amazon.com/ec2/pricing/on-demand/'],
-    [`Amazon Bedrock, USD za 1M tokenů (Standard on-demand; ${autoApi('Amazon Bedrock')}, jen GLM 5.3 ručně)`, 'https://aws.amazon.com/bedrock/pricing/'],
+    [`Amazon Bedrock, USD za 1M tokenů (Standard on-demand; ${autoApi('Amazon Bedrock')}, jen GLM 5.3 a 5.4 ručně)`, 'https://aws.amazon.com/bedrock/pricing/'],
     [`Microsoft Azure VM pay-as-you-go USD/h (Germany West Central, ND H100 v5 West Europe; Azure Retail Prices API), ${auto('azure')}`, 'https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/'],
     [`Microsoft Foundry Models, USD za 1M tokenů (Global Standard; Retail Prices API; ${autoApi('Microsoft Foundry')})`, 'https://azure.microsoft.com/en-us/pricing/details/ai-foundry-models/'],
     [`DigitalOcean GPU Droplets USD/h (bez DPH, převážně USA; H100 i AMS3), ${auto('do')}`, 'https://www.digitalocean.com/pricing/gpu-droplets'],
     [`DigitalOcean Serverless Inference, USD za 1M tokenů (${autoApi('DigitalOcean Serverless Inference')})`, 'https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/'],
     [`OVHcloud Public Cloud GPU a dedikované servery, EUR bez DPH (veřejné katalogové API), ${auto('ovh')}`, 'https://www.ovhcloud.com/en/public-cloud/prices/'],
     [`OVHcloud AI Endpoints, EUR za 1M tokenů (${autoApi('OVHcloud AI Endpoints')})`, 'https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/'],
+    ...['Google Vertex AI', 'Mistral AI Studio', 'IONOS AI Model Hub', 'STACKIT AI Model Serving', 'DeepInfra', 'Fireworks AI', 'Groq', 'Cerebras'].map(p => [`${p}, ceny za 1M tokenů (${autoApi(p)})`, HW.api.find(a => a.provider === p)?.src || '#metodika']),
+    [`Ceny cloudů se závazkem na 1 a 3 roky: AWS Savings Plans bez platby předem, rezervace Azure, committed use discounts Google Cloud, OVHcloud a DigitalOcean (jen 1 rok); přepočteno na měsíc (${auto('aws')})`, 'https://aws.amazon.com/savingsplans/compute-pricing/'],
     ['Specifikace NVIDIA (datasheety, whitepaper Blackwell) a Google TPU', 'https://www.nvidia.com/en-us/data-center/h100/'],
     ['Epoch AI: Epoch Capabilities Index (CC-BY 4.0)', 'https://epoch.ai/benchmarks'],
     ['LMArena: leaderboard dataset (CC-BY 4.0)', 'https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset'],

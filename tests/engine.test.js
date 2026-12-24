@@ -171,6 +171,8 @@ test('volume: busy share, cached API input, cost by volume', () => {
   // five times the volume just fits, a little more needs a second machine
   const h = { rent: { hour: 1, cur: 'USD' } }, row = { h, u: 1, load: 0.2 };
   assert.deepEqual([1, 5, 5.1].map(k => E.costAt(cs, row, k)), [2000, 2000, 4000]);
+  // the busiest hour decides about the number of machines: 0.2 · 2.5 · 2 = 1, more needs another one
+  assert.deepEqual([2, 2.1].map(k => E.costAt({ ...cs, peak: 2.5 }, row, k)), [2000, 4000]);
   assert.equal(E.costAt(cs, { api, month: 100 }, 3), 300);
 });
 

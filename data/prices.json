@@ -2,261 +2,685 @@
  "api-Amazon Bedrock-DeepSeek V3.2 · N. Virginia": {
   "pin": 0.62,
   "pout": 1.85,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-Amazon Bedrock-DeepSeek-R1 · N. Virginia": {
   "pin": 1.35,
   "pout": 5.4,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-Amazon Bedrock-GLM 5 · Frankfurt": {
   "pin": 1.2,
   "pout": 3.84,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-Amazon Bedrock-Kimi 3 · cross-region (Global)": {
   "pin": 3.0,
   "pout": 15.0,
-  "date": "2026-12-23"
+  "pcache": 0.3,
+  "date": "2026-12-24"
  },
  "api-Amazon Bedrock-Llama 3.3 70B · N. Virginia": {
   "pin": 0.72,
   "pout": 0.72,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-Amazon Bedrock-Magistral Small 1.2 · N. Virginia": {
   "pin": 0.5,
   "pout": 1.5,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-Amazon Bedrock-Qwen3 235B A22B 2507 · Frankfurt": {
   "pin": 0.29,
   "pout": 1.16,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-Amazon Bedrock-Qwen3 32B · Frankfurt": {
   "pin": 0.2,
   "pout": 0.79,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-Amazon Bedrock-Qwen3 Coder 30B A3B · Frankfurt": {
   "pin": 0.2,
   "pout": 0.79,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-Amazon Bedrock-Qwen3 Coder 480B · Oregon": {
   "pin": 0.45,
   "pout": 1.8,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-Amazon Bedrock-Qwen3 Next 80B A3B · N. Virginia": {
   "pin": 0.14,
   "pout": 1.2,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-Amazon Bedrock-gpt-oss-120b · Frankfurt": {
   "pin": 0.2,
   "pout": 0.79,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-Amazon Bedrock-gpt-oss-20b · Frankfurt": {
   "pin": 0.09,
   "pout": 0.4,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
+ },
+ "api-Cerebras-gpt-oss-120b": {
+  "pin": 0.35,
+  "pout": 0.75,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-DeepSeek-V3 (FP4)": {
+  "pin": 0.32,
+  "pout": 0.89,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-DeepSeek-V3.2 (FP4)": {
+  "pin": 0.26,
+  "pout": 0.38,
+  "pcache": 0.13,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-DeepSeek-V4-Flash-0731 (FP8)": {
+  "pin": 0.06,
+  "pout": 0.18,
+  "pcache": 0.015,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-DeepSeek-V4-Pro (FP8)": {
+  "pin": 1.3,
+  "pout": 2.6,
+  "pcache": 0.1,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-DeepSeek-V4.1-Flash (FP8)": {
+  "pin": 0.14,
+  "pout": 0.42,
+  "pcache": 0.0042,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-DeepSeek-V4.1-Flash-1214 (FP8)": {
+  "pin": 0.098,
+  "pout": 0.294,
+  "pcache": 0.00294,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-GLM-5.2 (FP4)": {
+  "pin": 0.5625,
+  "pout": 1.8,
+  "pcache": 0.105,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-GLM-5.3 (FP4)": {
+  "pin": 0.5625,
+  "pout": 2.5,
+  "pcache": 0.125,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-GLM-5.3-Flash (FP4)": {
+  "pin": 0.15,
+  "pout": 0.5,
+  "pcache": 0.03,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-Kimi-K2.6 (FP4)": {
+  "pin": 0.75,
+  "pout": 3.5,
+  "pcache": 0.15,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-Kimi-K3 (MXFP4)": {
+  "pin": 2.85,
+  "pout": 14.25,
+  "pcache": 0.285,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-Kimi-K3.1-Pro": {
+  "pin": 2.0,
+  "pout": 10.0,
+  "pcache": 0.2,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-MiniMax-M3 (FP8)": {
+  "pin": 0.28,
+  "pout": 1.1,
+  "pcache": 0.056,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-Muse-Glimmer-1.5-30B (FP4)": {
+  "pin": 0.3,
+  "pout": 1.2,
+  "pcache": 0.04,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-Muse-Glimmer-30B (BFLOAT16)": {
+  "pin": 0.3,
+  "pout": 1.2,
+  "pcache": 0.04,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-Qwen3-14B (FP8)": {
+  "pin": 0.12,
+  "pout": 0.24,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-Qwen3-235B-A22B-Instruct-2507 (FP8)": {
+  "pin": 0.09,
+  "pout": 0.55,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-Qwen3-30B-A3B (FP8)": {
+  "pin": 0.12,
+  "pout": 0.5,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-Qwen3-32B (FP8)": {
+  "pin": 0.08,
+  "pout": 0.28,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-Qwen3-Next-80B-A3B-Instruct (FP8)": {
+  "pin": 0.09,
+  "pout": 1.1,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-Qwen3.5-27B (FP8)": {
+  "pin": 0.26,
+  "pout": 2.6,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-Qwen3.5-35B-A3B (FP8)": {
+  "pin": 0.14,
+  "pout": 1.0,
+  "pcache": 0.05,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-Qwen3.5-397B-A17B (FP8)": {
+  "pin": 0.45,
+  "pout": 3.0,
+  "pcache": 0.22,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-Qwen3.5-9B (BFLOAT16)": {
+  "pin": 0.1,
+  "pout": 0.15,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-Qwen3.6-27B (FP8)": {
+  "pin": 0.32,
+  "pout": 3.2,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-Qwen3.6-35B-A3B (FP8)": {
+  "pin": 0.1,
+  "pout": 0.95,
+  "pcache": 0.1,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-Qwen3.8-27B (FP8)": {
+  "pin": 0.15,
+  "pout": 1.875,
+  "pcache": 0.0375,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-Qwen4-35B-A3B (FP4)": {
+  "pin": 0.06,
+  "pout": 0.36,
+  "pcache": 0.003,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-gemma-4-26B-A4B-it (FP8)": {
+  "pin": 0.07,
+  "pout": 0.34,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-gemma-4-31B-it (FP8)": {
+  "pin": 0.2,
+  "pout": 0.4,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-gpt-oss-120b (BFLOAT16)": {
+  "pin": 0.037,
+  "pout": 0.17,
+  "pcache": 0.0185,
+  "date": "2026-12-24"
+ },
+ "api-DeepInfra-gpt-oss-20b (BFLOAT16)": {
+  "pin": 0.03,
+  "pout": 0.14,
+  "pcache": 0.015,
+  "date": "2026-12-24"
  },
  "api-DigitalOcean Serverless Inference-DeepSeek V4.1 Flash 1214": {
   "pin": 0.3,
   "pout": 1.2,
-  "date": "2026-12-23"
+  "pcache": 0.006,
+  "date": "2026-12-24"
  },
  "api-DigitalOcean Serverless Inference-GLM-5.2": {
   "pin": 1.4,
   "pout": 4.4,
-  "date": "2026-12-23"
+  "pcache": 0.21,
+  "date": "2026-12-24"
  },
  "api-DigitalOcean Serverless Inference-GLM-5.3": {
   "pin": 1.4,
   "pout": 4.4,
-  "date": "2026-12-23"
+  "pcache": 0.26,
+  "date": "2026-12-24"
  },
  "api-DigitalOcean Serverless Inference-GLM-5.3 Flash": {
   "pin": 0.15,
   "pout": 0.5,
-  "date": "2026-12-23"
+  "pcache": 0.03,
+  "date": "2026-12-24"
  },
  "api-DigitalOcean Serverless Inference-Kimi K2.6": {
   "pin": 0.95,
   "pout": 4.0,
-  "date": "2026-12-23"
+  "pcache": 0.19,
+  "date": "2026-12-24"
  },
  "api-DigitalOcean Serverless Inference-Kimi K3": {
   "pin": 3.0,
   "pout": 15.0,
-  "date": "2026-12-23"
+  "pcache": 0.3,
+  "date": "2026-12-24"
  },
  "api-DigitalOcean Serverless Inference-Kimi K3.1 Pro": {
   "pin": 2.0,
   "pout": 10.0,
-  "date": "2026-12-23"
+  "pcache": 0.2,
+  "date": "2026-12-24"
  },
  "api-DigitalOcean Serverless Inference-MiniMax M3.1-Flash (preview)": {
   "pin": 0.15,
   "pout": 0.6,
-  "date": "2026-12-23"
+  "pcache": 0.015,
+  "date": "2026-12-24"
  },
  "api-DigitalOcean Serverless Inference-gpt-oss-120b": {
   "pin": 0.1,
   "pout": 0.7,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
+ },
+ "api-Fireworks AI-DeepSeek V4.1 Flash": {
+  "pin": 0.3,
+  "pcache": 0.006,
+  "pout": 1.2,
+  "date": "2026-12-24"
+ },
+ "api-Fireworks AI-DeepSeek V4.1 Flash 1214": {
+  "pin": 0.15,
+  "pcache": 0.003,
+  "pout": 0.6,
+  "date": "2026-12-24"
+ },
+ "api-Fireworks AI-GLM 5.3": {
+  "pin": 1.4,
+  "pcache": 0.26,
+  "pout": 4.4,
+  "date": "2026-12-24"
+ },
+ "api-Fireworks AI-GLM 5.3 Flash": {
+  "pin": 0.15,
+  "pcache": 0.03,
+  "pout": 0.5,
+  "date": "2026-12-24"
+ },
+ "api-Fireworks AI-Kimi K3": {
+  "pin": 3.0,
+  "pcache": 0.3,
+  "pout": 15.0,
+  "date": "2026-12-24"
+ },
+ "api-Fireworks AI-Kimi K3.1 Pro": {
+  "pin": 2.0,
+  "pcache": 0.2,
+  "pout": 10.0,
+  "date": "2026-12-24"
+ },
+ "api-Fireworks AI-MiniMax M3": {
+  "pin": 0.3,
+  "pcache": 0.06,
+  "pout": 1.2,
+  "date": "2026-12-24"
+ },
+ "api-Fireworks AI-MiniMax M3.1 Flash": {
+  "pin": 0.15,
+  "pcache": 0.015,
+  "pout": 0.6,
+  "date": "2026-12-24"
+ },
+ "api-Fireworks AI-Nemotron 3.5 Lightning 30B": {
+  "pin": 0.05,
+  "pcache": 0.01,
+  "pout": 0.2,
+  "date": "2026-12-24"
+ },
+ "api-Google Vertex AI-DeepSeek V3.2": {
+  "pin": 0.56,
+  "pout": 1.68,
+  "pcache": 0.056,
+  "date": "2026-12-24"
+ },
+ "api-Google Vertex AI-DeepSeek V4.1 Flash": {
+  "pin": 0.3,
+  "pout": 1.2,
+  "pcache": 0.03,
+  "date": "2026-12-24"
+ },
+ "api-Google Vertex AI-GLM 5": {
+  "pin": 1.0,
+  "pout": 3.2,
+  "pcache": 0.1,
+  "date": "2026-12-24"
+ },
+ "api-Google Vertex AI-GLM 5.2": {
+  "pin": 1.4,
+  "pout": 4.4,
+  "pcache": 0.14,
+  "date": "2026-12-24"
+ },
+ "api-Google Vertex AI-GLM 5.3 Flash": {
+  "pin": 0.15,
+  "pout": 0.5,
+  "pcache": 0.03,
+  "date": "2026-12-24"
+ },
+ "api-Google Vertex AI-Gemma 4 26B": {
+  "pin": 0.15,
+  "pout": 0.6,
+  "pcache": 0.015,
+  "date": "2026-12-24"
+ },
+ "api-Google Vertex AI-Qwen3 235B 2507": {
+  "pin": 0.22,
+  "pout": 0.88,
+  "date": "2026-12-24"
+ },
+ "api-Google Vertex AI-Qwen3 Coder 480B": {
+  "pin": 0.22,
+  "pout": 1.8,
+  "pcache": 0.022,
+  "date": "2026-12-24"
+ },
+ "api-Google Vertex AI-Qwen3 Next 80B": {
+  "pin": 0.15,
+  "pout": 1.2,
+  "date": "2026-12-24"
+ },
+ "api-Google Vertex AI-gpt-oss-120b": {
+  "pin": 0.09,
+  "pout": 0.36,
+  "date": "2026-12-24"
+ },
+ "api-Google Vertex AI-gpt-oss-20b": {
+  "pin": 0.07,
+  "pout": 0.25,
+  "pcache": 0.007,
+  "date": "2026-12-24"
+ },
+ "api-Groq-Qwen3.8 27B": {
+  "pin": 0.8,
+  "pout": 4.0,
+  "date": "2026-12-24"
+ },
+ "api-Groq-gpt-oss-120b": {
+  "pin": 0.33,
+  "pout": 0.71,
+  "date": "2026-12-24"
+ },
+ "api-Groq-gpt-oss-20b": {
+  "pin": 0.17,
+  "pout": 0.36,
+  "date": "2026-12-24"
  },
  "api-Hetzner Inference API-Bienenelfe 1": {
   "pin": 0.07,
   "pcache": 0.018,
   "pout": 0.28,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-Hetzner Inference API-GLM 5.3": {
   "pin": 0.63,
   "pcache": 0.158,
   "pout": 2.52,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-Hetzner Inference API-GLM 5.3 Flash": {
   "pin": 0.1,
   "pcache": 0.025,
   "pout": 0.4,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-Hetzner Inference API-Qwen4 35B": {
   "pin": 0.055,
   "pcache": 0.01,
   "pout": 0.33,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
+ },
+ "api-IONOS AI Model Hub-Llama 3.3 70B": {
+  "pin": 0.65,
+  "pout": 0.65,
+  "date": "2026-12-24"
+ },
+ "api-IONOS AI Model Hub-Qwen3.5 397B": {
+  "pin": 0.6,
+  "pout": 3.6,
+  "date": "2026-12-24"
+ },
+ "api-IONOS AI Model Hub-Qwen3.5 9B": {
+  "pin": 0.1,
+  "pout": 0.15,
+  "date": "2026-12-24"
+ },
+ "api-IONOS AI Model Hub-Qwen3.8 27B": {
+  "pin": 0.4,
+  "pout": 2.7,
+  "date": "2026-12-24"
+ },
+ "api-IONOS AI Model Hub-gpt-oss-120b": {
+  "pin": 0.15,
+  "pout": 0.65,
+  "date": "2026-12-24"
  },
  "api-Microsoft Foundry-DeepSeek R1 · Global": {
   "pin": 1.35,
   "pout": 5.4,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-Microsoft Foundry-DeepSeek V3 · Global": {
   "pin": 1.14,
   "pout": 4.56,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-Microsoft Foundry-DeepSeek V3.2 · Global": {
   "pin": 0.58,
   "pout": 1.68,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-Microsoft Foundry-DeepSeek V4 Flash 0731 · Global": {
   "pin": 0.44,
   "pout": 1.32,
-  "date": "2026-12-23"
+  "pcache": 0.014,
+  "date": "2026-12-24"
  },
  "api-Microsoft Foundry-DeepSeek V4 Pro · Global": {
   "pin": 1.74,
   "pout": 3.48,
-  "date": "2026-12-23"
+  "pcache": 0.145,
+  "date": "2026-12-24"
  },
  "api-Microsoft Foundry-GLM 5.1 · Data Zone (Fireworks)": {
   "pin": 1.54,
   "pout": 4.84,
-  "date": "2026-12-23"
+  "pcache": 0.286,
+  "date": "2026-12-24"
  },
  "api-Microsoft Foundry-GLM 5.2 · Data Zone (Fireworks)": {
   "pin": 1.54,
   "pout": 4.84,
-  "date": "2026-12-23"
+  "pcache": 0.15,
+  "date": "2026-12-24"
  },
  "api-Microsoft Foundry-GLM 5.3 (Baseten)": {
   "pin": 1.4,
   "pout": 4.4,
-  "date": "2026-12-23"
+  "pcache": 0.14,
+  "date": "2026-12-24"
  },
  "api-Microsoft Foundry-GLM 5.3 Flash (Baseten)": {
   "pin": 0.15,
   "pout": 0.5,
-  "date": "2026-12-23"
+  "pcache": 0.03,
+  "date": "2026-12-24"
  },
  "api-Microsoft Foundry-GLM 5.4 (Baseten)": {
   "pin": 1.4,
   "pout": 4.4,
-  "date": "2026-12-23"
+  "pcache": 0.14,
+  "date": "2026-12-24"
  },
  "api-Microsoft Foundry-Kimi 3.1 Pro": {
   "pin": 2.3,
   "pout": 11.5,
-  "date": "2026-12-23"
+  "pcache": 0.23,
+  "date": "2026-12-24"
  },
  "api-Microsoft Foundry-Kimi K2.6": {
   "pin": 0.95,
   "pout": 4.0,
-  "date": "2026-12-23"
+  "pcache": 0.16,
+  "date": "2026-12-24"
  },
  "api-Microsoft Foundry-Kimi K3 (Fireworks)": {
   "pin": 3.0,
   "pout": 15.0,
-  "date": "2026-12-23"
+  "pcache": 0.3,
+  "date": "2026-12-24"
  },
  "api-Microsoft Foundry-Llama 3.3 70B · Global": {
   "pin": 0.71,
   "pout": 0.71,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-Microsoft Foundry-gpt-oss-120b · Global": {
   "pin": 0.15,
   "pout": 0.6,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
+ },
+ "api-Mistral AI Studio-GLM 5.3": {
+  "pin": 1.4,
+  "pout": 4.4,
+  "pcache": 0.14,
+  "date": "2026-12-24"
+ },
+ "api-Mistral AI Studio-Ministral 3 14B": {
+  "pin": 0.2,
+  "pout": 0.2,
+  "date": "2026-12-24"
+ },
+ "api-Mistral AI Studio-Ministral 3 3B": {
+  "pin": 0.1,
+  "pout": 0.1,
+  "date": "2026-12-24"
+ },
+ "api-Mistral AI Studio-Ministral 3 8B": {
+  "pin": 0.15,
+  "pout": 0.15,
+  "date": "2026-12-24"
+ },
+ "api-Mistral AI Studio-Mistral Large 4": {
+  "pin": 0.7,
+  "pout": 2.1,
+  "pcache": 0.07,
+  "date": "2026-12-24"
+ },
+ "api-Mistral AI Studio-Mistral Small 4": {
+  "pin": 0.15,
+  "pout": 0.6,
+  "date": "2026-12-24"
  },
  "api-OVHcloud AI Endpoints-DeepSeek-V4.1-Flash-1017 (jiný checkpoint)": {
   "pin": 0.27,
   "pout": 1.08,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-OVHcloud AI Endpoints-Meta-Llama-3.3-70B-Instruct": {
   "pin": 0.67,
   "pout": 0.67,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-OVHcloud AI Endpoints-Qwen3.5-397B-A17B": {
   "pin": 0.6,
   "pout": 3.6,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-OVHcloud AI Endpoints-Qwen3.5-9B": {
   "pin": 0.1,
   "pout": 0.15,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-OVHcloud AI Endpoints-Qwen3.6-27B": {
   "pin": 0.4,
   "pout": 2.7,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-OVHcloud AI Endpoints-Qwen3.6-35B-A3B": {
   "pin": 0.17,
   "pout": 1.15,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-OVHcloud AI Endpoints-Qwen3.8-27B": {
   "pin": 0.4,
   "pout": 2.7,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-OVHcloud AI Endpoints-gemma-4-26b-a4b": {
   "pin": 0.09,
   "pout": 0.35,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-OVHcloud AI Endpoints-gpt-oss-120b": {
   "pin": 0.08,
   "pout": 0.4,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "api-OVHcloud AI Endpoints-gpt-oss-20b": {
   "pin": 0.04,
   "pout": 0.15,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
+ },
+ "api-STACKIT AI Model Serving-Gemma 4 31B": {
+  "pin": 0.45,
+  "pout": 0.65,
+  "date": "2026-12-24"
+ },
+ "api-STACKIT AI Model Serving-Llama 3.3 70B (FP8)": {
+  "pin": 0.45,
+  "pout": 0.65,
+  "date": "2026-12-24"
+ },
+ "api-STACKIT AI Model Serving-Qwen3.6 27B": {
+  "pin": 0.45,
+  "pout": 0.65,
+  "date": "2026-12-24"
+ },
+ "api-STACKIT AI Model Serving-Qwen3.8 27B": {
+  "pin": 0.45,
+  "pout": 0.65,
+  "date": "2026-12-24"
+ },
+ "api-STACKIT AI Model Serving-gpt-oss-120b": {
+  "pin": 0.45,
+  "pout": 0.65,
+  "date": "2026-12-24"
+ },
+ "api-STACKIT AI Model Serving-gpt-oss-20b": {
+  "pin": 0.15,
+  "pout": 0.25,
+  "date": "2026-12-24"
  },
  "apple-macbookpro14in-applem5max-18-40-128": {
   "buy": 197990,
@@ -348,421 +772,541 @@
  },
  "aws-g6.12xlarge": {
   "hour": 5.7543,
-  "date": "2026-12-23"
+  "c1": 2734.61,
+  "c3": 1928.09,
+  "date": "2026-12-24"
  },
  "aws-g6.48xlarge": {
   "hour": 16.6946,
-  "date": "2026-12-23"
+  "c1": 7933.79,
+  "c3": 5593.87,
+  "date": "2026-12-24"
  },
  "aws-g6.xlarge": {
   "hour": 1.0064,
-  "date": "2026-12-23"
+  "c1": 478.27,
+  "c3": 337.22,
+  "date": "2026-12-24"
  },
  "aws-g6e.12xlarge": {
   "hour": 13.12,
-  "date": "2026-12-23"
+  "c1": 6033.9,
+  "c3": 4137.53,
+  "date": "2026-12-24"
  },
  "aws-g6e.48xlarge": {
   "hour": 37.6761,
-  "date": "2026-12-23"
+  "c1": 17327.25,
+  "c3": 11881.54,
+  "date": "2026-12-24"
  },
  "aws-g6e.xlarge": {
   "hour": 2.327,
-  "date": "2026-12-23"
+  "c1": 1070.19,
+  "c3": 733.84,
+  "date": "2026-12-24"
  },
  "aws-g7.2xlarge": {
   "hour": 3.1513,
-  "date": "2026-12-23"
+  "c1": 1656.33,
+  "c3": 1104.2,
+  "date": "2026-12-24"
  },
  "aws-g7.48xlarge": {
   "hour": 35.6563,
-  "date": "2026-12-23"
+  "c1": 18741.03,
+  "c3": 12493.81,
+  "date": "2026-12-24"
  },
  "aws-g7e.12xlarge": {
   "hour": 14.0909,
-  "date": "2026-12-23"
+  "c1": 6480.4,
+  "c3": 4443.7,
+  "date": "2026-12-24"
  },
  "aws-g7e.24xlarge": {
   "hour": 28.1818,
-  "date": "2026-12-23"
+  "c1": 12960.79,
+  "c3": 8887.4,
+  "date": "2026-12-24"
  },
  "aws-g7e.2xlarge": {
   "hour": 5.7191,
-  "date": "2026-12-23"
+  "c1": 2630.23,
+  "c3": 1803.59,
+  "date": "2026-12-24"
  },
  "aws-g7e.48xlarge": {
   "hour": 56.3635,
-  "date": "2026-12-23"
+  "c1": 25921.59,
+  "c3": 17774.81,
+  "date": "2026-12-24"
  },
  "aws-inf2.48xlarge": {
   "hour": 19.4719,
-  "date": "2026-12-23"
+  "c1": 8955.13,
+  "c3": 6550.03,
+  "date": "2026-12-24"
  },
  "aws-inf2.xlarge": {
   "hour": 1.1373,
-  "date": "2026-12-23"
+  "c1": 523.05,
+  "c3": 382.57,
+  "date": "2026-12-24"
  },
  "aws-p4d.24xlarge": {
   "hour": 27.433,
-  "date": "2026-12-23"
+  "c1": 12696.48,
+  "c3": 8549.59,
+  "date": "2026-12-24"
  },
  "aws-p4de.24xlarge": {
   "hour": 34.2912,
-  "date": "2026-12-23"
+  "c1": 15870.6,
+  "c3": 10686.98,
+  "date": "2026-12-24"
  },
  "aws-p5.48xlarge": {
   "hour": 68.8,
-  "date": "2026-12-23"
+  "c1": 31641.12,
+  "c3": 21696.77,
+  "date": "2026-12-24"
  },
  "aws-p5.4xlarge": {
   "hour": 8.6,
-  "date": "2026-12-23"
+  "c1": 3955.14,
+  "c3": 2712.1,
+  "date": "2026-12-24"
  },
  "aws-p5en.48xlarge": {
   "hour": 63.296,
-  "date": "2026-12-23"
+  "c1": 29109.83,
+  "c3": 19961.03,
+  "date": "2026-12-24"
  },
  "aws-p6-b200.48xlarge": {
   "hour": 113.9328,
-  "date": "2026-12-23"
+  "c1": 65497.12,
+  "c3": 35929.85,
+  "date": "2026-12-24"
  },
  "aws-p6-b300.48xlarge": {
   "hour": 142.416,
-  "date": "2026-12-23"
+  "c1": 81871.4,
+  "c3": 44912.31,
+  "date": "2026-12-24"
  },
  "azure-nc144lds_xl_rtxpro6000bse_v6": {
   "hour": 7.15,
-  "date": "2026-12-23"
+  "c1": 3340.5,
+  "c3": 2296.58,
+  "date": "2026-12-24"
  },
  "azure-nc24ads_a100_v4": {
   "hour": 4.775,
-  "date": "2026-12-23"
+  "c1": 2278.58,
+  "c3": 1293.53,
+  "date": "2026-12-24"
  },
  "azure-nc288lds_xl_rtxpro6000bse_v6": {
   "hour": 14.3,
-  "date": "2026-12-23"
+  "c1": 6681.0,
+  "c3": 4593.17,
+  "date": "2026-12-24"
  },
  "azure-nc40ads_h100_v5": {
   "hour": 9.074,
-  "date": "2026-12-23"
+  "c1": 4968.0,
+  "c3": 3643.22,
+  "date": "2026-12-24"
  },
  "azure-nc48ads_a100_v4": {
   "hour": 9.55,
-  "date": "2026-12-23"
+  "c1": 4557.17,
+  "c3": 2587.08,
+  "date": "2026-12-24"
  },
  "azure-nc80adis_h100_v5": {
   "hour": 18.148,
-  "date": "2026-12-23"
+  "c1": 9936.0,
+  "c3": 7286.42,
+  "date": "2026-12-24"
  },
  "azure-nc96ads_a100_v4": {
   "hour": 19.1,
-  "date": "2026-12-23"
+  "c1": 9114.33,
+  "c3": 5174.14,
+  "date": "2026-12-24"
  },
  "azure-nd128isr_ndr_gb200_v6": {
   "hour": 140.6,
-  "date": "2026-12-23"
+  "c1": 65688.33,
+  "c3": 45160.72,
+  "date": "2026-12-24"
  },
  "azure-nd96isr_h100_v5": {
   "hour": 127.816,
-  "date": "2026-12-23"
+  "c1": 59715.67,
+  "c3": 40961.19,
+  "date": "2026-12-24"
  },
  "azure-nd96isr_h200_v5": {
   "hour": 110.24,
-  "date": "2026-12-23"
+  "c1": 44148.67,
+  "c3": 40068.61,
+  "date": "2026-12-24"
  },
  "azure-nd96isr_mi300x_v5": {
   "hour": 62.4,
-  "date": "2026-12-23"
+  "c1": 29153.25,
+  "c3": 19997.33,
+  "date": "2026-12-24"
  },
  "azure-nv36ads_a10_v5": {
   "hour": 4.16,
-  "date": "2026-12-23"
+  "c1": 1943.58,
+  "c3": 1336.19,
+  "date": "2026-12-24"
  },
  "do-gpu-4000adax1-20gb": {
   "hour": 0.76,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "do-gpu-6000adax1-48gb": {
   "hour": 1.57,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "do-gpu-b300x8-2304gb-spot": {
   "hour": 49.36,
-  "date": "2026-12-23"
+  "c1": 46369.6,
+  "date": "2026-12-24"
  },
  "do-gpu-h100x1-80gb": {
   "hour": 4.41,
-  "date": "2026-12-23"
+  "c1": 2379.8,
+  "date": "2026-12-24"
  },
  "do-gpu-h100x8-640gb": {
   "hour": 35.28,
-  "date": "2026-12-23"
+  "c1": 19038.4,
+  "date": "2026-12-24"
  },
  "do-gpu-h200x1-141gb": {
   "hour": 4.47,
-  "date": "2026-12-23"
+  "c1": 2482.0,
+  "date": "2026-12-24"
  },
  "do-gpu-h200x8-1128gb": {
   "hour": 35.76,
-  "date": "2026-12-23"
+  "c1": 19856.0,
+  "date": "2026-12-24"
  },
  "do-gpu-l40sx1-48gb": {
   "hour": 1.57,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "do-gpu-mi300x1-192gb": {
   "hour": 2.59,
-  "date": "2026-12-23"
+  "c1": 1394.3,
+  "date": "2026-12-24"
  },
  "do-gpu-mi300x8-1536gb": {
   "hour": 20.72,
-  "date": "2026-12-23"
+  "c1": 11154.4,
+  "date": "2026-12-24"
  },
  "do-gpu-mi325x1-256gb": {
   "hour": 3.8,
-  "date": "2026-12-23"
+  "c1": 2102.4,
+  "date": "2026-12-24"
  },
  "do-gpu-mi325x8-2048gb": {
   "hour": 30.4,
-  "date": "2026-12-23"
+  "c1": 16819.2,
+  "date": "2026-12-24"
  },
  "do-gpu-mi350x8-2304gb-spot": {
   "hour": 24.0,
-  "date": "2026-12-23"
+  "c1": 27798.4,
+  "date": "2026-12-24"
  },
  "gcp-a2-highgpu-1g": {
   "hour": 3.748,
-  "date": "2026-12-23"
+  "c1": 1723.67,
+  "c3": 957.63,
+  "date": "2026-12-24"
  },
  "gcp-a2-ultragpu-1g": {
   "hour": 5.5809,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "gcp-a2-ultragpu-2g": {
   "hour": 11.1618,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "gcp-a2-ultragpu-4g": {
   "hour": 22.3237,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "gcp-a2-ultragpu-8g": {
   "hour": 44.6473,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "gcp-a3-highgpu-1g": {
   "hour": 14.0676,
-  "date": "2026-12-23"
+  "c1": 7124.0,
+  "c3": 4509.78,
+  "date": "2026-12-24"
  },
  "gcp-a3-highgpu-2g": {
   "hour": 28.1351,
-  "date": "2026-12-23"
+  "c1": 14247.99,
+  "c3": 9019.55,
+  "date": "2026-12-24"
  },
  "gcp-a3-highgpu-4g": {
   "hour": 56.2702,
-  "date": "2026-12-23"
+  "c1": 28495.98,
+  "c3": 18039.1,
+  "date": "2026-12-24"
  },
  "gcp-a3-highgpu-8g": {
   "hour": 112.5405,
-  "date": "2026-12-23"
+  "c1": 56991.97,
+  "c3": 36078.2,
+  "date": "2026-12-24"
  },
  "gcp-a3-ultragpu-8g": {
+  "c1": 42684.5112,
+  "c3": 27162.1472,
   "hour": 84.8069,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "gcp-a4-highgpu-8g": {
   "hour": 64.44,
-  "date": "2026-12-23"
+  "c1": 64916.856,
+  "c3": 41396.256,
+  "date": "2026-12-24"
  },
  "gcp-ct5lp-hightpu-8t": {
   "hour": 12.48,
-  "date": "2026-12-23"
+  "c1": 6377.28,
+  "c3": 4099.68,
+  "date": "2026-12-24"
  },
  "gcp-ct6e-standard-4t": {
   "hour": 11.88,
-  "date": "2026-12-23"
+  "c1": 6073.6,
+  "c3": 3912.8,
+  "date": "2026-12-24"
  },
  "gcp-ct6e-standard-8t": {
   "hour": 23.76,
-  "date": "2026-12-23"
+  "c1": 12147.2,
+  "c3": 7825.6,
+  "date": "2026-12-24"
  },
  "gcp-g2-standard-24": {
   "hour": 2.103,
-  "date": "2026-12-23"
+  "c1": 967.16,
+  "c3": 690.83,
+  "date": "2026-12-24"
  },
  "gcp-g2-standard-48": {
   "hour": 4.206,
-  "date": "2026-12-23"
+  "c1": 1934.32,
+  "c3": 1381.65,
+  "date": "2026-12-24"
  },
  "gcp-g2-standard-8": {
   "hour": 0.8972,
-  "date": "2026-12-23"
+  "c1": 412.62,
+  "c3": 294.73,
+  "date": "2026-12-24"
  },
  "gcp-g2-standard-96": {
   "hour": 8.4119,
-  "date": "2026-12-23"
+  "c1": 3868.63,
+  "c3": 2763.31,
+  "date": "2026-12-24"
  },
  "gcp-g4-standard-192": {
   "hour": 19.7997,
-  "date": "2026-12-23"
+  "c1": 9973.26,
+  "c3": 6357.99,
+  "date": "2026-12-24"
  },
  "gcp-g4-standard-384": {
   "hour": 39.5994,
-  "date": "2026-12-23"
+  "c1": 19946.52,
+  "c3": 12715.99,
+  "date": "2026-12-24"
  },
  "gcp-g4-standard-48": {
   "hour": 4.9499,
-  "date": "2026-12-23"
+  "c1": 2493.32,
+  "c3": 1589.5,
+  "date": "2026-12-24"
  },
  "gcp-g4-standard-96": {
   "hour": 9.8998,
-  "date": "2026-12-23"
+  "c1": 4986.63,
+  "c3": 3179.0,
+  "date": "2026-12-24"
  },
  "gcp-tpu7x-standard-4t": {
   "hour": 52.8,
-  "date": "2026-12-23"
+  "c1": 26980.8,
+  "c3": 17344.8,
+  "date": "2026-12-24"
  },
  "hetzner-gex131": {
   "month": 1499.0,
   "hour": 2.4022,
   "setup": 1499.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "hetzner-gex430": {
   "month": 3599.0,
   "hour": 5.7676,
   "setup": 3599.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "hetzner-gex45": {
   "month": 214.0,
   "hour": 0.3429,
   "setup": 209.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "hetzner-gex63": {
   "month": 999.0,
   "hour": 1.6009,
   "setup": 999.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "ovh-a100-180": {
   "hour": 2.75,
   "month": 1100.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "ovh-a100-360": {
   "hour": 5.5,
   "month": 2200.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "ovh-a100-720": {
   "hour": 11.0,
   "month": 4400.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "ovh-b300-1920": {
   "hour": 85.6,
-  "date": "2026-12-23"
+  "c1": 43741.6,
+  "c3": 31244.0,
+  "date": "2026-12-24"
  },
  "ovh-h100-1520": {
   "hour": 11.2,
   "month": 7770.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "ovh-h100-380": {
   "hour": 2.8,
   "month": 1940.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "ovh-h100-760": {
   "hour": 5.6,
   "month": 3880.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "ovh-h200-1920": {
   "hour": 42.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "ovh-hgr-ai-2": {
   "month": 3689.99,
-  "date": "2026-12-23"
+  "setup": 3689.99,
+  "c1": 3505.49,
+  "date": "2026-12-24"
  },
  "ovh-l4-180": {
   "hour": 1.5,
   "month": 1080.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "ovh-l4-360": {
   "hour": 3.0,
   "month": 2160.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "ovh-l4-90": {
   "hour": 0.75,
   "month": 540.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "ovh-l40s-180": {
   "hour": 2.8,
   "month": 2016.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "ovh-l40s-360": {
   "hour": 5.6,
   "month": 4032.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "ovh-l40s-90": {
   "hour": 1.4,
   "month": 1008.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "ovh-scale-gpu-1": {
   "month": 969.99,
-  "date": "2026-12-23"
+  "setup": 969.99,
+  "c1": 921.49,
+  "date": "2026-12-24"
  },
  "ovh-t2-180": {
   "hour": 3.2,
   "month": 2304.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "ovh-t2-45": {
   "hour": 0.8,
   "month": 576.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "ovh-t2-90": {
   "hour": 1.6,
   "month": 1152.0,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  },
  "own-acer-gn100": {
-  "buy": 245394,
-  "date": "2026-12-23"
+  "buy": 245574,
+  "date": "2026-12-24"
  },
  "own-asus-gx10": {
-  "buy": 174601,
-  "date": "2026-12-23"
+  "buy": 174729,
+  "date": "2026-12-24"
  },
  "own-dell-gb10": {
-  "buy": 164530,
-  "date": "2026-12-23"
+  "buy": 164651,
+  "date": "2026-12-24"
  },
  "own-hp-zgx": {
-  "buy": 224897,
-  "date": "2026-12-23"
+  "buy": 225061,
+  "date": "2026-12-24"
  },
  "own-lenovo-pgx": {
-  "buy": 164530,
-  "date": "2026-12-23"
+  "buy": 164651,
+  "date": "2026-12-24"
  },
  "own-msi-edgexpert": {
-  "buy": 218979,
-  "date": "2026-12-23"
+  "buy": 219139,
+  "date": "2026-12-24"
  },
  "own-pro6000x4": {
   "buy": 2199990,
-  "date": "2026-12-23"
+  "date": "2026-12-24"
  }
 }

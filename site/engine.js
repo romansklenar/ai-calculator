@@ -410,7 +410,8 @@ function bestQuant(m, s, h, target, max = h.maxUnits || 1) {
 
 // ---- Prices and costs ----
 // cs = cost inputs: rate, vat, hours (operation per month), amort (months), kwh, tin / tout (million input / output tokens per month),
-// cached (share of the prompt in cache), commit (years of commitment for rented machines, 0 = none)
+// cached (share of the prompt in cache), commit (years of commitment for rented machines, 0 = none),
+// peak (requests in the busiest hour as a multiple of the average hour of operation)
 const VAT = 1.21;
 // Convert to CZK with or without VAT as selected. incl = the data price includes VAT (Apple, shops), otherwise it excludes it (cloud, API).
 const netKc = (cs, amount, cur, incl) => amount * (cur === 'CZK' ? 1 : cs.rate[cur]) * (incl === cs.vat ? 1 : incl ? 1 / VAT : VAT);
@@ -436,11 +437,13 @@ function monthly(cs, h, units, load = 1, reading = 0) {
 const apiPrice = (cs, a) => netKc(cs, cs.tin * (a.pin * (1 - (cs.cached || 0)) + (a.pcache ?? a.pin) * (cs.cached || 0)) + cs.tout * a.pout, a.cur, false);
 // Cost of 1M output tokens including the prompts belonging to them; an overloaded machine delivers only a part of the volume
 const costPer1M = (month, cs, load = 0) => cs.tout > 0 ? month / (cs.tout / Math.max(1, load)) : null;
+// Machines needed so that even the busiest hour is served without a growing queue; load = average busy share of one
+const machinesFor = (cs, load) => Math.max(1, Math.ceil(load * (cs.peak || 1) - 1e-9));
 // Monthly cost when the volume is k times the entered one: API grows with it, machines are added when the volume needs them
 function costAt(cs, r, k) {
   if (r.api) return r.month * k;
-  const n = Math.max(1, Math.ceil(r.load * k - 1e-9));
+  const n = machinesFor(cs, r.load * k);
   return monthly(cs, r.h, r.u * n, r.load * k / n, r.reading).month;
 }
 
-if (typeof module !== 'undefined') module.exports = { fmtSupported, kvScen, pickUnits, quantChoices, bestQuant, trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, attnFlops, maxUsers, engineOf, specBoost, CAL, setCal, hwClass, netKc, busyShare, monthly, apiPrice, costPer1M, costAt };
+if (typeof module !== 'undefined') module.exports = { fmtSupported, kvScen, pickUnits, quantChoices, bestQuant, trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, attnFlops, maxUsers, engineOf, specBoost, CAL, setCal, hwClass, netKc, busyShare, monthly, apiPrice, costPer1M, machinesFor, costAt };

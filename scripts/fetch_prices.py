@@ -6,8 +6,8 @@ Optional: APPLE_PRICELIST_URL = shared Airtable view of a reseller. Only its ret
 configurations take precedence. The URL is not public: keep it in the environment / repository secret, never print it.
 A failing source keeps its last known prices; implausible changes (outside 0.4-2.5x) are ignored. Prices without an automatic
 source are reported when they get old. Items are matched exactly (field "key" in hardware.base.json where the name is not enough).
-Usage: python3 scripts/fetch_prices.py [apple azure aws ovh hetzner gcp do own]"""
-import datetime, gzip, html, json, os, re, sys, time, urllib.parse
+Usage: python3 scripts/fetch_prices.py [apple azure aws ovh hetzner gcp do own api]"""
+import datetime, gzip, html, json, os, re, sys, time, urllib.error, urllib.parse
 from common import DATA, FETCH_ERRORS, each, get, get_json, problem
 from airtable import shared_view
 
@@ -25,6 +25,9 @@ FAMILY = {  # id prefix -> configurator collection and its starting configuratio
     'macbookpro': ('MBP_2026_COLLECTION', {'processor-dimensionChip': 'm6', CHIP: 'm6-12-12', SIZE: '14inch',
                                            'chassis-dimensionColor': 'silver', 'display-dimensionFinish': 'standard'}),
 }
+
+
+MONTH = 730  # hours; commitments are paid for all of them. c1 / c3 = monthly price with a 1- / 3-year commitment
 
 
 def of(group):
@@ -94,12 +97,27 @@ def azure():
     out = {}
     for h in of('azure'):
         region = 'westeurope' if 'West Europe' in h['sub'] else 'germanywestcentral'
-        flt = f"armRegionName eq '{region}' and armSkuName eq 'Standard_{h['name'].removeprefix('Azure ')}' and priceType eq 'Consumption'"
-        items = get_json('https://prices.azure.com/api/retail/prices?' + urllib.parse.urlencode({'$filter': flt}), tries=3)['Items']
-        p = [i['retailPrice'] for i in items if i['unitOfMeasure'] == '1 Hour' and 'Windows' not in i['productName'] and not re.search('Spot|Low Priority', i['skuName'])]
+        flt = f"armRegionName eq '{region}' and armSkuName eq 'Standard_{h['name'].removeprefix('Azure ')}'"
+        items = [i for i in get_json('https://prices.azure.com/api/retail/prices?' + urllib.parse.urlencode({'$filter': flt}), tries=5)['Items'] if 'Windows' not in i['productName']]
+        p = [i['retailPrice'] for i in items if i['type'] == 'Consumption' and i['unitOfMeasure'] == '1 Hour' and not re.search('Spot|Low Priority', i['skuName'])]
         if p:
-            out[h['id']] = {'hour': min(p)}
+            # a reservation carries the price of the whole term, whatever its unit says
+            terms = {c: [i['retailPrice'] / months for i in items if i['type'] == 'Reservation' and i.get('reservationTerm') == t] for c, t, months in (('c1', '1 Year', 12), ('c3', '3 Years', 36))}
+            out[h['id']] = {'hour': min(p), **{c: round(min(v), 2) for c, v in terms.items() if v}}
     return out
+
+
+def aws_plan(kind, term, loc, family=''):
+    """Hourly prices with a savings plan without upfront payment: {instance type: USD}. No plan of that kind = empty."""
+    path = '/'.join(urllib.parse.quote(x, safe='()') for x in (f'{kind}-savings-plan-ec2', term, 'No Upfront', family, loc) if x)
+    try:
+        raw = get(f'https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/computesavingsplan/USD/current/{path}/Linux/Shared/index.json', tries=3)
+    except urllib.error.HTTPError as e:
+        if e.code in (403, 404):
+            return {}
+        raise
+    rows = json.loads(gzip.decompress(raw) if raw[:2] == b'\x1f\x8b' else raw)['regions'][loc].values()
+    return {r['ec2:InstanceType']: float(r['price']) for r in rows}
 
 
 def aws():
@@ -112,6 +130,15 @@ def aws():
         for h in of('aws'):
             if mark in h['sub'] and price.get(h['name'].removeprefix('AWS ')):
                 out[h['id']] = {'hour': round(price[h['name'].removeprefix('AWS ')], 4)}
+        # the plan of one instance family is the cheapest; the general plan fills the gaps
+        here = {h['name'].removeprefix('AWS '): h['id'] for h in of('aws') if h['id'] in out and mark in h['sub']}
+        for c, term in (('c1', '1 year'), ('c3', '3 year')):
+            plans = aws_plan('compute', term, loc)
+            for family in sorted({t.split('.')[0] for t in here}):
+                plans.update(aws_plan('instance', term, loc, family))
+            for t, hid in here.items():
+                if t in plans:
+                    out[hid][c] = round(plans[t] * MONTH, 2)
     return out
 
 
@@ -126,6 +153,12 @@ def ovh():
         hour, month = price.get(plan + '.consumption'), price.get(plan + '.monthly.postpaid')
         if hour:
             out[h['id']] = {'hour': hour, **({'month': month} if month and 'month' in h['rent'] else {})}
+            # reserved capacity (B300 only): the listed down payment is 1 monthly payment for 12 months and 3 of them for 36 months
+            down = next((a for a in cat['addons'] if a['planCode'] == plan + '_down_payment'), {'pricings': []})
+            for x in down['pricings']:
+                c, n = {'degressivity12': ('c1', 1), 'degressivity36': ('c3', 3)}.get(x['mode'], (None, 1))
+                if c and x['price']:
+                    out[h['id']].setdefault(c, round(x['price'] / 1e8 / n, 2))
     return out
 
 
@@ -136,7 +169,10 @@ def ovh_dedicated():
         plan = next((x for x in cat['plans'] if x['planCode'] == h['key']), None)  # the plan price covers the default configuration
         price = [x['price'] / 1e8 for x in (plan or {}).get('pricings', []) if x['mode'] == 'default' and 'renew' in x['capacities'] and x['intervalUnit'] == 'month']
         if price:
-            out[h['id']] = {'month': price[0]}
+            def total(mode, capacity):
+                return next((x['price'] / 1e8 for x in plan['pricings'] if x['mode'] == mode and capacity in x['capacities']), None)
+            year = total('upfront12', 'renew')  # a year paid in advance, without the installation fee
+            out[h['id']] = {'month': price[0], 'setup': total('default', 'installation') or 0, **({'c1': round(year / 12, 2)} if year else {})}
     return out
 
 
@@ -206,16 +242,18 @@ def gcp_page():
                 cells = [cell(c) for c in row[0]] if row and row[0] else ['']
                 for h in gcp_vms(True):
                     column = 'DWS Flex-start price (USD)' if 'DWS' in h['sub'] else 'Price (USD)'
-                    if cells[0] == h['name'].removeprefix('Google Cloud ') and column in head and head.index(column) < len(cells):
-                        m = re.match(r'\$([\d. ]+)/ 1 hour', cells[head.index(column)])
+                    if cells[0] != h['name'].removeprefix('Google Cloud '):
+                        continue
+                    for field, title in (('hour', column), ('c1', 'Compute Resource CUDs - 1 Year (USD)'), ('c3', 'Compute Resource CUDs - 3 Year (USD)')):
+                        m = title in head and head.index(title) < len(cells) and re.match(r'\$([\d. ]+)/ 1 hour', cells[head.index(title)])
                         if m:
-                            out[h['id']] = {'hour': round(money(m[1]), 4)}
-    return out
+                            out.setdefault(h['id'], {})[field] = round(money(m[1]) * (1 if field == 'hour' else MONTH), 4)
+    return {k: v for k, v in out.items() if 'hour' in v}
 
 
 def gcp():
     """Virtual machines: community price file generated from the Google billing catalog (Apache 2.0), which needs an API key itself."""
-    out, want = {}, {}
+    out, want, commit = {}, {}, {}
     for h in gcp_vms(False):
         want[h['name'].removeprefix('Google Cloud '), re.search(r'\beurope-\w+\d\b', h['sub'])[0]] = h['id']
     machine = region = ''
@@ -230,6 +268,11 @@ def gcp():
             region = m[1]
         elif (m := re.match(r'          hour: ([\d.]+)$', line)) and (machine, region) in want:
             out[want[machine, region]] = {'hour': round(float(m[1]), 4)}
+        elif (m := re.match(r'          month_([13])y: ([\d.]+)$', line)) and (machine, region) in want:
+            commit.setdefault(want[machine, region], {})['c' + m[1]] = round(float(m[2]), 2)  # resource-based commitment
+    for hid, prices in commit.items():
+        if hid in out:
+            out[hid].update(prices)
     return out
 
 
@@ -240,9 +283,11 @@ def gcp_tpu():
     for h in gcp_tpus():
         n, chip, region = re.match(r'(\d+)× (TPU7x Ironwood|TPU \w+) \d+ GB · ([\w-]+)', h['sub']).groups()
         part = re.search(re.escape('|' + label[chip] + '|') + r'(.*?)(?=\|(?:Trillium|TPU v\d\w*(?: pod| device)?)\||$)', t, re.S)
-        m = part and re.search(re.escape(f'|{region}|') + r'[^|$]+\|\$([\d.]+)\|', '|' + part[1])
+        # location | on demand | flex-start | calendar mode | 1 year | 3 years
+        m = part and re.search(re.escape(f'|{region}|') + r'[^|$]+\|\$([\d.]+)\|(?:([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)(?:\||$))?', '|' + part[1])
         if m:
-            out[h['id']] = {'hour': round(int(n) * float(m[1]), 4)}
+            years = {c: re.fullmatch(r'\$([\d.]+)', x or '') for c, x in (('c1', m[4]), ('c3', m[5]))}
+            out[h['id']] = {'hour': round(int(n) * float(m[1]), 4), **{c: round(int(n) * float(x[1]) * MONTH, 2) for c, x in years.items() if x}}
     return out
 
 
@@ -260,7 +305,8 @@ def digitalocean():
         gpu, n, spot = re.match(r'do-gpu-(\w+?)x(\d)-\d+gb(-spot)?$', h['id']).groups()
         m = re.search(re.escape('|' + DO_GPU[gpu] + '|') + r'\$([\d.]+)\|/GPU/hour\|' + ('Current Spot Price' if spot else 'On-Demand Price'), t)
         if m:
-            out[h['id']] = {'hour': round(int(n) * float(m[1]), 4)}
+            year = re.search(re.escape('|' + DO_GPU[gpu] + '|') + r'\$([\d.]+)\|/GPU/hour\|12 Month Reserved Price', t)  # contract through their sales
+            out[h['id']] = {'hour': round(int(n) * float(m[1]), 4), **({'c1': round(int(n) * float(year[1]) * MONTH, 2)} if year else {})}
     return out
 
 
@@ -268,9 +314,9 @@ def digitalocean_api():
     md, out = get('https://docs.digitalocean.com/products/inference/details/pricing/index.html.md', tries=3, headers=AGENT).decode(), {}
     for a in api('DigitalOcean Serverless Inference'):
         name = a['name'].removesuffix(' (preview)')
-        m = re.search(r'\| \[' + re.escape(name) + r'\]\([^)]*\)[^|]*\| USD per 1 million tokens\. Standard(?:, list price)?, All prompts: Input \$([\d.]+); Output \$([\d.]+)[;.]', md)
+        m = re.search(r'\| \[' + re.escape(name) + r'\]\([^)]*\)[^|]*\| USD per 1 million tokens\. Standard(?:, list price)?, All prompts: Input \$([\d.]+); Output \$([\d.]+)(?:; Cache read \$([\d.]+))?[;.]', md)
         if m:
-            out[a['id']] = {'pin': float(m[1]), 'pout': float(m[2])}
+            out[a['id']] = {'pin': float(m[1]), 'pout': float(m[2]), **({'pcache': float(m[3])} if m[3] else {})}
     return out
 
 
@@ -295,7 +341,7 @@ def bedrock():
         price = {}
         for sku, p in d['products'].items():
             at = p['attributes']
-            kind = re.fullmatch(r'(input|output) tokens( global)?', at.get('inferenceType', '').lower())
+            kind = re.fullmatch(r'(input|output|cache read) tokens( global)?', at.get('inferenceType', '').lower())
             if not kind or 'Batch' in at.get('feature', '') or at.get('service_tier', '') not in ('', 'standard', 'global-standard'):
                 continue
             for term in d['terms']['OnDemand'].get(sku, {}).values():
@@ -306,12 +352,13 @@ def bedrock():
             r, model = a['key'].split('/', 1)
             pin, pout = price.get((model, 'input'), ()), price.get((model, 'output'), ())
             if r == region and len(pin) == len(pout) == 1:  # more prices for one item = an unknown variant, better none than a wrong one
-                out[a['id']] = {'pin': min(pin), 'pout': min(pout)}
+                cached = price.get((model, 'cache read'), ())
+                out[a['id']] = {'pin': min(pin), 'pout': min(pout), **({'pcache': min(cached)} if len(cached) == 1 else {})}
     return out
 
 
 def foundry():
-    """key = 'product|input meter|output meter' of the Azure Retail Prices API."""
+    """key = 'product|input meter|output meter[|cached input meter]' of the Azure Retail Prices API."""
     out, items = {}, with_key(api('Microsoft Foundry'))
     for product in sorted({a['key'].split('|')[0] for a in items}):
         url, price = 'https://prices.azure.com/api/retail/prices?' + urllib.parse.urlencode({'$filter': f"productName eq '{product}' and armRegionName eq 'eastus2' and priceType eq 'Consumption'"}), {}
@@ -321,9 +368,86 @@ def foundry():
                 price.setdefault(x['meterName'], set()).add(round(x['retailPrice'] * {'1K': 1000, '1M': 1}.get(x['unitOfMeasure'], 0), 6))
             url = d.get('NextPageLink')
         for a in items:
-            prod, pin, pout = a['key'].split('|')
+            prod, pin, pout, cached = (a['key'].split('|') + [''])[:4]
             if prod == product and len(price.get(pin, ())) == len(price.get(pout, ())) == 1:
-                out[a['id']] = {'pin': min(price[pin]), 'pout': min(price[pout])}
+                out[a['id']] = {'pin': min(price[pin]), 'pout': min(price[pout]), **({'pcache': min(price[cached])} if len(price.get(cached, ())) == 1 else {})}
+    return out
+
+
+def deepinfra():
+    """Public model list, prices in cents per token; key = model id. Models past their end date are left out."""
+    rows, out = {m['model_name']: m for m in get_json('https://api.deepinfra.com/models/list', tries=3, headers=AGENT)}, {}
+    for a in with_key(api('DeepInfra')):
+        m = rows.get(a['key'])
+        if m and m['pricing'].get('type') == 'tokens' and not (m.get('deprecated') and m['deprecated'] < time.time()):
+            p, pin = m['pricing'], m['pricing']['cents_per_input_token'] * 1e4
+            cached = p.get('rate_per_input_token_cached')
+            out[a['id']] = {'pin': round(pin, 5), 'pout': round(p['cents_per_output_token'] * 1e4, 5), **({'pcache': round(pin * cached, 5)} if cached else {})}
+    return out
+
+
+def fireworks():
+    """Table row: | [Model](link) | $input / $cached / $output | ... (Standard tier first)."""
+    md, out = get('https://docs.fireworks.ai/serverless/pricing.md', tries=3, headers=AGENT).decode().replace('\\$', '$'), {}
+    for a in with_key(api('Fireworks AI')):
+        m = re.search(r'\| \[' + re.escape(a['key']) + r'\]\([^)]*\) \| \$([\d.]+) / \$([\d.]+) / \$([\d.]+) \|', md)
+        if m:
+            out[a['id']] = dict(zip(('pin', 'pcache', 'pout'), map(float, m.groups())))
+    return out
+
+
+def google_api():
+    t, out = page('https://cloud.google.com/model-garden/partner-models/pricing') + page('https://cloud.google.com/model-garden/pricing'), {}
+    for a in with_key(api('Google Vertex AI')):
+        m = re.search(re.escape(f"|{a['key']}|") + r'Input\|\$([\d.]+)\|Output\|\$([\d.]+)\|(?:(?:Cache Hit|Cached Input)\|\$([\d.]+)\|)?', t)
+        if m:
+            out[a['id']] = {'pin': float(m[1]), 'pout': float(m[2]), **({'pcache': float(m[3])} if m[3] else {})}
+    return out
+
+
+def ionos():
+    t, out = page('https://cloud.ionos.de/managed/ai-model-hub'), {}
+    for a in with_key(api('IONOS AI Model Hub')):
+        m = re.search(re.escape(f"|{a['key']}|") + r'(?:Neu\|)?([\d,]+) €\|([\d,]+) €\|', t)
+        if m:
+            out[a['id']] = {'pin': float(m[1].replace(',', '.')), 'pout': float(m[2].replace(',', '.'))}
+    return out
+
+
+def stackit():
+    t, out = page('https://stackit.com/en/products/data-ai/stackit-ai-model-serving'), {}
+    for a in with_key(api('STACKIT AI Model Serving')):
+        m = re.search(re.escape(f"|{a['key']}|Chat|EU01|") + r'([\d.]+)€\|([\d.]+)€\|', t)
+        if m:
+            out[a['id']] = {'pin': float(m[1]), 'pout': float(m[2])}
+    return out
+
+
+def mistral():
+    """One documentation page per model; key = its slug."""
+    out = {}
+    for a in with_key(api('Mistral AI Studio')):
+        m = re.search(r'\|Input \(/M Tokens\)\|\$\|([\d.]+)\|(?:Cached input \(/M Tokens\)\|\$\|([\d.]+)\|)?Output \(/M Tokens\)\|\$\|([\d.]+)\|', page('https://docs.mistral.ai/models/' + a['key']))
+        if m:
+            out[a['id']] = {'pin': float(m[1]), 'pout': float(m[3]), **({'pcache': float(m[2])} if m[2] else {})}
+    return out
+
+
+def groq():
+    md, out = get('https://console.groq.com/docs/models.md', tries=3, headers=AGENT).decode(), {}
+    for a in with_key(api('Groq')):
+        m = re.search(re.escape(a['key']) + r'\s*\|\s*[\d,]+\s*\|\s*\$([\d.]+) input\s*\$([\d.]+) output', md)
+        if m:
+            out[a['id']] = {'pin': float(m[1]), 'pout': float(m[2])}
+    return out
+
+
+def cerebras():
+    rows, out = {m['id']: m for m in get_json('https://api.cerebras.ai/public/v1/models', tries=3, headers=AGENT)['data']}, {}
+    for a in with_key(api('Cerebras')):
+        m = rows.get(a['key'])
+        if m and not m.get('deprecated'):
+            out[a['id']] = {'pin': round(float(m['pricing']['prompt']) * 1e6, 5), 'pout': round(float(m['pricing']['completion']) * 1e6, 5)}
     return out
 
 
@@ -375,6 +499,8 @@ SOURCES = {
     'gcp': [(gcp, lambda: gcp_vms(False)), (gcp_page, lambda: gcp_vms(True)), (gcp_tpu, gcp_tpus)],
     'do': [(digitalocean, lambda: of('do')), (digitalocean_api, lambda: api('DigitalOcean Serverless Inference'))],
     'own': [(shops, in_shops)],
+    'api': [(f, lambda p=p: with_key(api(p))) for f, p in ((deepinfra, 'DeepInfra'), (fireworks, 'Fireworks AI'), (google_api, 'Google Vertex AI'), (ionos, 'IONOS AI Model Hub'),
+                                                           (stackit, 'STACKIT AI Model Serving'), (mistral, 'Mistral AI Studio'), (groq, 'Groq'), (cerebras, 'Cerebras'))],
 }
 MAX_AGE = 60  # days after which a price maintained by hand is reported as old
 
