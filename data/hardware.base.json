@@ -3688,7 +3688,8 @@
    "endpoint": "https://inference.hetzner.com/v1",
    "notes": [
     "Klíč API v konzoli Hetzneru, limit 100 požadavků/min na model a token, výchozí strop útraty 10 € (lze změnit).",
-    "Data zůstávají v EU, bez ukládání a trénování na promptech (podle stránky Hetzneru)."
+    "Data zůstávají v EU, bez ukládání a trénování na promptech (podle stránky Hetzneru).",
+    "Smlouvu o zpracování osobních údajů uzavřete sami ve svém účtu. Služba nemá SLA."
    ],
    "geo": [
     "EU"
@@ -3706,7 +3707,8 @@
    "endpoint": "https://inference.hetzner.com/v1",
    "notes": [
     "Klíč API v konzoli Hetzneru, limit 100 požadavků/min na model a token, výchozí strop útraty 10 € (lze změnit).",
-    "Data zůstávají v EU, bez ukládání a trénování na promptech (podle stránky Hetzneru)."
+    "Data zůstávají v EU, bez ukládání a trénování na promptech (podle stránky Hetzneru).",
+    "Smlouvu o zpracování osobních údajů uzavřete sami ve svém účtu. Služba nemá SLA."
    ],
    "geo": [
     "EU"
@@ -3724,7 +3726,8 @@
    "endpoint": "https://inference.hetzner.com/v1",
    "notes": [
     "Klíč API v konzoli Hetzneru, limit 100 požadavků/min na model a token, výchozí strop útraty 10 € (lze změnit).",
-    "Data zůstávají v EU, bez ukládání a trénování na promptech (podle stránky Hetzneru)."
+    "Data zůstávají v EU, bez ukládání a trénování na promptech (podle stránky Hetzneru).",
+    "Smlouvu o zpracování osobních údajů uzavřete sami ve svém účtu. Služba nemá SLA."
    ],
    "geo": [
     "EU"
@@ -3742,7 +3745,8 @@
    "endpoint": "https://inference.hetzner.com/v1",
    "notes": [
     "Klíč API v konzoli Hetzneru, limit 100 požadavků/min na model a token, výchozí strop útraty 10 € (lze změnit).",
-    "Data zůstávají v EU, bez ukládání a trénování na promptech (podle stránky Hetzneru)."
+    "Data zůstávají v EU, bez ukládání a trénování na promptech (podle stránky Hetzneru).",
+    "Smlouvu o zpracování osobních údajů uzavřete sami ve svém účtu. Služba nemá SLA."
    ],
    "geo": [
     "EU"
@@ -4029,10 +4033,12 @@
    "src": "https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/",
    "endpoint": "https://inference.do-ai.run/v1",
    "notes": [
-    "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
+    "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API.",
+    "Zpracování v USA nebo Kanadě, region EU nenabízí. Konec modelu oznamuje jen 14 dní předem."
    ],
    "geo": [
-    "?"
+    "US",
+    "CA"
    ]
   },
   {
@@ -4046,10 +4052,12 @@
    "src": "https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/",
    "endpoint": "https://inference.do-ai.run/v1",
    "notes": [
-    "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
+    "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API.",
+    "Zpracování v USA nebo Kanadě, region EU nenabízí. Konec modelu oznamuje jen 14 dní předem."
    ],
    "geo": [
-    "?"
+    "US",
+    "CA"
    ]
   },
   {
@@ -4063,10 +4071,12 @@
    "src": "https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/",
    "endpoint": "https://inference.do-ai.run/v1",
    "notes": [
-    "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
+    "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API.",
+    "Zpracování v USA nebo Kanadě, region EU nenabízí. Konec modelu oznamuje jen 14 dní předem."
    ],
    "geo": [
-    "?"
+    "US",
+    "CA"
    ]
   },
   {
@@ -4080,10 +4090,12 @@
    "src": "https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/",
    "endpoint": "https://inference.do-ai.run/v1",
    "notes": [
-    "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
+    "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API.",
+    "Zpracování v USA nebo Kanadě, region EU nenabízí. Konec modelu oznamuje jen 14 dní předem."
    ],
    "geo": [
-    "?"
+    "US",
+    "CA"
    ]
   },
   {
@@ -4097,10 +4109,12 @@
    "src": "https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/",
    "endpoint": "https://inference.do-ai.run/v1",
    "notes": [
-    "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
+    "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API.",
+    "Zpracování v USA nebo Kanadě, region EU nenabízí. Konec modelu oznamuje jen 14 dní předem."
    ],
    "geo": [
-    "?"
+    "US",
+    "CA"
    ]
   },
   {
@@ -4114,10 +4128,12 @@
    "src": "https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/",
    "endpoint": "https://inference.do-ai.run/v1",
    "notes": [
-    "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
+    "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API.",
+    "Zpracování v USA nebo Kanadě, region EU nenabízí. Konec modelu oznamuje jen 14 dní předem."
    ],
    "geo": [
-    "?"
+    "US",
+    "CA"
    ]
   },
   {
@@ -4131,10 +4147,12 @@
    "src": "https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/",
    "endpoint": "https://inference.do-ai.run/v1",
    "notes": [
-    "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
+    "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API.",
+    "Zpracování v USA nebo Kanadě, region EU nenabízí. Konec modelu oznamuje jen 14 dní předem."
    ],
    "geo": [
-    "?"
+    "US",
+    "CA"
    ]
   },
   {
@@ -4148,10 +4166,12 @@
    "src": "https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/",
    "endpoint": "https://inference.do-ai.run/v1",
    "notes": [
-    "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
+    "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API.",
+    "Zpracování v USA nebo Kanadě, region EU nenabízí. Konec modelu oznamuje jen 14 dní předem."
    ],
    "geo": [
-    "?"
+    "US",
+    "CA"
    ]
   },
   {
@@ -4165,10 +4185,12 @@
    "src": "https://docs.digitalocean.com/products/gradient-ai-platform/details/pricing/",
    "endpoint": "https://inference.do-ai.run/v1",
    "notes": [
-    "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API."
+    "Přístupový klíč modelu v DigitalOcean (Gradient AI Platform), OpenAI-kompatibilní API.",
+    "Zpracování v USA nebo Kanadě, region EU nenabízí. Konec modelu oznamuje jen 14 dní předem."
    ],
    "geo": [
-    "?"
+    "US",
+    "CA"
    ]
   },
   {
@@ -4446,11 +4468,11 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
    "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
    "notes": [
-    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno).",
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Zpracování v EU podle smlouvy, bez ukládání běžných promptů a bez trénování na nich.",
     "OVHcloud provoz tohoto modelu ukončí 10. 2. 2027."
    ],
    "geo": [
-    "?"
+    "EU"
    ],
    "key": "Meta-Llama-3_3-70B-Instruct"
   },
@@ -4464,10 +4486,10 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
    "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
    "notes": [
-    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Zpracování v EU podle smlouvy, bez ukládání běžných promptů a bez trénování na nich."
    ],
    "geo": [
-    "?"
+    "EU"
    ]
   },
   {
@@ -4480,10 +4502,10 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
    "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
    "notes": [
-    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Zpracování v EU podle smlouvy, bez ukládání běžných promptů a bez trénování na nich."
    ],
    "geo": [
-    "?"
+    "EU"
    ]
   },
   {
@@ -4496,10 +4518,10 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
    "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
    "notes": [
-    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Zpracování v EU podle smlouvy, bez ukládání běžných promptů a bez trénování na nich."
    ],
    "geo": [
-    "?"
+    "EU"
    ],
    "key": "DeepSeek-V4.1-Flash-1017"
   },
@@ -4513,10 +4535,10 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
    "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
    "notes": [
-    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Zpracování v EU podle smlouvy, bez ukládání běžných promptů a bez trénování na nich."
    ],
    "geo": [
-    "?"
+    "EU"
    ]
   },
   {
@@ -4529,10 +4551,11 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
    "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
    "notes": [
-    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Zpracování v EU podle smlouvy, bez ukládání běžných promptů a bez trénování na nich.",
+    "OVHcloud provoz tohoto modelu ukončí 10. 2. 2027."
    ],
    "geo": [
-    "?"
+    "EU"
    ]
   },
   {
@@ -4545,10 +4568,10 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
    "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
    "notes": [
-    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Zpracování v EU podle smlouvy, bez ukládání běžných promptů a bez trénování na nich."
    ],
    "geo": [
-    "?"
+    "EU"
    ]
   },
   {
@@ -4561,10 +4584,10 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
    "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
    "notes": [
-    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Zpracování v EU podle smlouvy, bez ukládání běžných promptů a bez trénování na nich."
    ],
    "geo": [
-    "?"
+    "EU"
    ]
   },
   {
@@ -4577,10 +4600,10 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
    "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
    "notes": [
-    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Zpracování v EU podle smlouvy, bez ukládání běžných promptů a bez trénování na nich."
    ],
    "geo": [
-    "?"
+    "EU"
    ]
   },
   {
@@ -4593,10 +4616,10 @@
    "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
    "endpoint": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
    "notes": [
-    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Lokalita zpracování na stránce neuvedena (obvykle Francie, neověřeno)."
+    "API klíč v OVHcloud Control Panel (Public Cloud → AI Endpoints), OpenAI-kompatibilní API. Zpracování v EU podle smlouvy, bez ukládání běžných promptů a bez trénování na nich."
    ],
    "geo": [
-    "?"
+    "EU"
    ]
   },
   {
@@ -5375,80 +5398,6 @@
   },
   {
    "provider": "Google Vertex AI",
-   "model": "zai-org/GLM-5",
-   "name": "GLM 5",
-   "pin": 1.0,
-   "pcache": 0.1,
-   "pout": 3.2,
-   "cur": "USD",
-   "src": "https://cloud.google.com/model-garden/partner-models/pricing",
-   "endpoint": "https://aiplatform.googleapis.com/v1/projects/<projekt>/locations/global/endpoints/openapi",
-   "notes": [
-    "Model jako služba v Google Cloudu (Model Garden), OpenAI-kompatibilní API, přístup přes IAM.",
-    "Otevřené modely běží jen na globálním endpointu, Google u něj nezaručuje zpracování v EU."
-   ],
-   "geo": [
-    "global"
-   ],
-   "key": "GLM-5"
-  },
-  {
-   "provider": "Google Vertex AI",
-   "model": "Qwen/Qwen3-235B-A22B-Instruct-2507",
-   "name": "Qwen3 235B 2507",
-   "pin": 0.22,
-   "pout": 0.88,
-   "cur": "USD",
-   "src": "https://cloud.google.com/model-garden/partner-models/pricing",
-   "endpoint": "https://aiplatform.googleapis.com/v1/projects/<projekt>/locations/global/endpoints/openapi",
-   "notes": [
-    "Model jako služba v Google Cloudu (Model Garden), OpenAI-kompatibilní API, přístup přes IAM.",
-    "Otevřené modely běží jen na globálním endpointu, Google u něj nezaručuje zpracování v EU."
-   ],
-   "geo": [
-    "global"
-   ],
-   "key": "Qwen3-235B-A22B-Instruct-2507"
-  },
-  {
-   "provider": "Google Vertex AI",
-   "model": "Qwen/Qwen3-Coder-480B-A35B-Instruct",
-   "name": "Qwen3 Coder 480B",
-   "pin": 0.22,
-   "pcache": 0.022,
-   "pout": 1.8,
-   "cur": "USD",
-   "src": "https://cloud.google.com/model-garden/partner-models/pricing",
-   "endpoint": "https://aiplatform.googleapis.com/v1/projects/<projekt>/locations/global/endpoints/openapi",
-   "notes": [
-    "Model jako služba v Google Cloudu (Model Garden), OpenAI-kompatibilní API, přístup přes IAM.",
-    "Otevřené modely běží jen na globálním endpointu, Google u něj nezaručuje zpracování v EU."
-   ],
-   "geo": [
-    "global"
-   ],
-   "key": "Qwen3-Coder-480B-A35B-Instruct"
-  },
-  {
-   "provider": "Google Vertex AI",
-   "model": "Qwen/Qwen3-Next-80B-A3B-Instruct",
-   "name": "Qwen3 Next 80B",
-   "pin": 0.15,
-   "pout": 1.2,
-   "cur": "USD",
-   "src": "https://cloud.google.com/model-garden/partner-models/pricing",
-   "endpoint": "https://aiplatform.googleapis.com/v1/projects/<projekt>/locations/global/endpoints/openapi",
-   "notes": [
-    "Model jako služba v Google Cloudu (Model Garden), OpenAI-kompatibilní API, přístup přes IAM.",
-    "Otevřené modely běží jen na globálním endpointu, Google u něj nezaručuje zpracování v EU."
-   ],
-   "geo": [
-    "global"
-   ],
-   "key": "Qwen3-Next-80B-Instruct"
-  },
-  {
-   "provider": "Google Vertex AI",
    "model": "openai/gpt-oss-120b",
    "name": "gpt-oss-120b",
    "pin": 0.09,
@@ -5464,44 +5413,6 @@
     "global"
    ],
    "key": "gpt-oss-120b"
-  },
-  {
-   "provider": "Google Vertex AI",
-   "model": "openai/gpt-oss-20b",
-   "name": "gpt-oss-20b",
-   "pin": 0.07,
-   "pcache": 0.007,
-   "pout": 0.25,
-   "cur": "USD",
-   "src": "https://cloud.google.com/model-garden/partner-models/pricing",
-   "endpoint": "https://aiplatform.googleapis.com/v1/projects/<projekt>/locations/global/endpoints/openapi",
-   "notes": [
-    "Model jako služba v Google Cloudu (Model Garden), OpenAI-kompatibilní API, přístup přes IAM.",
-    "Otevřené modely běží jen na globálním endpointu, Google u něj nezaručuje zpracování v EU."
-   ],
-   "geo": [
-    "global"
-   ],
-   "key": "gpt-oss-20b"
-  },
-  {
-   "provider": "Google Vertex AI",
-   "model": "deepseek-ai/DeepSeek-V3.2",
-   "name": "DeepSeek V3.2",
-   "pin": 0.56,
-   "pcache": 0.056,
-   "pout": 1.68,
-   "cur": "USD",
-   "src": "https://cloud.google.com/model-garden/partner-models/pricing",
-   "endpoint": "https://aiplatform.googleapis.com/v1/projects/<projekt>/locations/global/endpoints/openapi",
-   "notes": [
-    "Model jako služba v Google Cloudu (Model Garden), OpenAI-kompatibilní API, přístup přes IAM.",
-    "Otevřené modely běží jen na globálním endpointu, Google u něj nezaručuje zpracování v EU."
-   ],
-   "geo": [
-    "global"
-   ],
-   "key": "DeepSeek-V3.2"
   },
   {
    "provider": "Google Vertex AI",
@@ -5696,23 +5607,6 @@
   },
   {
    "provider": "STACKIT AI Model Serving",
-   "model": "Qwen/Qwen3.6-27B",
-   "name": "Qwen3.6 27B",
-   "pin": 0.45,
-   "pout": 0.65,
-   "cur": "EUR",
-   "src": "https://stackit.com/en/products/data-ai/stackit-ai-model-serving",
-   "endpoint": "https://api.openai-compat.model-serving.eu01.onstackit.cloud/v1",
-   "notes": [
-    "Německý cloud skupiny Schwarz, region EU01, OpenAI-kompatibilní API. Slevu za prompt z cache neuvádí."
-   ],
-   "geo": [
-    "EU"
-   ],
-   "key": "Qwen3.6 27B"
-  },
-  {
-   "provider": "STACKIT AI Model Serving",
    "model": "Qwen/Qwen3.8-27B",
    "name": "Qwen3.8 27B",
    "pin": 0.45,
@@ -5739,11 +5633,11 @@
    "src": "https://mistral.ai/pricing",
    "endpoint": "https://api.mistral.ai/v1",
    "notes": [
-    "Francouzský poskytovatel, výchozí provoz v EU, OpenAI-kompatibilní API.",
-    "V bezplatném režimu mohou data sloužit k tréninku; nastavení si ověřte i u placeného účtu."
+    "Francouzský poskytovatel, OpenAI-kompatibilní API. Výchozí endpoint nezaručuje místo zpracování; api.eu.mistral.ai zpracovává jen v EU a EFTA za cenu o 10 % vyšší a nenabízí všechny modely.",
+    "Použití dat k tréninku si vypněte v administraci v části Privacy; u modelů Labs a Preview to vypnout nejde."
    ],
    "geo": [
-    "EU"
+    "global"
    ],
    "key": "mistral-large-4-0"
   },
@@ -5757,11 +5651,11 @@
    "src": "https://mistral.ai/pricing",
    "endpoint": "https://api.mistral.ai/v1",
    "notes": [
-    "Francouzský poskytovatel, výchozí provoz v EU, OpenAI-kompatibilní API.",
-    "V bezplatném režimu mohou data sloužit k tréninku; nastavení si ověřte i u placeného účtu."
+    "Francouzský poskytovatel, OpenAI-kompatibilní API. Výchozí endpoint nezaručuje místo zpracování; api.eu.mistral.ai zpracovává jen v EU a EFTA za cenu o 10 % vyšší a nenabízí všechny modely.",
+    "Použití dat k tréninku si vypněte v administraci v části Privacy; u modelů Labs a Preview to vypnout nejde."
    ],
    "geo": [
-    "EU"
+    "global"
    ],
    "key": "mistral-small-4-0-26-03"
   },
@@ -5775,11 +5669,11 @@
    "src": "https://mistral.ai/pricing",
    "endpoint": "https://api.mistral.ai/v1",
    "notes": [
-    "Francouzský poskytovatel, výchozí provoz v EU, OpenAI-kompatibilní API.",
-    "V bezplatném režimu mohou data sloužit k tréninku; nastavení si ověřte i u placeného účtu."
+    "Francouzský poskytovatel, OpenAI-kompatibilní API. Výchozí endpoint nezaručuje místo zpracování; api.eu.mistral.ai zpracovává jen v EU a EFTA za cenu o 10 % vyšší a nenabízí všechny modely.",
+    "Použití dat k tréninku si vypněte v administraci v části Privacy; u modelů Labs a Preview to vypnout nejde."
    ],
    "geo": [
-    "EU"
+    "global"
    ],
    "key": "ministral-3-14b-25-12"
   },
@@ -5793,11 +5687,11 @@
    "src": "https://mistral.ai/pricing",
    "endpoint": "https://api.mistral.ai/v1",
    "notes": [
-    "Francouzský poskytovatel, výchozí provoz v EU, OpenAI-kompatibilní API.",
-    "V bezplatném režimu mohou data sloužit k tréninku; nastavení si ověřte i u placeného účtu."
+    "Francouzský poskytovatel, OpenAI-kompatibilní API. Výchozí endpoint nezaručuje místo zpracování; api.eu.mistral.ai zpracovává jen v EU a EFTA za cenu o 10 % vyšší a nenabízí všechny modely.",
+    "Použití dat k tréninku si vypněte v administraci v části Privacy; u modelů Labs a Preview to vypnout nejde."
    ],
    "geo": [
-    "EU"
+    "global"
    ],
    "key": "ministral-3-8b-25-12"
   },
@@ -5811,11 +5705,11 @@
    "src": "https://mistral.ai/pricing",
    "endpoint": "https://api.mistral.ai/v1",
    "notes": [
-    "Francouzský poskytovatel, výchozí provoz v EU, OpenAI-kompatibilní API.",
-    "V bezplatném režimu mohou data sloužit k tréninku; nastavení si ověřte i u placeného účtu."
+    "Francouzský poskytovatel, OpenAI-kompatibilní API. Výchozí endpoint nezaručuje místo zpracování; api.eu.mistral.ai zpracovává jen v EU a EFTA za cenu o 10 % vyšší a nenabízí všechny modely.",
+    "Použití dat k tréninku si vypněte v administraci v části Privacy; u modelů Labs a Preview to vypnout nejde."
    ],
    "geo": [
-    "EU"
+    "global"
    ],
    "key": "ministral-3-3b-25-12"
   },
@@ -5830,11 +5724,11 @@
    "src": "https://mistral.ai/pricing",
    "endpoint": "https://api.mistral.ai/v1",
    "notes": [
-    "Francouzský poskytovatel, výchozí provoz v EU, OpenAI-kompatibilní API.",
-    "V bezplatném režimu mohou data sloužit k tréninku; nastavení si ověřte i u placeného účtu."
+    "Francouzský poskytovatel, OpenAI-kompatibilní API. Výchozí endpoint nezaručuje místo zpracování; api.eu.mistral.ai zpracovává jen v EU a EFTA za cenu o 10 % vyšší a nenabízí všechny modely.",
+    "Použití dat k tréninku si vypněte v administraci v části Privacy; u modelů Labs a Preview to vypnout nejde."
    ],
    "geo": [
-    "EU"
+    "global"
    ],
    "key": "zai-glm-5-3"
   },

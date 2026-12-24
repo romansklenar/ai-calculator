@@ -398,7 +398,12 @@ def fireworks():
 
 def google_api():
     t, out = page('https://cloud.google.com/model-garden/partner-models/pricing') + page('https://cloud.google.com/model-garden/pricing'), {}
+    # the price page keeps models after their retirement
+    retired = page('https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/deprecations/open-models').lower()
     for a in with_key(api('Google Vertex AI')):
+        end = re.search(re.escape(f"|{a['key'].lower().replace(' ', '-')}-maas|") + r'[^|]+\|([^|]+)\|', retired)
+        if end:
+            problem(f"{a['id']} is announced as retired on {end[1]}, remove it from data/hardware.base.json.")
         m = re.search(re.escape(f"|{a['key']}|") + r'Input\|\$([\d.]+)\|Output\|\$([\d.]+)\|(?:(?:Cache Hit|Cached Input)\|\$([\d.]+)\|)?', t)
         if m:
             out[a['id']] = {'pin': float(m[1]), 'pout': float(m[2]), **({'pcache': float(m[3])} if m[3] else {})}
