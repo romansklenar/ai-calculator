@@ -365,7 +365,8 @@ function perfSplit(m, q, s, mem, hw, units) {
   // interval in which 80 % of published measurements fell (see scripts/calibrate.js); null = no data for this kind of machine.
   // Speculative decoding adds its own spread: the gain of 80 % of the pairs was within about 0.7-1.5x of the median.
   const spread = (r, v, n) => r && fit !== 'off' ? [v * r[0] * (boost(n) > 1 ? 0.7 : 1), v * r[1] * (boost(n) > 1 ? 1.5 : 1)] : null;
-  return { range1: spread(c.range, boost(1) / step(1), 1), rangeAgg: spread(s.users > 1 ? c.rangeMulti : c.range, tpsAgg, N), fit, off, engine, tps1: boost(1) / step(1), tpsGen: N / gen, tpsAgg, ttft: prefill, ttftMax, active: N, room };
+  const pr = fit !== 'off' && c.rangePrompt;
+  return { rangeTtft: pr ? [prefill / pr[1], prefill / pr[0]] : null, range1: spread(c.range, boost(1) / step(1), 1), rangeAgg: spread(s.users > 1 ? c.rangeMulti : c.range, tpsAgg, N), fit, off, engine, tps1: boost(1) / step(1), tpsGen: N / gen, tpsAgg, ttft: prefill, ttftMax, active: N, room };
 }
 
 // ---- Choosing a quantization and the number of machines ----

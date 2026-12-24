@@ -51,6 +51,7 @@ The same GPU behaves differently under different software, so every class has it
 | `eff`, `kvEff` | share of the memory bandwidth used when reading weights and KV cache |
 | `lay`, `moeLay`, `linLay`, `mlaLay` | fixed overhead per layer, and extra per MoE, linear-attention and MLA layer (ms) |
 | `range`, `rangeMulti` | interval that contained 80 % of the measurements, as multiples of the estimate, for one and for several users |
+| `rangePrompt` | the same interval for the speed of prompt processing; shown under the time to the first token |
 | `attD`, `tok` | compute efficiency of attention and of the weights during generation |
 | `phi` | relative cost of additional experts in a MoE batch |
 | `fl`, `moeF`, `attE` | compute efficiency of prompt processing, its reduction for MoE, and of attention in prompts |
@@ -88,6 +89,13 @@ An independent check in December 2026, before the data were added to the calibra
 22 % (median ratio 0.99); 199 of GPUs, GB10 and Strix Halo with stock engines 29 % (22 % on GB10, 42 % on Strix Halo). Heavily
 modified engines differ much more and are not covered.
 
+The page shows the **median** error first and the mean per class next to it: a few extremes raise the mean of `vllm` prompts to about
+40 %, while half of them are within about 26 %. The largest one, DeepSeek V4 Pro on H200, is a real result (two engines agree) and stays in.
+
+In December 2026 the serving data were cleaned: 27 InferenceX series had been entered twice under different prompt lengths, its lengths are
+now the real averages (0.9 × nominal), and 5 series from development builds gave way to stable releases of the same configuration.
+This corrected the count of measurements; on the same points the prompt error did not change beyond noise (mean 40 → 42 %, median 27 → 26 %).
+
 Speculative decoding (`SPEC` in the engine) is a separate multiplier: the median of 159 published pairs with and without it.
 
 The current accuracy is printed by `make calibrate` and shown on the page under "Ověření odhadu proti publikovaným benchmarkům".
@@ -97,20 +105,24 @@ The current accuracy is printed by `make calibrate` and shown on the page under 
 - Weak data: Strix Halo, several GPUs over PCIe (RTX 3090 / 4090 mostly), MoE models on AMD MI300X / MI325X. Few llama.cpp
   measurements with several users on discrete GPUs, no data for TPU and Inferentia.
 - Latency of a burst (`ttftMax`) is derived from the formula, not calibrated.
+- Prompts of the `vllm` class are measured mostly around 8,000 tokens; longer ones come from one model on one card. [How to measure more](measuring.md).
 - New engine versions get faster; measurements age. When a newer measurement of the same model, machine and engine is available, replace the
   old one instead of adding to it. Series without `date` were collected before December 2026.
 
 Sources: every series links its own. Data under CC BY 4.0: Spheron gpu-benchmarks, Radiance rtx-pro-6000-4gpu-llm-serving-benchmark and
-khadim-hussain llama-bench-consumer-gpus. MIT: radeonrun, dual-radeon-vllm. Single results are also cited from InferenceX (SemiAnalysis),
-NVIDIA NIM and other pages.
+khadim-hussain llama-bench-consumer-gpus. MIT: radeonrun, dual-radeon-vllm. Selected results come from [InferenceX](https://inferencex.semianalysis.com/)
+(SemiAnalysis; its app declares the published data Apache 2.0 with attribution), others are cited from NVIDIA NIM and further pages.
+The InferenceX API is excluded in the site's `robots.txt`, so nothing here fetches it on a schedule.
 
 ## 7. Adding a measurement
 
 `data/benchmarks.json`, one object per series; `out` = answer length, only when the speed is wall clock including the prompt; `runs` are `[context tokens, users, total generation tok/s, prompt tok/s or null]`.
 `hw` is an id from `data/hardware.base.json`; for other machines use `"spec": {"name", "kind", "bw", "tf"}` instead.
 
+Do not enter one run twice (a test checks it), and prefer a stable release to a nightly build of the same configuration.
+
 `data/serving.json`, `runs` are `[users, total output tok/s, time to first token in s (optional)]`; `isl` / `osl` = input / output
-length, `kv` = bytes per KV cache value, `steady` = every request had its own prompt. The GPU must be listed in `gpus`.
+length as really sent (InferenceX: 0.9 × nominal), `kv` = bytes per KV cache value, `steady` = every request had its own prompt. The GPU must be listed in `gpus`.
 
 Prompt speeds of prompts under 1,500 tokens are ignored (`MIN_PROMPT`): a fixed start-up time dominates there. With `"chunk": 2048` the prompt speed is that
 of 2,048 new tokens after the given context (llama-bench `-d`), not the average over the whole prompt. `date` is the day of the measurement.

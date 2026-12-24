@@ -285,6 +285,9 @@ const rangeTxt = r => r ? `${nf(r[0], r[0] < 10 ? 1 : 0)}–${nf(r[1], r[1] < 10
 const rangeSub = r => `<div class="sub">${r.p.range1 ? rangeTxt(r.p.range1) : r.p.fit === 'off' ? 'hrubý odhad' : 'neověřeno'}</div>`;
 const perUserTxt = r => { const v = r.p.tpsAgg / (r.p.copies ? calc.s.users : r.p.active); return nf(v, v < 10 ? 1 : 0); }; // users in a queue get nothing meanwhile
 const ttftTxt = t => t == null || !isFinite(t) ? '–' : t < 1 ? nf(t * 1000, 0) + ' ms' : nf(t, 1) + ' s';
+// the same interval for the wait; one unit for both ends
+const ttftRange = r => { const v = r.p.rangeTtft; if (!v) return ''; const ms = v[1] < 1, f = x => ms ? nf(x * 1000, 0) : nf(x, x < 10 ? 1 : 0); return `${f(v[0])}–${f(v[1])} ${ms ? 'ms' : 's'}`; };
+const ttftCell = (r, users) => ttftTxt(r.p.ttft) + (r.p.rangeTtft ? `<div class="sub" title="V tomto rozmezí skončilo 80 % publikovaných měření">${ttftRange(r)}</div>` : '') + (users > 1 ? `<div class="sub">nápor ${ttftTxt(r.p.ttftMax)}</div>` : '');
 const fitTxt = r => r.p.fit === 'ok' ? (r.u > 1 ? `cluster ${r.u} strojů` : 'vejde se') : r.p.fit === 'queue' ? `naráz ${nf(r.p.active)} z ${nf(calc.s.users)} uživatelů` : r.p.fit === 'off' ? `offload ${nf(r.p.off * 100, 0)} % do RAM` : 'nevejde se';
 // Users served at once at the full context (more requests wait in a queue)
 const roomFor = r => r.p.room || 0;
@@ -461,7 +464,7 @@ function draw() {
       r.api ? '–' : gb(h.mem * r.u * 1e9),
       fitBadge(r),
       usable(r) ? `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)}</span>${meter(r.p.tps1)}${rangeSub(r)}` : '–',
-      usable(r) ? ttftTxt(r.p.ttft) + (s.users > 1 ? `<div class="sub">nápor ${ttftTxt(r.p.ttftMax)}</div>` : '') : '–',
+      usable(r) ? ttftCell(r, s.users) : '–',
       usable(r) ? `<span title="${r.p.rangeAgg ? 'obvyklé rozmezí ' + rangeTxt(r.p.rangeAgg) : 'neověřeno'}">${nf(r.p.tpsAgg, 0)}</span>` + (s.users > 1 ? `<div class="sub">${perUserTxt(r)} na uživ.</div>` : '') : '–',
       // cluster: show the total and the per-machine breakdown so the multiplication is visible
       r.buy ? kc(r.buy) + (r.u > 1 ? `<div class="sub">${r.u}× ${kc(r.buy / r.u)}</div>` : '') : rr ? kc(rr.v) + rr.unit + (r.u > 1 ? `<div class="sub">${r.u}× ${kc(rr.v / r.u)}${rr.unit}</div>` : '') : '–',
@@ -565,6 +568,8 @@ function renderSw() {
     cmds.push([q.gguf ? 'llama.cpp' : `llama.cpp (alternativa s GGUF ${ggufQ})`, llama()]);
   }
   if (s.spec && !r.api) req.push(`Spekulativní dekódování: ověřte, že model má MTP vrstvy nebo pomocný model (DFlash, EAGLE), a zapněte ho (${r.p.engine === 'vllm' ? 'vLLM <code>--speculative-config</code>' : 'llama.cpp <code>--spec-type draft-mtp</code>'}).${r.p.fit === 'off' ? ' Při offloadu do RAM se zisk nepočítá.' : ''}`);
+  if (s.cached && !r.api && h.kind !== 'tpu') req.push('Cache promptu: šetří jen tehdy, když se nový text přidává na konec a historie všech souběžných konverzací se vejde do paměti. Jinak se prompt počítá celý znovu.' +
+    (r.p.engine === 'vllm' ? (m.lin ? ' U hybridního modelu přidejte ve vLLM <code>--prefix-match-unit 64 --enable-mamba-shared-prefix-checkpoint</code>.' : '') : h.kind === 'apple' ? '' : ' V llama.cpp pro delší konverzace zvyšte <code>--cache-ram</code> (výchozí strop je 8 GiB).'));
   const note = model.entry.meta?.note;
   if (note?.text && !r.api) req.push(`${esc(note.text)}${httpsUrl(note.url) ? ` <a href="${esc(note.url)}">Návod</a>` : ''}`);
   if (!r.api) {
@@ -827,8 +832,8 @@ function renderBench(B) {
   if (!S || !Array.isArray(R) || !R.length) return;
   const C = S.classes, pct = v => v == null ? '–' : nf(v) + ' %';
   const cls = [['apple', 'Macy'], ['gpu', 'GPU s llama.cpp'], ['vllm', 'GPU s vLLM'], ['unified', 'NVIDIA GB10'], ['unifiedAmd', 'Strix Halo']];
-  $('benchNote').textContent = `Odhad je kalibrovaný na ${nf(S.points)} publikovaných měřeních (${nf(S.models)} modelů, ${nf(S.hardware)} typů hardwaru, 1 až 1024 uživatelů). Průměrná odchylka generování u modelů, které kalibrace neviděla: ` +
-    cls.filter(([k]) => C[k]).map(([k, n]) => `${n} ${pct(C[k].genHeldOut)}`).join(', ') + `. Zpracování promptu se odchyluje v průměru o ${pct(S.prompt)}. U úplně nových modelů, neobvyklého nastavení nebo upraveného softwaru bývá odchylka větší, při nezávislé zkoušce to bylo 22 až 42 %. ` +
+  $('benchNote').textContent = `Odhad je kalibrovaný na ${nf(S.points)} publikovaných měřeních (${nf(S.models)} modelů, ${nf(S.hardware)} typů hardwaru, 1 až 1024 uživatelů). Typická (mediánová) odchylka u modelů, které kalibrace neviděla, je ${pct(S.genMedian)} u generování a ${pct(S.promptMedian)} u zpracování promptu. Průměr je kvůli několika extrémům vyšší: ` +
+    cls.filter(([k]) => C[k]).map(([k, n]) => `${n} ${pct(C[k].genHeldOut)}`).join(', ') + ` u generování, ${pct(S.prompt)} u promptu. U úplně nových modelů, neobvyklého nastavení nebo upraveného softwaru bývá odchylka větší, při nezávislé zkoušce to bylo 22 až 42 %. ` +
     'TPU a Inferentia ověřené nejsou vůbec, slabší podklady mají Strix Halo a AMD Instinct MI300X / MI325X. Před nákupem si nechte rezervu a najděte skutečné měření pro stejný model a stroj.';
   $('benchLead').textContent = `Každý řádek je jedna publikovaná série měření. Odchylka je průměr přes všechny její body, předpovězené kalibrací, která daný model neviděla. Vzorek ukazuje první a poslední bod série: uživatelé, naměřeno a odhad (součet za všechny uživatele).`;
   const name = id => HW.hw.find(h => h.id === id)?.name || id, rng = ([a, b], f = nf) => a === b ? f(a) : `${f(a)}–${f(b)}`;
@@ -909,7 +914,7 @@ function renderModels() {
         `<b>${esc(r.q.id === 'native' ? 'Nativní (' + String(m.dtype).replace(/^bfloat16$/, 'BF16') + ')' : r.q.name)}</b>${r.q.id === 'native' || m.qs[r.q.id] ? '' : '<div class="sub">velikost odhadnuta</div>'}<div>${ownFit(r)}</div>`,
         gb(r.mem.need) + `<div class="sub">z ${gb(usableBytes(h, r.u, $('wired').checked))}</div>`,
         `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)}</span>${meter(r.p.tps1)}${rangeSub(r)}`,
-        ttftTxt(r.p.ttft)
+        ttftCell(r, 1)
       ])(mine.get(e.id)) : []),
       e.meta?.pop ? `#${nf(e.meta.pop)}` : `♥ ${nf(e.meta?.likes || 0)}`,
       ...defs.map(b => { const v = bval(e, b.key), note = b.key === 'eci' ? eciNote(e.bn) : ''; return v == null ? '–' : `<span class="bs"${note ? ` title="${esc(note)}"` : ''}>${nf(v, b.dec ?? 1)}${b.unit ? `<small> ${esc(b.unit)}</small>` : ''}${b.key === 'eci' && e.bn?.eciApprox ? '<small> ≈</small>' : ''}</span>`; }),
@@ -982,7 +987,7 @@ function drawCompare() {
     ['Paměť', null, 0, r => r.api ? '–' : `${gb(r.mem.need)}<div class="sub">z ${gb(usableBytes(r.h, r.u, $('wired').checked))} použitelných</div>`],
     ['Rychlost pro 1 uživatele', run(r => r.p.tps1), 1, r => usable(r) ? `${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)} tok/s${meter(r.p.tps1)}${rangeSub(r)}` : '–'],
     ['Propustnost celkem', run(r => r.p.tpsAgg), 1, r => usable(r) ? `${nf(r.p.tpsAgg, 0)} tok/s${s.users > 1 ? `<div class="sub">${perUserTxt(r)} na uživ.</div>` : ''}` : '–'],
-    ['Čekání na 1. token', run(r => r.p.ttft), -1, r => usable(r) ? ttftTxt(r.p.ttft) + (s.users > 1 ? `<div class="sub">nápor ${ttftTxt(r.p.ttftMax)}</div>` : '') : '–'],
+    ['Čekání na 1. token', run(r => r.p.ttft), -1, r => usable(r) ? ttftCell(r, s.users) : '–'],
     ['Pořízení / sazba', null, 0, r => r.buy ? kc(r.buy) : r.h.rent ? kc(rentRate(cs, r.h, r.u).v) + rentRate(cs, r.h, r.u).unit : '–'],
     ['Kč / měsíc', r => r.api || runs(r) ? r.month : null, -1, r => kc(r.month) + (r.committed ? `<div class="sub">závazek ${r.committed === 1 ? '1 rok' : r.committed + ' roky'}</div>` : '')],
     ['Vytížení', run(r => r.load), 0, r => usable(r) ? (enough(r) ? nf(r.load * 100, r.load < 0.1 ? 1 : 0) + ' %' : loadTxt(r)) : '–'],

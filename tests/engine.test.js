@@ -203,6 +203,16 @@ test('calibration stays accurate on held-out models', () => {
   assert.ok(BENCH.summary.prompt <= 38, `prompt error ${BENCH.summary.prompt} %`);
 });
 
+test('no measurement is counted twice', () => {
+  const seen = new Map();
+  for (const b of require('../data/serving.json').series) for (const [users, , ttft] of b.runs) {
+    if (!ttft) continue;
+    const key = [b.model, b.gpu, b.n, users, b.date, ttft.toPrecision(3), b.isl > 3000].join('|'), other = seen.get(key);
+    assert.ok(!other || other === b, `${key}: listed in two series`);
+    seen.set(key, b);
+  }
+});
+
 test('several users: KV cache limits, queueing and prompt share', () => {
   const m = E.modelFromEntry(entry('unsloth/Llama-3.3-70B-Instruct')), s = scen({ ctx: 8192 }), mem = E.memory(m, Q('fp8'), s);
   const gpu = { kind: 'gpu', vendor: 'nvidia', mem: 141, bw: 4800, tf: 989, n: 1 };

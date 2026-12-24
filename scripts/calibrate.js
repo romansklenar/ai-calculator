@@ -86,6 +86,8 @@ function fitGroup(cls, train, P, keys, start) {
 const fit = (cls, train, start) => cls === 'vllm' ? fitGroup(cls, train, SERVE, ['tps', 'pp'], start) : (fitGroup(cls, train, PROMPT, ['pp'], start), fitGroup(cls, train, GEN, ['tps'], start));
 const mape = (cs, key, pred) => { const v = cs.filter(c => c[key] && c[pred]); return v.length ? Math.round(v.reduce((s, c) => s + Math.abs(c[pred][key] / c[key] - 1), 0) / v.length * 100) : null; };
 
+const mdape = (cs, key, pred) => { const v = cs.filter(c => c[key] && c[pred]).map(c => Math.abs(c[pred][key] / c[key] - 1)).sort((a, b) => a - b); return v.length ? Math.round(v[v.length >> 1] * 100) : null; }; // typical error
+
 const folds = own => [[c => c.b.model, 'heldOut'], [c => c.group, 'heldHw']].flatMap(([by, key]) => {
   const groups = [...new Set(own.map(by))];
   return groups.length > 1 ? groups.map(g => [by, key, g]) : [];
@@ -121,13 +123,13 @@ for (const cls of classes) {
   for (const c of own) c.fit = predict(c);
   const multi = own.filter(c => (c.users || c.s.users) > 1);
   // interval that contained 80 % of the measurements, as multiples of the estimate (held-out predictions)
-  const interval = cs => {
-    const r = cs.filter(c => c.heldOut && c.tps).map(c => c.tps / c.heldOut.tps).sort((a, b) => a - b), at = p => +r[Math.round(p * (r.length - 1))].toFixed(2);
+  const interval = (cs, key = 'tps') => {
+    const r = cs.filter(c => c.heldOut && c[key]).map(c => c[key] / c.heldOut[key]).sort((a, b) => a - b), at = p => +r[Math.round(p * (r.length - 1))].toFixed(2);
     return r.length >= 10 ? [Math.min(1, at(0.1)), Math.max(1, at(0.9))] : null;
   };
   const one = interval(own.filter(c => (c.users || c.s.users) === 1)), many = interval(multi);
-  fitted[cls].range = one || many; fitted[cls].rangeMulti = many || one;
-  report[cls] = { points: own.length, models: new Set(own.map(c => c.b.model)).size, hardware: new Set(own.map(c => c.group)).size, gen: mape(own, 'tps', 'fit'), genHeldOut: mape(own, 'tps', 'heldOut'), genNewHw: mape(own, 'tps', 'heldHw'), genMulti: mape(multi, 'tps', 'heldOut'), prompt: mape(own, 'pp', 'fit'), promptHeldOut: mape(own, 'pp', 'heldOut') };
+  fitted[cls].range = one || many; fitted[cls].rangeMulti = many || one; fitted[cls].rangePrompt = interval(own, 'pp');
+  report[cls] = { points: own.length, models: new Set(own.map(c => c.b.model)).size, hardware: new Set(own.map(c => c.group)).size, gen: mape(own, 'tps', 'fit'), genHeldOut: mape(own, 'tps', 'heldOut'), genNewHw: mape(own, 'tps', 'heldHw'), genMulti: mape(multi, 'tps', 'heldOut'), prompt: mape(own, 'pp', 'fit'), promptHeldOut: mape(own, 'pp', 'heldOut'), genMedian: mdape(own, 'tps', 'heldOut'), promptMedian: mdape(own, 'pp', 'heldOut') };
 }
 // one row per series for the page
 const rows = [...new Set(cases.map(c => c.b))].map(b => {
@@ -136,10 +138,10 @@ const rows = [...new Set(cases.map(c => c.b))].map(b => {
   return { hw: b.hw || b.gpu || b.spec.name, n: b.n || 1, model: b.model, q: b.q, engine: b.note || b.engine, points: cs.length, users: [Math.min(...u), Math.max(...u)], ctx: [Math.min(...ctx), Math.max(...ctx)].map(Math.round), first: at(r0), last: at(r1), gen: mape(cs, 'tps', pred), prompt: mape(cs, 'pp', pred), src: b.src, date: b.date, heldOut: pred === 'heldOut' };
 });
 const multi = cases.filter(c => (c.users || c.s.users) > 1);
-const summary = { points: cases.length, models: new Set(cases.map(c => c.b.model)).size, hardware: new Set(cases.map(c => c.group)).size, gen: mape(cases, 'tps', 'heldOut'), genMulti: mape(multi, 'tps', 'heldOut'), multiPoints: multi.length, prompt: mape(cases, 'pp', 'heldOut'), classes: report };
+const summary = { points: cases.length, models: new Set(cases.map(c => c.b.model)).size, hardware: new Set(cases.map(c => c.group)).size, gen: mape(cases, 'tps', 'heldOut'), genMulti: mape(multi, 'tps', 'heldOut'), multiPoints: multi.length, prompt: mape(cases, 'pp', 'heldOut'), genMedian: mdape(cases, 'tps', 'heldOut'), genMultiMedian: mdape(multi, 'tps', 'heldOut'), promptMedian: mdape(cases, 'pp', 'heldOut'), classes: report };
 console.log('calibration:', JSON.stringify(fitted));
 console.table(report);
-console.log(`held-out error: generation ${summary.gen} %, several users ${summary.genMulti} %, prompt ${summary.prompt} % (${cases.length} points)`);
+console.log(`held-out error: generation ${summary.gen} %, several users ${summary.genMulti} %, prompt ${summary.prompt} %; typical (median) ${summary.genMedian} / ${summary.genMultiMedian} / ${summary.promptMedian} % (${cases.length} points)`);
 fs.writeFileSync(path.join(ROOT, 'data', 'calibration.json'), JSON.stringify(fitted));
 fs.writeFileSync(path.join(ROOT, 'site', 'benchmarks.json'), JSON.stringify({ summary, rows }));
 })();
