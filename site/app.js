@@ -238,8 +238,8 @@ const overBuy = (cs, h, units = 1) => h.buy > 0 && asShown(netKc(cs, h.buy * uni
 const withinCaps = r => asShown(r.month) <= capOf('maxMonth') && asShown(r.per1M) <= capOf('maxTok');
 // One machine (or cluster) with its price
 function hwRow(h, m, q, s, mem, cs, capped) {
-  const best = pickUnits(m, q, s, mem, h, unitsOf(h), u => !capped || !overBuy(cs, h, u)), load = best.p.fit === 'no' ? 0 : busyShare(cs, best.p, s), c = monthly(cs, h, best.u, load);
-  return { ...best, ...c, load, fmtOk: fmtSupported(q, h, m), per1M: best.p.fit === 'no' ? null : costPer1M(c.month, cs, load) };
+  const best = pickUnits(m, q, s, mem, h, unitsOf(h), u => !capped || !overBuy(cs, h, u)), { load, reading } = best.p.fit === 'no' ? { load: 0, reading: 0 } : busyShare(cs, best.p, s), c = monthly(cs, h, best.u, load, reading);
+  return { ...best, ...c, load, reading, fmtOk: fmtSupported(q, h, m), per1M: best.p.fit === 'no' ? null : costPer1M(c.month, cs, load) };
 }
 const apiRow = (a, cs, month = apiPrice(cs, a)) => ({
   api: a, h: { id: 'api-' + a.provider + '-' + a.name, group: 'api', name: a.provider, sub: `${a.name} · ${nf(a.pin, 3)} / ${nf(a.pout, 2)} ${curSym(a.cur)} za 1M vstup / výstup${a.pcache != null ? `, z cache ${nf(a.pcache, 3)}` : ''}`, src: a.src },
@@ -484,8 +484,9 @@ function renderSw() {
   const created = model.entry.meta?.created ? new Date(model.entry.meta.created + 'T12:00:00') : null;
   const fresh = created && (Date.now() - created) / 864e5 < 120;
   $('swTitle').textContent = 'Software pro ' + (r.u > 1 ? r.u + '× ' : '') + h.name;
+  const powerTxt = !h.watt ? '' : ` Příkon ${h.wattEst ? 'odhadem ' : ''}${nf(h.idle)} W v klidu, ${nf(h.watt)} W při generování a ${nf(h.wattIn)} W při čtení promptu${r.u > 1 ? ' (jeden stroj)' : ''}, elektřina ${kc(r.power)} měsíčně.`;
   const it = r.api || h, priceTxt = ` Cena k ${csDate(it.asOf || HW.read)}, ${it.auto ? 'obnovuje se každý týden' : 'automaticky se neobnovuje'}.`;
-  $('swLead').textContent = (r.api ? 'Hostované API nepotřebuje vlastní hardware, stačí HTTP klient kompatibilní s OpenAI nebo Anthropic API.' : `Model ${id}, ${q.name}, kontext ${nf(mem.ctx)} tokenů, ${s.users} souběžných uživatelů. Výběr stroje změníte kliknutím do tabulky.`) + priceTxt;
+  $('swLead').textContent = (r.api ? 'Hostované API nepotřebuje vlastní hardware, stačí HTTP klient kompatibilní s OpenAI nebo Anthropic API.' : `Model ${id}, ${q.name}, kontext ${nf(mem.ctx)} tokenů, ${s.users} souběžných uživatelů. Výběr stroje změníte kliknutím do tabulky.`) + priceTxt + powerTxt;
   const gg = repoOf('gguf') || `<GGUF repo pro ${name}>`, ggufQ = model.entry.r?.gguf?.tags?.[q.gguf || 'Q4_K_M'] || q.gguf || 'Q4_K_M', ctx = mem.ctx;
   const kvArg = s.kvBytes === 1 ? ' --cache-type-k q8_0 --cache-type-v q8_0' : s.kvBytes < 1 ? ' --cache-type-k q4_0 --cache-type-v q4_0' : '';
   const nCpuMoe = r.p.fit === 'off' && m.E ? Math.min(m.L, Math.ceil(r.p.off * m.moeL * 1.1)) : 0;

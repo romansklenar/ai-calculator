@@ -415,13 +415,17 @@ const VAT = 1.21;
 // Convert to CZK with or without VAT as selected. incl = the data price includes VAT (Apple, shops), otherwise it excludes it (cloud, API).
 const netKc = (cs, amount, cur, incl) => amount * (cur === 'CZK' ? 1 : cs.rate[cur]) * (incl === cs.vat ? 1 : incl ? 1 / VAT : VAT);
 // Share of the operating hours a machine is busy with the monthly volume; over 1 = it cannot deliver it. s.prompt = tokens of one prompt.
-const busyShare = (cs, p, s) => (cs.tout * 1e6 / p.tpsGen + cs.tin * 1e6 * p.ttft / s.prompt / (p.copies || 1)) / (cs.hours * 3600);
-// Purchase and monthly cost: owned = depreciation + electricity (full power while busy, idle power otherwise),
+// Returns { load, reading }: reading = the part of the busy time spent on prompts, which draws more power than generating.
+function busyShare(cs, p, s) {
+  const gen = cs.tout * 1e6 / p.tpsGen, prompts = cs.tin * 1e6 * p.ttft / s.prompt / (p.copies || 1);
+  return { load: (gen + prompts) / (cs.hours * 3600), reading: prompts / (gen + prompts) || 0 };
+}
+// Purchase and monthly cost: owned = depreciation + electricity (h.watt while generating, h.wattIn while reading prompts, h.idle otherwise),
 // rental = monthly fee or hourly rate + setup fee, or the price with a commitment when it is chosen and cheaper (paid also when switched off)
-function monthly(cs, h, units, load = 1) {
+function monthly(cs, h, units, load = 1, reading = 0) {
   if (h.buy) {
-    const buy = netKc(cs, h.buy, 'CZK', h.buyVat) * units, idle = h.idle ?? h.watt;
-    const power = netKc(cs, (idle + (h.watt - idle) * Math.min(1, load)) * units * cs.hours / 1000 * cs.kwh, 'CZK', true);
+    const buy = netKc(cs, h.buy, 'CZK', h.buyVat) * units, idle = h.idle ?? h.watt, busy = h.watt + ((h.wattIn ?? h.watt) - h.watt) * reading;
+    const power = netKc(cs, (idle + (busy - idle) * Math.min(1, load)) * units * cs.hours / 1000 * cs.kwh, 'CZK', true);
     return { buy, power, month: buy / cs.amort + power };
   }
   const r = h.rent, free = Math.min(r.month ?? Infinity, r.hour ? r.hour * cs.hours : Infinity) + (r.setup || 0) / cs.amort;
@@ -436,7 +440,7 @@ const costPer1M = (month, cs, load = 0) => cs.tout > 0 ? month / (cs.tout / Math
 function costAt(cs, r, k) {
   if (r.api) return r.month * k;
   const n = Math.max(1, Math.ceil(r.load * k - 1e-9));
-  return monthly(cs, r.h, r.u * n, r.load * k / n).month;
+  return monthly(cs, r.h, r.u * n, r.load * k / n, r.reading).month;
 }
 
 if (typeof module !== 'undefined') module.exports = { fmtSupported, kvScen, pickUnits, quantChoices, bestQuant, trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, attnFlops, maxUsers, engineOf, specBoost, CAL, setCal, hwClass, netKc, busyShare, monthly, apiPrice, costPer1M, costAt };

@@ -148,6 +148,7 @@ test('costs: VAT, exchange rate, depreciation, electricity', () => {
   // half busy: (20 + (100 - 20) / 2) W = 60 W; overloaded machines run at full power
   near(E.monthly(cs, { ...own, idle: 20 }, 1, 0.5).power, 0.06 * 730 * 6 / 1.21, 1e-9, 'idle and busy power');
   near(E.monthly(cs, { ...own, idle: 20 }, 1, 3).power, 0.1 * 730 * 6 / 1.21, 1e-9, 'power is capped');
+  near(E.monthly(cs, { ...own, idle: 20, wattIn: 140 }, 1, 0.5, 0.5).power, 0.07 * 730 * 6 / 1.21, 1e-9, 'half of the busy time on prompts at 140 W');
   // a commitment is used when chosen and cheaper, also for machines that run only part of the month
   const r = { rent: { hour: 2, c1: 1000, cur: 'USD' } };
   assert.deepEqual(E.monthly({ ...cs, commit: 1 }, r, 2), { month: 2 * 1000 * 20, committed: 1 });
@@ -161,8 +162,8 @@ test('volume: busy share, cached API input, cost by volume', () => {
   const cs = { rate: { EUR: 25, USD: 20 }, vat: false, hours: 100, amort: 36, kwh: 6, tin: 36, tout: 3.6, cached: 0 };
   // 3.6M tokens at 100 tok/s = 10 h; 36M input tokens = 9 000 prompts of 4 000 tokens, 4 s each = 10 h; together 20 of 100 hours
   const p = { tpsGen: 100, ttft: 4 }, s = { prompt: 4000 };
-  near(E.busyShare(cs, p, s), 0.2, 1e-9, 'busy share');
-  near(E.busyShare(cs, { ...p, copies: 2 }, s), 0.15, 1e-9, 'copies process prompts in parallel');
+  assert.deepEqual(E.busyShare(cs, p, s), { load: 0.2, reading: 0.5 });
+  near(E.busyShare(cs, { ...p, copies: 2 }, s).load, 0.15, 1e-9, 'copies process prompts in parallel');
   const api = { pin: 1, pout: 5, pcache: 0.1, cur: 'USD' };
   near(E.apiPrice(cs, api), (36 + 18) * 20, 1e-9, 'API without cache');
   near(E.apiPrice({ ...cs, cached: 0.9 }, api), (3.6 + 3.24 + 18) * 20, 1e-9, '90 % of the input from cache');
