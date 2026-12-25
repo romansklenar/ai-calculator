@@ -12,6 +12,13 @@ const CURS = ['EUR', 'USD', 'GBP'];
 // The deployment to GitHub Pages adds ?v=<hash of all files> to the scripts in index.html; the data are asked for under the same version,
 // so that a file cached before the deployment never meets the new ones. Elsewhere (artifact, local preview) there is no version.
 const VERSION = document.currentScript?.src?.match(/\?v=\w+$/)?.[0] || '';
+// A page cached before the last deployment (up to 10 minutes) asks for the current one and reloads itself, once per version
+if (VERSION) fetch(location.pathname + location.search, { cache: 'no-cache' }).then(r => r.ok ? r.text() : '').then(page => {
+  const now = page.match(/app\.js(\?v=\w+)"/)?.[1];
+  if (!now || now === VERSION || sessionStorage.getItem('reloaded') === now) return;
+  sessionStorage.setItem('reloaded', now);
+  location.reload();
+}).catch(() => { });
 
 const CTX = [4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576];
 const GROUPS = [['all', 'Vše'], ['apple', 'Apple Mac'], ['own', 'Vlastní PC / GPU'], ['hetzner', 'Hetzner'], ['gcp', 'Google Cloud'], ['aws', 'AWS'], ['azure', 'Azure'], ['do', 'DigitalOcean'], ['ovh', 'OVHcloud'], ['api', 'Hostované API']];

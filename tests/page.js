@@ -31,8 +31,9 @@ class Element {
 }
 
 // version = the ?v= that the deployment adds to the scripts, stored = localStorage of an earlier visit
-async function open({ search = '', stored = {}, version = '', files = {} } = {}) {
-  const els = {}, fetched = [], storage = new Map(Object.entries(stored).map(([k, v]) => ['aihw:' + k, JSON.stringify(v)])), global = {};
+// live = the version in the page that the server has now; reloaded = the version this page already reloaded itself for
+async function open({ search = '', stored = {}, version = '', files = {}, live = version, reloaded = null } = {}) {
+  const els = {}, fetched = [], reloads = [], session = new Map(reloaded ? [['reloaded', reloaded]] : []), storage = new Map(Object.entries(stored).map(([k, v]) => ['aihw:' + k, JSON.stringify(v)])), global = {};
   for (const [, tag, a, inner] of html.matchAll(/<(select|table)\b([^>]*\bid="[^>]*)>([\s\S]*?)<\/\1>/g)) els[attrs(a).id] = new Element(tag, attrs(a), inner);
   for (const [, tag, a] of html.matchAll(/<(\w+)\b([^>]*\bid="[^>]*)>/g)) els[attrs(a).id] ??= new Element(tag, attrs(a));
   const document = {
@@ -42,12 +43,14 @@ async function open({ search = '', stored = {}, version = '', files = {} } = {})
   const context = vm.createContext({
     document, console, URL, URLSearchParams, Blob, Response, CompressionStream, DecompressionStream, TextEncoder, atob, btoa, structuredClone, navigator: {}, Event: class { constructor(type) { this.type = type; } },
     setTimeout: (f, ms) => setTimeout(f, ms).unref(), clearTimeout, ResizeObserver: class { observe() { } }, history: { replaceState() { } },
-    location: { search, hash: '', pathname: '/', origin: 'http://localhost', hostname: 'localhost' },
+    location: { search, hash: '', pathname: '/', origin: 'http://localhost', hostname: 'localhost', reload: () => reloads.push(session.get('reloaded')) },
+    sessionStorage: { getItem: k => session.get(k) ?? null, setItem: (k, v) => session.set(k, v) },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)) },
     addEventListener: (type, f) => (global[type] ??= []).push(f),
     fetch: async url => {
       fetched.push(url);
       if (/^https?:/.test(url)) throw new Error('no network in tests');
+      if (url.startsWith('/')) return { ok: true, text: async () => `<script src="app.js?v=${live}"></script>` };
       const name = url.split('?')[0], text = files[name] ? JSON.stringify(files[name]) : fs.readFileSync(path.join(SITE, name), 'utf8');
       return { ok: true, status: 200, json: async () => JSON.parse(text) };
     }
@@ -62,7 +65,7 @@ async function open({ search = '', stored = {}, version = '', files = {} } = {})
   await new Promise(r => setTimeout(r, 20));
   if (!els.hwt.tBodies[0].innerHTML) throw new Error('the page did not load: ' + els.mSub.textContent);
   return {
-    $: id => els[id], fetched,
+    $: id => els[id], fetched, reloads,
     set(id, v) { const e = els[id]; if (typeof v === 'boolean') e.checked = v; else e.value = v; const ev = { type: 'input', target: e }; for (const f of global.input || []) f(ev); e.dispatchEvent(ev); },
     click(id, target = els[id]) { els[id].dispatchEvent({ type: 'click', target }); }
   };
