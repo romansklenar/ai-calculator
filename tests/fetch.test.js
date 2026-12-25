@@ -45,6 +45,17 @@ import json, fetch_prices as f
 print(json.dumps(f.keep_odd_commitments({'month': 100, 'setup': 50, 'c1': 80}, {'month': 100, 'setup': 0, 'c1': 500})))`), [{ month: 100, setup: 0, c1: 80 }, ['c1']]);
 });
 
+test('an announced model is reported only when its weights do not come for 60 days', () => {
+  const run = since => py(`
+import json, fetch_models as f
+f.fetch, f.save, f.AWAITED, out = lambda m, curated: ('skip (HTTP 401)', None), None, {'a/new': '${since}'}, []
+f.problem = out.append
+f.fetch_curated(['a/new', 'a/gone'])
+print(json.dumps(out))`);
+  assert.deepEqual(run('2999-01-01').map(x => x.split(' ')[2]), ['a/gone']);
+  assert.equal(run('2020-01-01').length, 2);
+});
+
 test('notice periods of API providers are reported when nobody checked them for 90 days', () => {
   const run = read => py(`
 import json, fetch_prices as f

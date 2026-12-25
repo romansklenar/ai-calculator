@@ -1,14 +1,18 @@
 """Downloads the 50 most popular LLMs from Hugging Face (by 30-day downloads) plus a curated list (curated.txt).
 Saves config.json (or Mistral's native params.json when config.json is missing) and metadata to data/cfg/.
 Usage: python3 scripts/fetch_models.py [org/model ...]  (with arguments: only these models, popular.json untouched)"""
-import json, os, re, sys, urllib.error, urllib.parse
+import datetime, json, os, re, sys, urllib.error, urllib.parse
 from common import DATA, FETCH_ERRORS, HF_API, ROOT, each, get, get_json, problem
 
 CFG = os.path.join(DATA, 'cfg')
 EXPAND = ['safetensors', 'gated', 'likes', 'cardData', 'createdAt', 'siblings']  # siblings (file list) is for fetch_meta.py
 BAD = re.compile(r'gguf|awq|gptq|fp8|nvfp4|mxfp4|int4|int8|bnb|4bit|8bit|mlx|exl|abliterat|uncensor|heretic|obliterat|distill|onnx|quant|-q\d|lora'
                  r'|tiny|test|random|ocr|parse|gpt2|bloomz|translate|florence|moondream|surya|chandra|dolphin|-base$|smol', re.I)
-CURATED = [l.strip() for l in open(os.path.join(os.path.dirname(__file__), 'curated.txt')) if l.strip() and not l.startswith('#')]
+LINES = [l.strip() for l in open(os.path.join(os.path.dirname(__file__), 'curated.txt')) if l.strip() and not l.startswith('#')]
+CURATED = [l for l in LINES if not l.startswith('?')]
+# '? org/model 2026-12-25' = announced without weights: joins the catalog once they are published, no problem is reported for MAX_WAIT days
+AWAITED = dict(l[1:].split() for l in LINES if l.startswith('?'))
+MAX_WAIT = 60
 # models of the calibration benchmarks must stay in the catalog even when they leave the popular list
 MEASURED = json.load(open(os.path.join(DATA, 'benchmarks.json'))) + json.load(open(os.path.join(DATA, 'serving.json')))['series']
 CURATED += sorted({b['model'] for b in MEASURED} - set(CURATED))
@@ -99,6 +103,9 @@ def fetch_curated(ids):
         if files:
             save(mid, files)
         if status != 'ok':
+            since = AWAITED.get(mid)
+            if since and (datetime.date.today() - datetime.date.fromisoformat(since)).days <= MAX_WAIT:
+                continue
             problem(f'Curated model {mid} could not be fetched: {status}{", previous data kept" if files else ""}.')
 
 
@@ -125,5 +132,5 @@ if __name__ == '__main__':
                 pop.append(mid)
             if status.startswith('failed'):
                 problem(f'Popular model {mid} could not be fetched: {status}{", previous data kept" if files else ""}.')
-    fetch_curated([m for m in CURATED if m not in pop])
+    fetch_curated([m for m in [*CURATED, *AWAITED] if m not in pop])
     json.dump(pop, open(pop_path, 'w'))

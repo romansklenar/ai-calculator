@@ -1,4 +1,5 @@
 # Curated models (always in the catalog). Llama and Gemma 3 through unsloth mirrors, the originals are gated.
+# '? model date' = announced, weights not published yet (date = when it was added here); drop the '?' and the date once it is in the catalog
 Aleph-Alpha/Bienenelfe-1
 Aleph-Alpha/Bienenelfe-Mini
 bottlecapai/ThinkingCap-gemma-4-26B-A4B-it
@@ -35,6 +36,7 @@ mistralai/Mistral-Small-4-119B-2603
 moonshotai/Kimi-K2.6
 moonshotai/Kimi-K3.1-Pro
 moonshotai/Kimi-K3
+? moonshotai/Kimi-K3.2-Flash 2026-12-25
 moonshotai/Kimi-Linear-48B-A3B-Instruct
 nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
 nvidia/Nemotron-Labs-Cascade-3-30B-A3B
