@@ -259,14 +259,16 @@ function memory(m, q, s) {
 // Defaults; scripts/calibrate.js writes fitted values to data/calibration.json and the build embeds them in hardware.json (setCal).
 const BASE = { eff: 0.8, lay: 0.05, kvEff: 0.85, attD: 0.055, moeLay: 0.03, linLay: 0.01, mlaLay: 0.01, dsaLay: 0, phi: 0.6, tok: 1, fl: 0.45, moeF: 0.35, attE: 0.12, mlaE: 1 };
 const CAL = {
-  gpu: { ...BASE }, unified: { ...BASE }, unifiedAmd: { ...BASE }, apple: { ...BASE }, tpu: { ...BASE, eff: 0.6 },
+  gpu: { ...BASE }, unified: { ...BASE }, unifiedAmd: { ...BASE }, radeon: { ...BASE }, apple: { ...BASE }, tpu: { ...BASE, eff: 0.6 },
   // GPU synchronization: nv/pcie = ms per layer, nvN/pcieN = ms per layer and user, tpC = compute efficiency per doubling of GPUs,
-  // tpP = the same for prompts, amdMoe = relative MoE speed of AMD MI300-class cards, amdNew = relative speed of MI350X / MI355X
-  vllm: { ...BASE, attD: 0.65, tok: 1.5, fl: 1, attE: 1.4, nv: 0.026, pcie: 0.055, nvN: 0.00025, pcieN: 0.0126, tpC: 0.8, amdMoe: 0.24, amdNew: 1, tpP: 1 },
+  // tpP = the same for prompts, amdMoe = relative MoE speed of AMD MI300-class cards, amdNew = relative speed of MI350X / MI355X,
+  // radeon = relative speed of Radeon cards
+  vllm: { ...BASE, attD: 0.65, tok: 1.5, fl: 1, attE: 1.4, nv: 0.026, pcie: 0.055, nvN: 0.00025, pcieN: 0.0126, tpC: 0.8, amdMoe: 0.24, amdNew: 1, radeon: 1, tpP: 1 },
   beta: 0.95, ppEff: 0.8, cpuEff: 0.55
 };
 function setCal(c) { for (const [k, v] of Object.entries(c || {})) if (k in CAL) CAL[k] = typeof v === 'object' ? { ...CAL[k], ...v } : v; }
-const hwClass = hw => hw.kind === 'apple' ? 'apple' : hw.kind === 'tpu' || hw.kind === 'npu' ? 'tpu' : hw.unified ? (hw.vendor === 'amd' ? 'unifiedAmd' : 'unified') : 'gpu';
+const isRadeon = hw => hw.vendor === 'amd' && !hw.unified && hw.bw / (hw.n || 1) < 2000; // Instinct accelerators have much faster HBM memory
+const hwClass = hw => hw.kind === 'apple' ? 'apple' : hw.kind === 'tpu' || hw.kind === 'npu' ? 'tpu' : hw.unified ? (hw.vendor === 'amd' ? 'unifiedAmd' : 'unified') : isRadeon(hw) ? 'radeon' : 'gpu';
 
 // Attention FLOPs for one new token when `depth` tokens are already in context (sliding layers see only their window)
 const attnFlops = (m, depth) => 4 * m.nH * m.hd * (m.compress ? m.full * Math.min(depth, depth * m.compress.inv + m.compress.win)
@@ -336,7 +338,7 @@ function perfSplit(m, q, s, mem, hw, units = 1) {
   const c = engine === 'vllm' ? V : CAL[hwClass(hw)];
   const moe = m.E > 0 && m.k > 0, split = engine === 'vllm' || hw.kind === 'tpu' || hw.kind === 'npu';
   // vLLM splits every layer across the GPUs (tensor parallel); llama.cpp puts whole layers on them, so they work one after another
-  const amd = engine !== 'vllm' || hw.vendor !== 'amd' ? 1 : hw.bw / n >= 7000 ? V.amdNew : moe ? V.amdMoe : 1;
+  const amd = engine !== 'vllm' || hw.vendor !== 'amd' ? 1 : isRadeon(hw) ? V.radeon ?? 1 : hw.bw / n >= 7000 ? V.amdNew : moe ? V.amdMoe : 1;
   const bw = hw.bw * 1e9 * amd / (split ? 1 : n) * clusterSpeed(q, hw, units);
   const tf = (hw.tf || 10) * 1e12 * amd * (split ? V.tpC ** Math.log2(n) : 1 / n) * Math.max(1, clusterSpeed(q, hw, units));
   const cbw = (hw.cpubw || 60) * 1e9 * CAL.cpuEff;

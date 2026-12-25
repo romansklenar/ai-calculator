@@ -16,7 +16,7 @@ const cat = J('site/catalog.json'), HW = J('site/hardware.json').hw, B = J('data
 // parameter: [prior, prior width in log units, upper bound]
 const GEN = { eff: [0.8, 0.3, 1], lay: [0.05, 0.7], kvEff: [0.85, 0.3, 1], attD: [0.055, 1.5, 1], moeLay: [0.03, 1.5], linLay: [0.01, 1.5], mlaLay: [0.01, 1.5], phi: [0.6, 0.7, 1.5], tok: [1, 1, 3] };
 const PROMPT = { fl: [0.45, 1, 1.5], moeF: [0.35, 0.7, 1], attE: [0.12, 1, 2], mlaE: [1, 0.7] };
-const SERVE = { ...GEN, ...PROMPT, dsaLay: [0.01, 1.5], fl: [0.7, 1, 1.5], attE: [0.2, 1, 2], nv: [0.035, 0.7], pcie: [0.15, 0.7], nvN: [0.0004, 1.5], pcieN: [0.003, 1.5], tpC: [0.93, 0.1, 1], tpP: [0.9, 0.3, 1.2], amdMoe: [0.7, 0.5, 1.3], amdNew: [0.9, 0.3, 1.2] };
+const SERVE = { ...GEN, ...PROMPT, dsaLay: [0.01, 1.5], fl: [0.7, 1, 1.5], attE: [0.2, 1, 2], nv: [0.035, 0.7], pcie: [0.15, 0.7], nvN: [0.0004, 1.5], pcieN: [0.003, 1.5], tpC: [0.93, 0.1, 1], tpP: [0.9, 0.3, 1.2], amdMoe: [0.7, 0.5, 1.3], amdNew: [0.9, 0.3, 1.2], radeon: [0.7, 0.5, 1.3] };
 
 const model = id => { const e = cat.find(x => x.id === id); return e && { ...E.modelFromEntry(e), maxCtx: Infinity }; }; // benchmarks may exceed the nominal context limit
 const Q = id => E.QUANTS.find(x => x.id === id);
@@ -85,7 +85,8 @@ function fitGroup(cls, train, P, keys, start) {
   set(x);
 }
 // start = coefficients to begin the search from (held-out fits begin at the full fit, which is close and saves time)
-const fit = (cls, train, start) => cls === 'vllm' ? fitGroup(cls, train, SERVE, ['tps', 'pp'], start) : (fitGroup(cls, train, PROMPT, ['pp'], start), fitGroup(cls, train, GEN, ['tps'], start));
+// Radeon has no separate prompt speeds; its short answers after a prompt tell them only together with the generation
+const fit = (cls, train, start) => cls === 'vllm' || cls === 'radeon' ? fitGroup(cls, train, cls === 'vllm' ? SERVE : { ...GEN, ...PROMPT }, ['tps', 'pp'], start) : (fitGroup(cls, train, PROMPT, ['pp'], start), fitGroup(cls, train, GEN, ['tps'], start));
 const errors = (cs, key, pred) => cs.filter(c => c[key] && c[pred]).map(c => Math.abs(c[pred][key] / c[key] - 1));
 const mape = (...a) => { const v = errors(...a); return v.length ? Math.round(v.reduce((s, x) => s + x, 0) / v.length * 100) : null; };
 const mdape = (...a) => { const v = errors(...a).sort((a, b) => a - b); return v.length ? Math.round(v[v.length >> 1] * 100) : null; }; // typical error
@@ -137,7 +138,7 @@ for (const cls of classes) {
 const rows = [...new Set(cases.map(c => c.b))].map(b => {
   const cs = cases.filter(c => c.b === b), pred = cs[0].heldOut ? 'heldOut' : 'fit', u = cs.map(c => c.users || c.s.users), ctx = cs.map(c => c.s.ctx);
   const r0 = cs[0], r1 = cs[cs.length - 1], x = v => v == null ? null : +v.toPrecision(3), at = c => [c.users || c.s.users, Math.round(c.s.ctx), x(c.tps), x(c[pred].tps)];
-  return { hw: b.hw || b.gpu || b.spec.name, n: b.n || 1, model: b.model, q: b.q, engine: b.note || b.engine, points: cs.length, users: [Math.min(...u), Math.max(...u)], ctx: [Math.min(...ctx), Math.max(...ctx)].map(Math.round), first: at(r0), last: at(r1), gen: mape(cs, 'tps', pred), prompt: mape(cs, 'pp', pred), src: b.src, date: b.date, heldOut: pred === 'heldOut' };
+  return { hw: b.hw || b.gpu || b.spec.name, n: b.n || b.spec?.n || 1, model: b.model, q: b.q, engine: b.note || b.engine, points: cs.length, users: [Math.min(...u), Math.max(...u)], ctx: [Math.min(...ctx), Math.max(...ctx)].map(Math.round), first: at(r0), last: at(r1), gen: mape(cs, 'tps', pred), prompt: mape(cs, 'pp', pred), src: b.src, date: b.date, heldOut: pred === 'heldOut' };
 });
 const multi = cases.filter(c => (c.users || c.s.users) > 1);
 const summary = { points: cases.length, models: new Set(cases.map(c => c.b.model)).size, hardware: new Set(cases.map(c => c.group)).size, gen: mape(cases, 'tps', 'heldOut'), genMulti: mape(multi, 'tps', 'heldOut'), multiPoints: multi.length, prompt: mape(cases, 'pp', 'heldOut'), genMedian: mdape(cases, 'tps', 'heldOut'), genMultiMedian: mdape(multi, 'tps', 'heldOut'), promptMedian: mdape(cases, 'pp', 'heldOut'), classes: report };

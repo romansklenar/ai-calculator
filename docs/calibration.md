@@ -37,7 +37,8 @@ The same GPU behaves differently under different software, so every class has it
 | Class | Applies to |
 |---|---|
 | `vllm` | vLLM, SGLang, TensorRT-LLM: BF16, FP8, NVFP4, AWQ and native formats on discrete GPUs |
-| `gpu` | llama.cpp (GGUF) on discrete GPUs, and models partly offloaded to RAM |
+| `gpu` | llama.cpp (GGUF) on NVIDIA GPUs, and models partly offloaded to RAM |
+| `radeon` | llama.cpp on Radeon cards (measured on the Radeon AI PRO R9700, one and two cards) |
 | `unified` | NVIDIA GB10 machines (DGX Spark and its OEM variants) |
 | `unifiedAmd` | AMD Strix Halo |
 | `apple` | Macs with llama.cpp or MLX |
@@ -61,6 +62,7 @@ The same GPU behaves differently under different software, so every class has it
 | `tpC` | compute efficiency per doubling of the number of GPUs |
 | `amdMoe` | relative MoE speed of AMD MI300X / MI325X |
 | `amdNew` | relative speed of AMD MI350X / MI355X |
+| `radeon` | relative speed of Radeon cards with vLLM and SGLang |
 | `dsaLay` | ms per layer with sparse attention (DSA: GLM-5, DeepSeek V3.2 / V4) |
 | `tpP` | compute efficiency of prompt processing per doubling of GPUs |
 | `mlaE` | cost of prompt attention in models with MLA or compressed attention (all classes) |
@@ -106,6 +108,8 @@ The current accuracy is printed by `make calibrate` and shown on the page under 
 
 - Weak data: Strix Halo, several GPUs over PCIe (RTX 3090 / 4090 mostly), MoE models on AMD MI300X / MI325X. Few llama.cpp
   measurements with several users on discrete GPUs, no data for TPU and Inferentia.
+- `radeon`: the source has no separate prompt speeds, so prompts are fitted together with the generation and have no interval. Vulkan and ROCm builds
+  of llama.cpp differ up to 1.7×. Runs of llama.cpp on four cards are left out: passing layers between cards slows them down, which the model ignores.
 - Latency of a burst (`ttftMax`) is derived from the formula, not calibrated.
 - Prompts of the `vllm` class are measured mostly around 8,000 tokens; longer ones come from one model on one card. [How to measure more](measuring.md).
 - New engine versions get faster; measurements age. When a newer measurement of the same model, machine and engine is available, replace the
