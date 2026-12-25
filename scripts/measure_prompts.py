@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Measures prompt processing of a running vLLM, SGLang or llama.cpp server, for data/serving.json.
+"""Measures prompt processing of a running vLLM or SGLang server, for data/serving.json.
+It works with llama.cpp too, but those results belong to data/benchmarks.json, whose format differs.
 
 Every prompt consists of new random token ids, so the prefix cache cannot help. With --cached the script also sends each
-prompt again with a new ending, which shows what the prefix cache saves in agent work.
+prompt again with a new ending, which shows what the prefix cache saves in agent work. Random tokens say nothing about quality, and the
+generation speed includes the wait for the first token.
 
-Usage: python3 scripts/measure_prompts.py --model Qwen/Qwen4-35B-A3B --gpu "RTX PRO 6000" --quant fp8 --engine "vLLM 0.34.0"
+Usage: python3 scripts/measure_prompts.py --model Qwen/Qwen4-35B-A3B --gpu "RTX PRO 6000" --quant fp8 --engine "vLLM 0.36.0"
 See docs/measuring.md for the whole procedure.
 """
 import argparse, datetime, http.client, json, random, statistics, sys, time, urllib.request
@@ -39,6 +41,7 @@ def main():
     ap.add_argument("--quant", required=True, help="fp8, nvfp4, bf16, native, ...")
     ap.add_argument("--engine", required=True, help="engine and its exact version")
     ap.add_argument("--src", default="own measurement", help="URL where the result will be published")
+    ap.add_argument("--kv", type=float, default=2, choices=[2, 1, 0.5], help="bytes per KV cache value the server uses: 16-bit, FP8 or 4-bit")
     ap.add_argument("--lengths", default="2000,8000,16000,32000,64000,120000")
     ap.add_argument("--out", type=int, default=256, help="answer length")
     ap.add_argument("--repeat", type=int, default=5)
@@ -68,8 +71,9 @@ def main():
         ttft = statistics.median(cold)
         note = f", {a.cached:.0%} repeated: {statistics.median(warm):.3f} s" if warm else ""
         print(f"{length:>7} tokens: first token {ttft:.3f} s ({min(cold):.3f}-{max(cold):.3f}), {length / ttft:,.0f} tok/s{note}", file=sys.stderr)
-        return {"gpu": a.gpu, "n": a.n, "model": a.model, "q": a.quant, "kv": 2, "engine": a.engine, "isl": length, "osl": a.out,
-                "src": a.src, "date": datetime.date.today().isoformat(), "runs": [[1, round(statistics.median(speed), 2), round(ttft, 5)]], "steady": True}
+        return {"gpu": a.gpu, "n": a.n, "model": a.model, "q": a.quant, "kv": a.kv, "engine": a.engine, "isl": length, "osl": a.out,
+                "src": a.src, "date": datetime.date.today().isoformat(), "runs": [[1, round(statistics.median(speed), 2), round(ttft, 5)]], "steady": True,
+                **({"cached": [a.cached, round(statistics.median(warm), 5)]} if warm else {})}  # [repeated share, seconds to the first token]
 
     series, failed = [], False
     for length in map(int, a.lengths.split(",")):

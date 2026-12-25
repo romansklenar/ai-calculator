@@ -116,5 +116,6 @@ with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
         code = e.code
 print(json.dumps([json.loads(out.getvalue()), code]))`);
   assert.deepEqual(series.map(x => [x.isl, x.runs]), [[2000, [[1, 128, 0.5]]], [8000, [[1, 128, 0.5]]]]);
+  assert.deepEqual([series[0].kv, series[0].cached], [2, [0.5, 0.5]]);
   assert.match(code, /not measured/);
 });
