@@ -37,7 +37,7 @@ The same GPU behaves differently under different software, so every class has it
 | Class | Applies to |
 |---|---|
 | `vllm` | vLLM, SGLang, TensorRT-LLM: BF16, FP8, NVFP4, AWQ and native formats on discrete GPUs |
-| `gpu` | llama.cpp (GGUF) on NVIDIA GPUs, and models partly offloaded to RAM |
+| `gpu` | llama.cpp (GGUF) on NVIDIA GPUs, also with a model partly offloaded to RAM (every machine keeps its class then) |
 | `radeon` | llama.cpp on Radeon cards (measured on the Radeon AI PRO R9700, one and two cards) |
 | `unified` | NVIDIA GB10 machines (DGX Spark and its OEM variants) |
 | `unifiedAmd` | AMD Strix Halo |
@@ -76,7 +76,7 @@ grows with units^0.75), `SPEC` (speculative decoding) and `cpuEff` 0.55 (RAM ban
 1. For every measurement the engine predicts the speed for the same model, quantization, context and number of users.
 2. The error is the logarithm of predicted / measured, so 2× too fast and 2× too slow count the same. Above about 50 % it counts
    linearly, so a single odd measurement cannot bend the result.
-3. Every setup (one model on one machine with one engine and prompt length) has the same weight, however many points or series it has. Prompt speeds of the `vllm` class count half each.
+3. Every setup (one model on one machine with one engine and prompt length) from `data/serving.json` has the same weight, however many points or series it has; in `data/benchmarks.json` every series has the same weight. Prompt speeds of the `vllm` class count half each.
 4. Weak priors keep coefficients near plausible values where there are few data.
 5. A Nelder-Mead search with restarts minimizes the sum. The result is deterministic. On a desktop it uses two low-priority threads and takes a few minutes; in CI it uses all cores.
 
