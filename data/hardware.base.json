@@ -1435,6 +1435,75 @@
    "link": "pcie"
   },
   {
+   "id": "own-r9700",
+   "group": "own",
+   "kind": "gpu",
+   "vendor": "amd",
+   "name": "Sestava Radeon AI PRO R9700 32 GB",
+   "sub": "Sestava z dílů: karta 55 999 Kč (Alza, krátce předtím 38 590 Kč) + hostitelské PC s 64 GB DDR5 (60 944 Kč)",
+   "mem": 32,
+   "bw": 640,
+   "tf": 191,
+   "fp8": true,
+   "fp4": false,
+   "ram": 64,
+   "cpubw": 80,
+   "n": 1,
+   "buy": 116943,
+   "buyVat": true,
+   "idle": 75,
+   "watt": 290,
+   "wattIn": 365,
+   "wattEst": true,
+   "maxUnits": 1,
+   "blackwell": false,
+   "rocm": true,
+   "src": "https://www.alza.cz/xfx-amd-radeon-ai-pro-r9700-32gb-d13340580.htm",
+   "swNotes": [
+    "Linux s jádrem ≥ 6.14. Nejjednodušší je llama.cpp s backendem Vulkan, v měřeních byl u MoE modelů rychlejší než ROCm. vLLM a SGLang fungují s ROCm ≥ 7, podpora karet RDNA 4 je ale novější než u NVIDIE: ověřte ji pro svůj model.",
+    "Čas do prvního tokenu je u této karty jen hrubý, spíš opatrný odhad: zdroj měření neuvádí rychlost promptu zvlášť."
+   ],
+   "geo": [
+    "local"
+   ],
+   "asOf": "2026-12-25"
+  },
+  {
+   "id": "own-r9700x2",
+   "group": "own",
+   "kind": "gpu",
+   "vendor": "amd",
+   "name": "Sestava 2× Radeon AI PRO R9700 (64 GB)",
+   "sub": "Sestava z dílů: 2× karta 55 999 Kč (Alza, krátce předtím 38 590 Kč) + Ryzen 9 9950X, ProArt X870E, 128 GB DDR5, zdroj 1600 W (116 079 Kč)",
+   "mem": 64,
+   "bw": 1280,
+   "tf": 382,
+   "fp8": true,
+   "fp4": false,
+   "ram": 128,
+   "cpubw": 80,
+   "n": 2,
+   "buy": 228077,
+   "buyVat": true,
+   "idle": 95,
+   "watt": 510,
+   "wattIn": 660,
+   "wattEst": true,
+   "maxUnits": 1,
+   "blackwell": false,
+   "rocm": true,
+   "src": "https://www.alza.cz/xfx-amd-radeon-ai-pro-r9700-32gb-d13340580.htm",
+   "swNotes": [
+    "Linux s jádrem ≥ 6.14. Nejjednodušší je llama.cpp s backendem Vulkan, v měřeních byl u MoE modelů rychlejší než ROCm. vLLM a SGLang fungují s ROCm ≥ 7, podpora karet RDNA 4 je ale novější než u NVIDIE: ověřte ji pro svůj model.",
+    "Čas do prvního tokenu je u této karty jen hrubý, spíš opatrný odhad: zdroj měření neuvádí rychlost promptu zvlášť."
+   ],
+   "geo": [
+    "local"
+   ],
+   "asOf": "2026-12-25",
+   "link": "pcie"
+  },
+  {
    "id": "own-pro4000",
    "group": "own",
    "kind": "gpu",

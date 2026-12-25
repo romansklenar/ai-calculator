@@ -363,6 +363,8 @@ function drawModel() {
     ['Nativní soubory', (m.fileSize ? gb(m.fileSize) + ' · ' : '') + esc(String(m.dtype))],
     ['Váhy po kvantizaci', gb(mem.W) + (m.qs?.[q.id] ? ' <span class="sub">(soubory na HF)</span>' : q.id === 'native' ? '' : ' <span class="sub">(odhad)</span>')]
   ];
+  const tests = testsOf(e.id), near = q.id in QBITS && tests.find(t => t.bits === QBITS[q.id]);
+  if (tests.length) F.push(['Test po kvantizaci', tests.map(t => `<span title="${esc(testRuns(t))}">${t === near ? '' : '<span class="sub">'}${testTxt(t)} <span class="sub">(${testSub(t)})</span>${t === near ? '' : '</span>'}</span>`).join('<br>') + ` <a class="sub" href="${TEST_URL}">zdroj</a>`]);
   $('facts').innerHTML = F.map(f => `<div><dt>${f[0]}</dt><dd>${f[1]}</dd></div>`).join('');
   const notes = [...m.notes];
   if (m.E) notes.push(`Rychlost generování odpovídá ~${bn(m.active * (m.L + m.loop) / m.L)} aktivních parametrů${m.loop ? ' (včetně opakovaných průchodů)' : ''}, paměť ale musí pojmout všech ${bn(m.total)}`);
@@ -555,7 +557,7 @@ function renderSw() {
     req.push(disk);
     cmds.push(['llama.cpp (Vulkan)', `cmake -B build -DGGML_VULKAN=ON && cmake --build build -j\n${llama('./build/bin/llama-server')}`], ollama);
   } else {
-    req.push(h.rocm ? 'Linux (Ubuntu 22.04/24.04), AMD ROCm ≥ 6.4 (MI300X/MI325X) nebo ≥ 7 (MI350X), Docker s přístupem k /dev/kfd a /dev/dri.'
+    req.push(h.rocm ? 'Linux (Ubuntu 22.04/24.04), AMD ROCm ' + (hwClass(h) === 'radeon' ? '≥ 7' : '≥ 6.4 (MI300X/MI325X) nebo ≥ 7 (MI350X)') + ', Docker s přístupem k /dev/kfd a /dev/dri.'
       : `Linux (Ubuntu 22.04/24.04), NVIDIA driver ${h.blackwell || h.fp4 ? '≥ 570 a CUDA ≥ 12.8 (Blackwell)' : '≥ 550 a CUDA ≥ 12.4'}, Docker s NVIDIA Container Toolkit.`);
     if (r.p.tableInRam) req.push(`Tabulka n-gramových embeddingů (${gb(r.p.tableInRam)}) zůstane v systémové RAM, na kartě by se model jinak nevešel. Rychlost to neovlivní, runtime to ale musí podporovat (vLLM a llama.cpp ano).`);
     if (r.p.fit === 'off') {
@@ -565,7 +567,7 @@ function renderSw() {
       req.push('Runtime: <b>vLLM</b> nebo <b>SGLang</b> (produkce, víc uživatelů), <b>llama.cpp</b> (jednoduchý provoz s GGUF).');
       req.push('Formát: ' + (q.id === 'fp8' ? (h.fp8 ? 'FP8 je nativně podporováno.' : 'FP8 tato GPU nativně neumí, vLLM použije weight-only Marlin (pomalejší).')
         : q.id === 'nvfp4' ? 'NVFP4 je nativně podporováno (Blackwell).'
-        : q.id === 'awq' ? 'AWQ/GPTQ INT4 funguje na Ampere a novějších.' : q.gguf ? `GGUF ${ggufQ} je pro llama.cpp. Pro vLLM/SGLang zvolte FP8, AWQ nebo NVFP4.` : 'BF16 bez kvantizace.'));
+        : q.id === 'awq' ? 'AWQ/GPTQ INT4 funguje na Ampere a novějších.' : q.gguf ? `GGUF ${ggufQ} je pro llama.cpp. Pro vLLM/SGLang zvolte FP8${h.fp4 ? ', AWQ nebo NVFP4' : ' nebo AWQ'}.` : 'BF16 bez kvantizace.'));
       if (!h.unified) req.push(`Systémová RAM: doporučeno ≥ ${gb(Math.max(32e9, mem.W / r.u))} na stroj (načítání vah).`);
     }
     if (m.mla) req.push('MLA attention: vLLM/SGLang používají FlashMLA (Hopper/Blackwell), na starších GPU pomalejší Triton backend.');
@@ -658,6 +660,7 @@ function sources() {
     ...['Google Vertex AI', 'Mistral AI Studio', 'IONOS AI Model Hub', 'STACKIT AI Model Serving', 'DeepInfra', 'Fireworks AI', 'Groq', 'Cerebras', 'OpenRouter'].map(p => [`${p}, ceny za 1M tokenů (${autoApi(p)})`, p === 'OpenRouter' ? 'https://openrouter.ai/models' : HW.api.find(a => a.provider === p)?.src || '#metodika']),
     [`Ceny cloudů se závazkem na 1 a 3 roky: AWS Savings Plans bez platby předem, rezervace Azure, committed use discounts Google Cloud, OVHcloud a DigitalOcean (jen 1 rok); přepočteno na měsíc (${auto('aws')})`, 'https://aws.amazon.com/savingsplans/compute-pricing/'],
     ['Specifikace NVIDIA (datasheety, whitepaper Blackwell) a Google TPU', 'https://www.nvidia.com/en-us/data-center/h100/'],
+    ['Terminal-Bench-Local Core-19, Donato Capitella: kvalita kvantizovaných modelů (Apache 2.0)', TEST_URL],
     ['Epoch AI: Epoch Capabilities Index (CC-BY 4.0)', 'https://epoch.ai/benchmarks'],
     ['LMArena: leaderboard dataset (CC-BY 4.0)', 'https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset'],
     [`Kurzy ČNB ${HW.rates.date}`, HW.rates.src || 'https://www.cnb.cz']
@@ -850,7 +853,7 @@ function renderBench(B) {
   const S = B?.summary, R = B?.rows;
   if (!S || !Array.isArray(R) || !R.length) return;
   const C = S.classes, pct = v => v == null ? '–' : nf(v) + ' %';
-  const cls = [['apple', 'Macy'], ['gpu', 'GPU s llama.cpp'], ['vllm', 'GPU s vLLM'], ['unified', 'NVIDIA GB10'], ['unifiedAmd', 'Strix Halo']];
+  const cls = [['apple', 'Macy'], ['gpu', 'GPU NVIDIA s llama.cpp'], ['radeon', 'Radeon s llama.cpp'], ['vllm', 'GPU s vLLM'], ['unified', 'NVIDIA GB10'], ['unifiedAmd', 'Strix Halo']];
   $('benchNote').textContent = `Odhad je kalibrovaný na ${nf(S.points)} publikovaných měřeních (${nf(S.models)} modelů, ${nf(S.hardware)} typů hardwaru, 1 až 1024 uživatelů). Typická (mediánová) odchylka u modelů, které kalibrace neviděla, je ${pct(S.genMedian)} u generování a ${pct(S.promptMedian)} u zpracování promptu. Průměr je kvůli několika extrémům vyšší: ` +
     cls.filter(([k]) => C[k]).map(([k, n]) => `${n} ${pct(C[k].genHeldOut)}`).join(', ') + ` u generování, ${pct(S.prompt)} u promptu. U úplně nových modelů, neobvyklého nastavení nebo upraveného softwaru bývá odchylka větší, při nezávislé zkoušce to bylo 22 až 42 %. ` +
     'TPU a Inferentia ověřené nejsou vůbec, slabší podklady mají Strix Halo a AMD Instinct MI300X / MI325X. Před nákupem si nechte rezervu a najděte skutečné měření pro stejný model a stroj.';
@@ -874,6 +877,21 @@ let mine = new Map(); // model id -> result, refilled by renderModels
 let msortK = store.get('msortK') || 'eci', msortDir = store.get('msortDir') || -1;
 const benchDefs = () => Array.isArray(HW.bench) ? HW.bench : [];
 const bval = (e, k) => { const v = e.b?.[k]; return typeof v === 'number' && isFinite(v) ? v : null; };
+// Terminal tasks solved by the model as people run it, i.e. quantized (scripts/fetch_quality.py). Runs are grouped by the size of most weights.
+const QBITS = { q8: 8, fp8: 8, q6: 6, q5: 5, q4: 4, awq: 4, nvfp4: 4, q3: 3, q2: 2 };
+const testsOf = id => {
+  const runs = HW.quality?.[id];
+  return !Array.isArray(runs) ? [] : [...new Set(runs.map(r => r.bits))].map(bits => {
+    const g = runs.filter(r => r.bits === bits), p = g.map(r => r.pass);
+    return { bits, n: g.length, total: g[0].total, lo: Math.min(...p), hi: Math.max(...p), avg: p.reduce((a, b) => a + b, 0) / p.length, runs: g };
+  });
+};
+const testNear = (id, bits = 4) => testsOf(id).sort((a, b) => Math.abs(a.bits - bits) - Math.abs(b.bits - bits) || b.bits - a.bits)[0];
+const testOf = r => r.api ? null : testsOf(r.e.id).find(t => t.bits === QBITS[r.q.id]); // the comparison shows only the chosen size
+const testTxt = t => `${t.lo === t.hi ? '' : nf(t.lo) + '–'}${nf(t.hi)} z ${nf(t.total)}`;
+const testSub = t => `${nf(t.bits)} ${t.bits < 5 ? 'bity' : 'bitů'}, ${nf(t.n)} ${t.n === 1 ? 'běh' : t.n < 5 ? 'běhy' : 'běhů'}`;
+const testRuns = t => t.runs.map(r => `${r.quant} (${r.engine}): ${r.pass1} na první pokus, ${r.pass} celkem`).join('; ');
+const TEST_URL = 'https://kyuz0.github.io/terminal-bench-mini/';
 function mcols() {
   const own = f => e => { const r = mine.get(e.id); return r ? f(r) : -Infinity; };
   return [
@@ -886,6 +904,7 @@ function mcols() {
     ] : []),
     ['pop', 'Popularita', 'r', e => e.meta?.pop || 999 - Math.log10((e.meta?.likes || 0) + 1)],
     ...benchDefs().map(b => [b.key, b.name, 'r', e => bval(e, b.key) ?? -Infinity]),
+    ['test', 'Test kvantizace', 'r', e => testNear(e.id, QBITS[mine.get(e.id)?.q.id])?.avg ?? -Infinity],
     ['params', 'Parametry', 'r', e => minfo(e).m.total],
     ['ctx', 'Kontext', 'r', e => minfo(e).m.maxCtx],
     ['caps', 'Umí', '', e => (minfo(e).m.vision ? 4 : 0) + (e.meta?.tools ? 2 : 0) + (e.meta?.thinking ? 1 : 0)],
@@ -941,6 +960,7 @@ function renderModels() {
       ])(mine.get(e.id)) : []),
       e.meta?.pop ? `#${nf(e.meta.pop)}` : `♥ ${nf(e.meta?.likes || 0)}`,
       ...defs.map(b => { const v = bval(e, b.key), note = b.key === 'eci' ? eciNote(e.bn) : ''; return v == null ? '–' : `<span class="bs"${note ? ` title="${esc(note)}"` : ''}>${nf(v, b.dec ?? 1)}${b.unit ? `<small> ${esc(b.unit)}</small>` : ''}${b.key === 'eci' && e.bn?.eciApprox ? '<small> ≈</small>' : ''}</span>`; }),
+      (t => t ? `<span title="${esc(testRuns(t))}">${testTxt(t)}<div class="sub">${testSub(t)}</div></span>` : '–')(testNear(e.id, QBITS[mine.get(e.id)?.q.id])),
       `${bn(m.total)}${m.E ? `<div class="sub">aktivní ${bn(m.active)}</div>` : ''}`,
       m.maxCtx >= 1048576 ? nf(m.maxCtx / 1048576, 0) + 'M' : nf(Math.round(m.maxCtx / 1024)) + 'k',
       `<span class="cap2">${caps.map(c => `<span class="tag">${c}</span>`).join('') || '<span class="sub">text</span>'}</span>`,
@@ -951,7 +971,7 @@ function renderModels() {
   }).join('') || `<tr><td colspan="${cols.length}">Žádný model nesplňuje filtry.</td></tr>`;
   const out = Array.isArray(HW.rejected) ? HW.rejected : [];
   $('mtFoot').textContent = `${list.length} z ${CAT.filter(e => !e.custom).length} modelů. ${out.length ? `Vynecháno kvůli chybným údajům na Hugging Face: ${out.map(r => r.id).join(', ')}. ` : ''}${h ? 'Paměť platí pro uvedenou kvantizaci a zátěž zadanou níže, filtr paměti pro Q4 a kontext 8k.' : 'Paměť je odhad pro kvantizace Q4, Q8 a BF16/FP16 a kontext 8k pro 1 uživatele.'} ` +
-    defs.map(b => b.desc).join(' ') + ' Benchmarky platí pro plnou přesnost modelu, kvantizace je mírně snižuje. „≈“ = hodnota jiného checkpointu téhož modelu, „–“ = model v žebříčku není. Schopnosti „nástroje“ a „reasoning“ jsou odvozené z chat šablony modelu.';
+    defs.map(b => b.desc).join(' ') + ' Tyto benchmarky platí pro plnou přesnost modelu, kvantizace je mírně snižuje. Test kvantizace ukazuje model tak, jak běží doma: kolik z 19 programátorských a správcovských úloh v terminálu vyřešil nejvýš na dva pokusy (Terminal-Bench-Local, Donato Capitella). Jsou to jednotlivé běhy, rozdíl jedné až dvou úloh může být náhoda, a test neměří češtinu ani práci s dokumenty. „≈“ = hodnota jiného checkpointu téhož modelu, „–“ = model v žebříčku není. Schopnosti „nástroje“ a „reasoning“ jsou odvozené z chat šablony modelu.';
 }
 $('mt').tHead.addEventListener('click', e => {
   const b = e.target.closest('[data-k]'); if (!b) return;
@@ -1016,6 +1036,7 @@ function drawCompare() {
     ['Vytížení', run(r => r.load), 0, r => usable(r) ? (enough(r) ? nf(r.load * 100, r.load < 0.1 ? 1 : 0) + ' %' : loadTxt(r)) : '–'],
     ['Kč / 1M tokenů', r => r.api || runs(r) ? r.per1M : null, -1, r => r.per1M == null ? '–' : kc(r.per1M)],
     ...benchDefs().map(b => [b.name, r => bval(r.e, b.key), 1, r => { const v = bval(r.e, b.key); return v == null ? '–' : nf(v, b.dec ?? 1); }]),
+    ['Test kvantizace', r => testOf(r)?.avg ?? null, 1, r => (t => t ? `<span title="${esc(testRuns(t))}">${testTxt(t)}</span><div class="sub">${testSub(t)}</div>` : '–')(testOf(r))],
     ['Max. kontext modelu', null, 0, r => `${nf(r.m.maxCtx / 1024)}k${r.m.maxCtx < s.ctx ? '<div class="sub">méně než zadaná zátěž</div>' : ''}`],
     ['Licence modelu', null, 0, r => esc(r.e.meta?.license || 'neuvedena')]
   ];

@@ -66,7 +66,7 @@ if (rejected.length && process.env.REFRESH) {
 if (rejected.length > (cat.length + rejected.length) * 0.1) { console.error(`${rejected.length} models failed the checks, refusing to build`); process.exit(1); }
 cat.sort((x, y) => (x.meta.pop || 999) - (y.meta.pop || 999) || y.meta.likes - x.meta.likes);
 fs.writeFileSync(path.join(ROOT, 'site', 'catalog.json'), JSON.stringify(cat));
-const hw = { ...read(D('hardware.base.json')), rates: read(D('rates.json')), cal: read(D('calibration.json'), {}), bench: BENCH.map(({ key, name, unit, desc, dec }) => ({ key, name, unit, desc, dec })), built: new Date().toISOString().slice(0, 10), rejected };
+const hw = { ...read(D('hardware.base.json')), rates: read(D('rates.json')), cal: read(D('calibration.json'), {}), quality: read(D('quality.json'), {}), bench: BENCH.map(({ key, name, unit, desc, dec }) => ({ key, name, unit, desc, dec })), built: new Date().toISOString().slice(0, 10), rejected };
 // automatically fetched prices (scripts/fetch_prices.py) override the hand-maintained ones; asOf = date of the price
 const prices = read(D('prices.json'), {});
 for (const a of hw.api) {
