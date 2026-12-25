@@ -365,7 +365,7 @@ function drawModel() {
   ];
   $('facts').innerHTML = F.map(f => `<div><dt>${f[0]}</dt><dd>${f[1]}</dd></div>`).join('');
   const notes = [...m.notes];
-  if (m.E) notes.push(`Rychlost generování odpovídá ~${bn(m.active * (m.L + m.loop) / m.L)} aktivních parametrů${m.loop ? ' (včetně opakovaných průchodů)' : ''}, paměť ale musí pojmout všech ${bn(m.total)}.`);
+  if (m.E) notes.push(`Rychlost generování odpovídá ~${bn(m.active * (m.L + m.loop) / m.L)} aktivních parametrů${m.loop ? ' (včetně opakovaných průchodů)' : ''}, paměť ale musí pojmout všech ${bn(m.total)}`);
   if (q.vllm && +$('kv').value < 1) notes.push('vLLM a SGLang umí KV cache nejvýš v FP8, počítá se proto s ní místo Q4.');
   if (+$('ctx').value < wantCtx) notes.push(`Zadaný kontext ${nf(wantCtx / 1024)}k tento model nepodporuje, počítá se s ${nf(+$('ctx').value / 1024)}k. U dalšího modelu se vrátí původní hodnota.`);
   if (m.lin) notes.push('Hybridní attention: KV cache roste jen ve vrstvách s plnou attention, proto je dlouhý kontext levný.');
