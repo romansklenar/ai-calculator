@@ -111,10 +111,7 @@ The current accuracy is printed by `make calibrate` and shown on the page under 
 - New engine versions get faster; measurements age. When a newer measurement of the same model, machine and engine is available, replace the
   old one instead of adding to it. Series without `date` were collected before December 2026.
 
-Sources: every series links its own. Data under CC BY 4.0: Spheron gpu-benchmarks, Radiance rtx-pro-6000-4gpu-llm-serving-benchmark and
-khadim-hussain llama-bench-consumer-gpus. MIT: radeonrun, dual-radeon-vllm. Selected results come from [InferenceX](https://inferencex.semianalysis.com/)
-(SemiAnalysis; its app declares the published data Apache 2.0 with attribution), others are cited from NVIDIA NIM,
-kyuz0 (Strix Halo; the repositories have no licence) and further pages.
+Sources: every series links its own, their terms are listed in [Licenses of the measurements](data-licenses.md).
 The InferenceX API is excluded in the site's `robots.txt`, so nothing here fetches it on a schedule.
 
 ## 7. Adding a measurement
