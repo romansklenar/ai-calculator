@@ -309,6 +309,15 @@ test('several GPUs: independent copies when the model fits on one', () => {
   const p = E.perf(m, q, s, mem, four);
   assert.equal(p.copies, 4);
   assert.ok(p.tpsAgg <= 4 * E.perf(m, q, s, mem, one).tpsAgg, 'copies never beat linear scaling');
+  // users above the capacity of the copies wait, the total speed stays
+  const long = users => { const x = scen({ users, ctx: 131072, out: 500 }); return E.perf(m, q, x, E.memory(m, q, x), { ...four, mem: 96 }); };
+  const room = long(long(1).room).room, [full, over] = [long(room), long(room + 1)];
+  assert.deepEqual([full.copies, full.fit, over.copies, over.fit, over.active], [4, 'ok', 4, 'queue', room]);
+  near(over.tpsAgg, full.tpsAgg, 1e-9, 'no jump at the limit');
+  // 5 users on 4 cards: one card serves two, the others one each
+  const single = E.perf(m, q, scen({ users: 1, ctx: 8192, out: 500 }), E.memory(m, q, scen({ users: 1, ctx: 8192 })), one).tpsAgg, pair = E.perf(m, q, scen({ users: 2, ctx: 8192, out: 500 }), E.memory(m, q, scen({ users: 2, ctx: 8192 })), one).tpsAgg;
+  const five = scen({ users: 5, ctx: 8192, out: 500 }), p5 = E.perf(m, q, five, E.memory(m, q, five), four);
+  if (p5.copies) near(p5.tpsAgg, pair + 3 * single, 1e-9, 'uneven split');
   // llama.cpp places whole layers on GPUs: memory adds up, speed does not
   const big = E.modelFromEntry(entry('unsloth/Llama-3.3-70B-Instruct')), s1 = scen(), m1 = E.memory(big, Q('q8'), s1), two = { ...one, mem: 96, bw: 2688, tf: 516, n: 2, link: 'pcie' };
   near(E.perf(big, Q('q8'), s1, m1, two).tps1, E.perf(big, Q('q8'), s1, m1, { ...one, bw: 1344, tf: 258 }).tps1, 1e-9, 'layer split');

@@ -253,13 +253,19 @@ function hwRow(h, m, q, s, mem, cs, capped) {
   const best = pickUnits(m, q, s, mem, h, unitsOf(h), u => !capped || !overBuy(cs, h, u)), { load, reading } = best.p.fit === 'no' ? { load: 0, reading: 0 } : busyShare(cs, best.p, s), c = monthly(cs, h, best.u, load, reading);
   return { ...best, ...c, load, reading, machines: machinesFor(cs, load), fmtOk: fmtSupported(q, h, m), per1M: best.p.fit === 'no' ? null : costPer1M(c.month, cs, load) };
 }
-const apiRow = (a, cs, month = apiPrice(cs, a)) => ({
+// How the provider runs the model; what it does not state is said, not guessed
+const tokTxt = v => v >= 1e6 ? nf(v / 1048576) + 'M' : nf(v / 1024) + 'k';
+const specTxt = a => `${a.spec?.quant || 'kvantizace neuvedena'} · ${a.spec?.ctx ? 'kontext ' + tokTxt(a.spec.ctx) : 'kontext neuveden'}${a.spec?.out ? `, odpověď až ${tokTxt(a.spec.out)}` : ''}`;
+// limits of the provider below the entered load; 5 % tolerance, some write 128k for 131,072 and others for 128,000
+const apiLimit = (a, s) => a.spec?.ctx < s.ctx * 0.95 ? `kontext jen ${tokTxt(a.spec.ctx)}` : a.spec?.out < s.out * 0.95 ? `odpověď jen ${tokTxt(a.spec.out)}` : '';
+const apiRow = (a, cs, s, month = apiPrice(cs, a)) => ({
+  limit: apiLimit(a, s),
   api: a, h: { id: 'api-' + a.provider + '-' + a.name, group: 'api', name: a.provider, sub: `${a.name}${a.via ? ` (${a.via})` : ''} · ${nf(a.pin, 3)} / ${nf(a.pout, 2)} ${curSym(a.cur)} za 1M vstup / výstup${a.pcache != null ? `, z cache ${nf(a.pcache, 3)}` : ''}`, src: a.src },
   u: 1, p: { fit: 'ok' }, fmtOk: true, month, per1M: costPer1M(month, cs)
 });
 const evalHw = (m, q, s, mem, cs) => [
   ...HW.hw.filter(h => !overBuy(cs, h)).map(h => hwRow(h, m, q, s, mem, cs, true)), // a single machine over the budget is out
-  ...HW.api.filter(a => a.model === model.entry.id).map(a => apiRow(a, cs))
+  ...HW.api.filter(a => a.model === model.entry.id).map(a => apiRow(a, cs, s))
 ];
 
 // Hosting region: flags and filter (owned hardware is on-premises and counts as EU in the filter)
@@ -276,9 +282,9 @@ function geoMatch(r) {
 
 // Row state
 const runs = r => r.p.fit !== 'no' && r.fmtOk;            // runs (possibly with offload)
-const fitsVram = r => r.p.fit === 'ok' && r.fmtOk;        // fits entirely in (V)RAM, possibly as a cluster
+const fitsVram = r => holdsAll(r.p) && r.fmtOk;           // fits entirely in (V)RAM, possibly as a cluster
 const usable = r => !r.api && runs(r);                     // speed is meaningful to show
-const fitRank = r => r.api ? 0 : !r.fmtOk ? 3 : r.p.fit === 'ok' ? (r.u > 1 ? 1 : 0) : r.p.fit === 'queue' ? 1.5 : r.p.fit === 'off' ? 2 : 4;
+const fitRank = r => r.api ? 0 : !r.fmtOk ? 3 : holdsAll(r.p) ? (r.u > 1 ? 1 : 0) : r.p.fit === 'queue' ? 1.5 : r.p.fit === 'off' ? 2 : 4;
 // speed vs. the user's target: s4 = meets it (optimal), s2 = at least 40 %, s1 = less
 const speedCls = t => t >= tpsMin() ? 's4' : t >= tpsMin() * 0.4 ? 's2' : 's1';
 const enough = r => r.api || r.machines === 1; // delivers the volume even in the busiest hour
@@ -296,7 +302,7 @@ const meter = t => `<span class="mt ${speedCls(t)}" title="${nf(t, 0)} z požado
 // interval in which 80 % of published measurements of similar machines fell
 const rangeTxt = r => r ? `${nf(r[0], r[0] < 10 ? 1 : 0)}–${nf(r[1], r[1] < 10 ? 1 : 0)}` : '';
 const rangeSub = r => `<div class="sub">${r.p.range1 ? rangeTxt(r.p.range1) : r.p.fit === 'off' ? 'hrubý odhad' : 'neověřeno'}</div>`;
-const perUserTxt = r => { const v = r.p.tpsAgg / (r.p.copies ? calc.s.users : r.p.active); return nf(v, v < 10 ? 1 : 0); }; // users in a queue get nothing meanwhile
+const perUserTxt = r => { const v = r.p.tpsAgg / r.p.active; return nf(v, v < 10 ? 1 : 0); }; // users in a queue get nothing meanwhile
 const ttftTxt = t => t == null || !isFinite(t) ? '–' : t < 1 ? nf(t * 1000, 0) + ' ms' : nf(t, 1) + ' s';
 // the same interval for the wait; one unit for both ends
 const ttftRange = r => { const v = r.p.rangeTtft; if (!v) return ''; const ms = v[1] < 1, f = x => ms ? nf(x * 1000, 0) : nf(x, x < 10 ? 1 : 0); return `${f(v[0])}–${f(v[1])} ${ms ? 'ms' : 's'}`; };
@@ -305,7 +311,7 @@ const fitTxt = r => r.p.fit === 'ok' ? (r.u > 1 ? `cluster ${r.u} strojů` : 've
 // Users served at once at the full context (more requests wait in a queue)
 const roomFor = r => r.p.room || 0;
 function fitBadge(r) {
-  if (r.api) return '<span class="b ok">API</span>';
+  if (r.api) return r.limit ? `<span class="b off">${r.limit}</span>` : '<span class="b ok">API</span>';
   if (!r.fmtOk) return '<span class="b no">formát nelze</span><div class="sub">zvolte jinou kvantizaci</div>';
   const max = roomFor(r), room = !max ? '' : `<div class="sub">naráz max ${nf(max)} uživ.</div>`;
   return (r.p.fit === 'ok' ? (r.u > 1 ? `<span class="b cl">cluster ${r.u}×</span>` : '<span class="b ok">ano</span>') : r.p.fit === 'queue' ? '<span class="b off">s frontou</span>' : r.p.fit === 'off' ? `<span class="b off">offload ${nf(r.p.off * 100, 0)} %</span>` : '<span class="b no">ne</span>') + room;
@@ -346,7 +352,7 @@ function compute() {
     ['Nejlevnější vlastní', bestOf(OWNED)],
     ['Nejlevnější pronájem', bestOf(RENTED)],
     ['Nejrychlejší vlastní HW', rows.filter(r => fitsVram(r) && geoMatch(r) && OWNED.includes(r.h.group)).sort((a, b) => b.p.tps1 - a.p.tps1 || a.month - b.month)[0]],
-    ['Hostované API', rows.filter(r => r.api && geoMatch(r)).sort((a, b) => a.month - b.month)[0]]
+    ['Hostované API', rows.filter(r => r.api && geoMatch(r)).sort((a, b) => !!a.limit - !!b.limit || a.month - b.month)[0]]
   ].filter(r => r[1]);
   calc = { m, q, s, mem, cs, recs, capped: all.filter(r => (r.api || runs(r)) && !withinCaps(r)).length };
 }
@@ -478,7 +484,7 @@ function draw() {
   drawPayback(); drawPresets(); drawCompare();
   const { recs, cs, s } = calc;
   if (!selHw || !selectedRow()) selHw = recs[0]?.[1].h.id || rows[0]?.h.id;
-  $('recs').innerHTML = recs.map(([k, r]) => `<div class="rec${r.h.id === selHw ? ' sel' : ''}" data-id="${esc(r.h.id)}" tabindex="0" role="button"><div class="k">${k}</div><div class="n">${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}</div><div class="sub">${esc(r.h.sub || '')}</div><div class="p">${kc(r.month)} / měs.</div><div class="sub">${r.api ? 'při zadaném objemu tokenů' : `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, 0)} tok/s</span>${r.p.range1 ? ` (${rangeTxt(r.p.range1)})` : ''} pro 1 uživatele${fast(r) ? '' : `, požadavek ${nf(tpsMin(), 0)}`} · ${fitTxt(r)}`}</div>${r.api ? '' : meter(r.p.tps1)}</div>`).join('') || `<p>${calc.capped ? 'Zadaným cenovým stropům a filtrům nic nevyhovuje.' : 'Model se nevejde na žádný hardware v číselníku.'}</p>`;
+  $('recs').innerHTML = recs.map(([k, r]) => `<div class="rec${r.h.id === selHw ? ' sel' : ''}" data-id="${esc(r.h.id)}" tabindex="0" role="button"><div class="k">${k}</div><div class="n">${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}</div><div class="sub">${esc(r.h.sub || '')}</div><div class="p">${kc(r.month)} / měs.</div><div class="sub">${r.api ? esc(specTxt(r.api)) + (r.limit ? `, <b>${r.limit}</b>` : '') : `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, 0)} tok/s</span>${r.p.range1 ? ` (${rangeTxt(r.p.range1)})` : ''} pro 1 uživatele${fast(r) ? '' : `, požadavek ${nf(tpsMin(), 0)}`} · ${fitTxt(r)}`}</div>${r.api ? '' : meter(r.p.tps1)}</div>`).join('') || `<p>${calc.capped ? 'Zadaným cenovým stropům a filtrům nic nevyhovuje.' : 'Model se nevejde na žádný hardware v číselníku.'}</p>`;
 
   const col = COLS.find(c => c[0] === sortK) || COLS.find(c => c[0] === 'month');
   const shown = rows.filter(r => (!groups.size || groups.has(r.h.group)) && geoMatch(r) && (!$('onlyfit').checked || runs(r)) && (!$('onlyfast').checked || r.api || fast(r)))
@@ -488,7 +494,7 @@ function draw() {
   $('hwt').tBodies[0].innerHTML = shown.map(r => {
     const h = r.h, rr = h.rent && rentRate(cs, h, r.u);
     const cells = [
-      `<b>${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(h.name)}</b><div class="sub">${esc(h.sub || '')}</div>${endTxt(r)}<button type="button" class="lnk" data-cmp="${esc(h.id)}">${inCompare(h.id) ? '✓ v porovnání' : '+ porovnat'}</button>`,
+      `<b>${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(h.name)}</b><div class="sub">${esc(h.sub || '')}</div>${r.api ? `<div class="sub">${esc(specTxt(r.api))}</div>` : ''}${endTxt(r)}<button type="button" class="lnk" data-cmp="${esc(h.id)}">${inCompare(h.id) ? '✓ v porovnání' : '+ porovnat'}</button>`,
       r.api ? '–' : gb(h.mem * r.u * 1e9),
       fitBadge(r),
       usable(r) ? `<span class="sp ${speedCls(r.p.tps1)}">${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)}</span>${meter(r.p.tps1)}${rangeSub(r)}` : '–',
@@ -509,14 +515,63 @@ function draw() {
   renderSw();
 }
 
+// Where the selected machine has its limit: memory decides how many users fit at once (cause), the others wait (effect)
+function drawLimit(r) {
+  const { m, q, s } = calc, box = $('limitBox');
+  box.hidden = r.api || !runs(r);
+  if (box.hidden) return;
+  const at = users => { const x = { ...s, users }; return perf(m, q, x, memory(m, q, x), r.h, r.u); };
+  let limit = r.p.room;
+  const full = at(limit); // the machine may switch between copies and one split model as users are added
+  if (full.active < limit) limit = full.room;
+  const p = at(limit), n = p.copies || 1, each = memory(m, q, { ...s, users: Math.ceil(limit / n) }), slot = each.perSeq + each.stateSeq, slots = Math.floor(limit / n);
+  const W = each.W - (p.tableInRam || 0), has = usableBytes(r.h, r.u, s.wired) / n, extra = has - W - slots * slot, reserve = Math.min(extra, each.overhead), free = Math.max(0, extra - reserve);
+  const people = (k, one, few, many) => `${nf(k)} ${k === 1 ? one : k < 5 ? few : many}`, forUsers = k => people(k, 'uživatele', 'uživatele', 'uživatelů');
+  const where = p.copies ? 'Na jednu kartu' : r.u > 1 ? `Do ${r.u} strojů` : 'Do stroje', off = p.fit === 'off';
+  const cause = off ? `Váhy se do paměti karty nevejdou celé, zbytek je v pomalejší RAM. Místo pak zbývá na KV cache pro ${forUsers(limit)} naráz.`
+    : `${where} (${gb(has)} použitelných) se vejdou váhy modelu a KV cache pro ${forUsers(slots)}, každý zabere ${gb(slot)}.${n > 1 ? ` Na ${n} kartách běží ${n} kopie modelu, naráz tedy obslouží ${forUsers(limit)}.` : ''}`;
+  const wait = s.users - r.p.active;
+  const effect = wait > 0 ? `<b>Zadali jste ${nf(s.users)}, ve frontě tedy čeká ${nf(wait)}.</b> Když se zeptají všichni naráz, poslední začne dostávat odpověď asi za ${ttftTxt(r.p.ttftMax)}.`
+    : `Zadali jste ${nf(s.users)}, ${limit > s.users ? `zbývá tedy místo ještě pro ${forUsers(limit - s.users)}` : 'stroj je tedy právě na limitu a každý další by čekal'}.`;
+  const other = wait > 0 && r.p.tpsWhole ? ` Jeden model rozdělený mezi karty by obsloužil všechny naráz, ale celkem jen rychlostí ${nf(r.p.tpsWhole, 0)} místo ${nf(r.p.tpsAgg, 0)} tok/s.` : r.p.room > limit ? ` Jeden model rozdělený mezi karty by jich pojal až ${nf(r.p.room)}, při plném vytížení je ale celkem pomalejší.` : '';
+  const more = off ? '' : ' Limit zvýší kratší kontext, úspornější KV cache nebo kvantizace, případně víc paměti.';
+  $('limitTxt').innerHTML = `${cause} ${effect}${other}${more}`;
+  const part = (v, color, name) => v > 0 ? `<span style="width:${(v / has * 100).toFixed(2)}%;background:${color}" title="${name} ${gb(v)}"></span>` : '';
+  $('limitBar').hidden = $('limitKeys').hidden = off;
+  $('limitBar').innerHTML = part(W, 'var(--w)', 'Váhy') + part(reserve, 'var(--ov)', 'Rezerva runtime') + (slots <= 16 ? Array(slots).fill(part(slot, 'var(--kv)', 'KV cache jednoho uživatele')).join('') : part(slots * slot, 'var(--kv)', 'KV cache'));
+  $('limitKeys').innerHTML = [['var(--w)', `Váhy ${gb(W)}`], ['var(--ov)', `Rezerva runtime ${gb(reserve)}`], ['var(--kv)', `KV cache ${nf(slots)}× ${gb(slot)}`], ['var(--line)', `Volno ${gb(free)}`]].map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('');
+  // the same loads in both charts: up to well behind the limit
+  const last = Math.max(Math.ceil(limit * 1.6), Math.ceil(s.users * 1.15), limit + 3), step = Math.max(1, Math.ceil(last / 60));
+  const xs = [...new Set([1, ...Array.from({ length: Math.floor(last / step) }, (_, i) => (i + 1) * step), limit, limit + 1, s.users, last])].sort((a, b) => a - b), ps = xs.map(at);
+  const speed = ps.map(x => x.tpsAgg / x.active), waits = ps.map(x => x.ttftMax);
+  $('limitCharts').innerHTML = miniChart('Rychlost pro obsluhovaného uživatele (tok/s)', xs, speed, limit, v => nf(v, v < 10 ? 1 : 0)) + miniChart('Nejdelší čekání na 1. token při náporu (s)', xs, waits, limit, v => nf(v, v < 10 ? 1 : 0));
+  const few = [...new Set([1, Math.ceil(limit / 2), limit, limit + 1, s.users, last])].sort((a, b) => a - b);
+  $('limitTable').innerHTML = '<thead><tr><th class="r">Uživatelé</th><th class="r">Obsloužených naráz</th><th class="r">tok/s celkem</th><th class="r">tok/s na obsluhovaného</th><th class="r">Nejdelší čekání</th></tr></thead><tbody>' +
+    few.map(u => { const x = ps[xs.indexOf(u)] || at(u); return `<tr><td class="r">${nf(u)}</td><td class="r">${nf(x.active)}</td><td class="r">${nf(x.tpsAgg, 0)}</td><td class="r">${nf(x.tpsAgg / x.active, 0)}</td><td class="r">${ttftTxt(x.ttftMax)}</td></tr>`; }).join('') + '</tbody>';
+}
+// One line by the number of users; the part behind the limit is shaded, the dot is the entered load
+function miniChart(title, xs, ys, limit, fmt) {
+  const W = 420, H = 210, M = { l: 48, r: 12, t: 22, b: 38 }, last = xs.at(-1), raw = Math.max(...ys) || 1, unit = 10 ** Math.floor(Math.log10(raw)), top = [1, 2, 2.5, 5, 10].find(k => k * unit >= raw) * unit;
+  const X = u => M.l + (u - 1) / (last - 1) * (W - M.l - M.r), Y = v => H - M.b - v / top * (H - M.t - M.b), me = xs.indexOf(calc.s.users), edge = X(Math.min(last, limit + 0.5)), w = (W - M.l - M.r) / xs.length;
+  return `<figure><figcaption>${title}</figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title} podle počtu uživatelů, hodnoty jsou v tabulce pod grafem">
+    <rect x="${edge}" y="${M.t}" width="${W - M.r - edge}" height="${H - M.t - M.b}" class="queue"/>
+    ${[0, 0.5, 1].map(k => `<line x1="${M.l}" x2="${W - M.r}" y1="${Y(k * top)}" y2="${Y(k * top)}" class="grid"/><text x="${M.l - 6}" y="${Y(k * top) + 4}" text-anchor="end">${k ? fmt(k * top) : 0}</text>`).join('')}
+    <line x1="${edge}" x2="${edge}" y1="${M.t}" y2="${H - M.b}" class="now"/><text x="${edge + (edge > W * 0.7 ? -5 : 5)}" y="${M.t - 8}" text-anchor="${edge > W * 0.7 ? 'end' : 'start'}">limit ${nf(limit)}, dál fronta</text>
+    <path d="${ys.map((v, i) => `${i ? 'L' : 'M'}${X(xs[i]).toFixed(1)} ${Y(v).toFixed(1)}`).join('')}" class="line"/>
+    <circle cx="${X(xs[me])}" cy="${Y(ys[me])}" r="5" class="me"/>
+    <text x="${M.l}" y="${H - M.b + 16}">1</text><text x="${W - M.r}" y="${H - M.b + 16}" text-anchor="end">${nf(last)}</text><text x="${(W + M.l) / 2}" y="${H - 6}" text-anchor="middle">souběžní uživatelé (bod = vaše zátěž, ${nf(calc.s.users)})</text>
+    ${xs.map((u, i) => `<rect x="${X(u) - w / 2}" y="${M.t}" width="${w}" height="${H - M.t - M.b}" fill="transparent"><title>${nf(u)} uživ.: ${fmt(ys[i])}</title></rect>`).join('')}</svg></figure>`;
+}
+
 // Software
 const repoOf = tag => { const v = model.entry.r?.[tag]?.repo; return typeof v === 'string' && HF_ID.test(v) ? v : null; };
 function renderSw() {
   const r = selectedRow();
-  if (!r) { $('req').innerHTML = ''; $('cmds').innerHTML = ''; return; }
+  if (!r) { $('limitBox').hidden = true; $('req').innerHTML = ''; $('cmds').innerHTML = ''; return; }
   const { m, q, s, mem } = calc, h = r.h, id = MODEL_ID.test(model.entry.id) ? model.entry.id : '<model>', name = id.split('/').pop(); // goes into shell commands
   const req = [], cmds = [];
-  const slots = r.p.copies ? Math.ceil(s.users / r.p.copies) : r.p.active || s.users; // users one server instance handles at once
+  drawLimit(r);
+  const slots = r.p.copies ? Math.ceil(r.p.active / r.p.copies) : r.p.active || s.users; // users one server instance handles at once
   const gb10 = r.u > 1 && h.unified && h.vendor === 'nvidia' && q.vllm; // linked GB10 machines split every layer
   const created = model.entry.meta?.created ? new Date(model.entry.meta.created + 'T12:00:00') : null;
   const fresh = created && (Date.now() - created) / 864e5 < 120;
@@ -537,6 +592,7 @@ function renderSw() {
   if (r.api) {
     const a = r.api;
     req.push(...(a.notes || []).map(esc));
+    req.push(`Parametry nasazení: ${esc(specTxt(a))}${a.spec ? ` (<a href="${esc(a.spec.src)}">zdroj</a>)` : ''}.${a.spec?.quant ? '' : ' Kvantizaci poskytovatel nezveřejňuje, kvalita se proto může lišit od původních vah.'}`);
     if (a.end) req.push(`Konec modelu poskytovatel oznamuje: ${esc(a.end.txt)} (<a href="${esc(a.end.src)}">zdroj</a>, stav k ${esc(csDate(a.end.read))}). Mějte vyzkoušený náhradní model.`);
     if (a.endpoint) cmds.push(['curl', `curl ${a.endpoint}/chat/completions \\\n  -H "Authorization: Bearer $API_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model": "…", "messages": [{"role": "user", "content": "Ahoj"}]}'`]);
     if (a.endpoint) cmds.push(['Python (OpenAI SDK)', `from openai import OpenAI\nclient = OpenAI(base_url="${a.endpoint}", api_key="…")\nr = client.chat.completions.create(model="…", messages=[{"role": "user", "content": "Ahoj"}])`]);
@@ -586,7 +642,7 @@ function renderSw() {
     if (m.vision) req.push('Model zpracuje i obrázky: v llama.cpp je potřeba soubor <code>mmproj</code>, ve vLLM <code>--limit-mm-per-prompt</code>.');
     if (gb10) req.push(`${r.u} stroje spojené přes ConnectX-7, vLLM s Ray rozdělí každou vrstvu mezi všechny (<code>--tensor-parallel-size ${r.u}</code>). S llama.cpp se sečte jen paměť, rychlost neporoste.`);
     else if (r.u > 1) req.push(`Víc strojů (${r.u}): síť 200–400 Gb/s s RDMA (InfiniBand/RoCE, na GCP GPUDirect), vLLM s Ray nebo SGLang multi-node.`);
-    else if (r.p.copies) req.push(`Model se vejde na jednu kartu: spusťte na každé z ${h.n} GPU samostatnou kopii (<code>${r.p.engine !== 'vllm' ? '--device ' + gpu0 : h.rocm ? '-e HIP_VISIBLE_DEVICES=0' : '--gpus device=0'}</code>, pro další kartu 1 místo 0 atd., a jiný port) a před ně dejte load balancer (nginx, LiteLLM). Víc uživatelů tak obslouží rychleji než model rozdělený mezi karty.`);
+    else if (r.p.copies) req.push(`Model se vejde na jednu kartu: spusťte na každé z ${h.n} GPU samostatnou kopii (<code>${r.p.engine !== 'vllm' ? '--device ' + gpu0 : h.rocm ? '-e HIP_VISIBLE_DEVICES=0' : '--gpus device=0'}</code>, pro další kartu 1 místo 0 atd., a jiný port) a před ně dejte load balancer (nginx, LiteLLM). Víc uživatelů tak obslouží rychleji než model rozdělený mezi karty.${r.p.fit === 'queue' ? ' Balancer musí umět požadavky nad limit podržet ve frontě.' : ''}`);
     else if (h.n > 1) req.push(r.p.engine === 'vllm' ? `Tensor parallel přes ${h.n} GPU (<code>--tensor-parallel-size ${h.n}</code>).${h.link === 'pcie' ? ' Karty jsou propojené jen přes PCIe, zrychlení při více uživatelích je proto malé.' : ''}` : `llama.cpp rozdělí vrstvy mezi ${h.n} GPU: sečte se paměť, rychlost zůstane na úrovni jedné karty.`);
     req.push(disk);
     if (q.vllm && r.p.fit !== 'off') {
@@ -1026,7 +1082,7 @@ function cmpRow(c, cs) {
   if (!e || !q) return null;
   if (!cmpModels.has(e)) cmpModels.set(e, modelFromEntry(e));
   const m = cmpModels.get(e);
-  if (c.hw.startsWith('api-')) { const a = HW.api.find(a => a.model === e.id && c.hw === 'api-' + a.provider + '-' + a.name); return a ? { c, e, m, q, ...apiRow(a, cs) } : null; }
+  if (c.hw.startsWith('api-')) { const a = HW.api.find(a => a.model === e.id && c.hw === 'api-' + a.provider + '-' + a.name); return a ? { c, e, m, q, ...apiRow(a, cs, scen()) } : null; }
   const h = HW.hw.find(h => h.id === c.hw); if (!h) return null;
   const s = kvScen(q, scen()), mem = memory(m, q, s);
   return { c, e, m, q, mem, ...hwRow(h, m, q, s, mem, cs, false) };
@@ -1041,6 +1097,7 @@ function drawCompare() {
   // label, value for picking the best one (1 = higher is better, -1 = lower), cell
   const R = [
     ['Vejde se?', null, 0, fitBadge],
+    ['Kvantizace', null, 0, r => r.api ? esc(r.api.spec?.quant || 'neuvedena') : `${esc(r.q.name)}<div class="sub">${nf(r.mem.W * 8 / r.m.total, 1)} bitu na parametr</div>`],
     ['Paměť', null, 0, r => r.api ? '–' : `${gb(r.mem.need)}<div class="sub">z ${gb(usableBytes(r.h, r.u, $('wired').checked))} použitelných</div>`],
     ['Rychlost pro 1 uživatele', run(r => r.p.tps1), 1, r => usable(r) ? `${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)} tok/s${meter(r.p.tps1)}${rangeSub(r)}` : '–'],
     ['Propustnost celkem', run(r => r.p.tpsAgg), 1, r => usable(r) ? `${nf(r.p.tpsAgg, 0)} tok/s${s.users > 1 ? `<div class="sub">${perUserTxt(r)} na uživ.</div>` : ''}` : '–'],
@@ -1051,7 +1108,8 @@ function drawCompare() {
     ['Kč / 1M tokenů', r => r.api || runs(r) ? r.per1M : null, -1, r => r.per1M == null ? '–' : kc(r.per1M)],
     ...benchDefs().map(b => [b.name, r => bval(r.e, b.key), 1, r => { const v = bval(r.e, b.key); return v == null ? '–' : nf(v, b.dec ?? 1); }]),
     ['Test kvantizace', r => testOf(r)?.avg ?? null, 1, r => testCell(testOf(r))],
-    ['Max. kontext modelu', null, 0, r => `${nf(r.m.maxCtx / 1024)}k${r.m.maxCtx < s.ctx ? '<div class="sub">méně než zadaná zátěž</div>' : ''}`],
+    ['Max. kontext', null, 0, r => { const v = r.api?.spec?.ctx ?? r.m.maxCtx; return `${tokTxt(v)}${v < s.ctx * 0.95 ? '<div class="sub">méně než zadaná zátěž</div>' : ''}${r.api && !r.api.spec?.ctx ? '<div class="sub">podle modelu, poskytovatel ho neuvádí</div>' : ''}`; }],
+    ...(list.some(r => r.api) ? [['Nejdelší odpověď', null, 0, r => r.api ? (r.api.spec?.out ? tokTxt(r.api.spec.out) : 'neuvedena') : 'jen podle kontextu']] : []),
     ['Licence modelu', null, 0, r => esc(r.e.meta?.license || 'neuvedena')]
   ];
   $('cmpt').style.setProperty('--n', n); // equally wide columns, scrolling sideways when they do not fit

@@ -65,7 +65,10 @@ button.lnk:hover{color:var(--ink)}
 #cmpt td.best{color:var(--ok);font-weight:800}
 #cmpBar{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:6;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-weight:700;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 #costBox{margin-top:22px;--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888)}
-#costBox[hidden]{display:none}
+#costBox[hidden],#limitBox[hidden],.bar[hidden],.keys[hidden]{display:none}
+#limitBox{margin:0 0 26px}#limitBar{max-width:760px}#limitBar span+span{box-shadow:inset 2px 0 var(--bg)}#limitCharts{margin:18px 0 10px}
+#limitCharts figure{margin:0}#limitCharts figcaption{font-weight:700;font-size:14px}#limitCharts svg{display:block;width:100%;max-width:560px;height:auto}#limitCharts text{font-size:12px;fill:var(--mute)}
+#limitCharts .grid{stroke:var(--line)}#limitCharts .now{stroke:var(--mute);stroke-dasharray:4 4}#limitCharts .queue{fill:var(--line);opacity:.45}#limitCharts .line{fill:none;stroke:light-dark(#257de0,#338ced);stroke-width:2;stroke-linejoin:round}#limitCharts .me{fill:light-dark(#257de0,#338ced);stroke:var(--bg);stroke-width:2}
 #costChart{position:relative;margin:10px 0}
 #costChart svg{display:block;max-width:100%;touch-action:pan-y}
 #costChart svg:focus-visible{outline:3px solid var(--y);outline-offset:2px}
@@ -352,6 +355,14 @@ code{overflow-wrap:anywhere;font-size:.92em}
 <div class="wrap">
   <h2 id="swTitle">Software</h2>
   <p class="lead" id="swLead"></p>
+  <div id="limitBox" hidden>
+    <h3>Kolik uživatelů unese naráz</h3>
+    <p id="limitTxt"></p>
+    <div class="bar" id="limitBar"></div>
+    <div class="keys" id="limitKeys"></div>
+    <div class="two" id="limitCharts"></div>
+    <details class="cust"><summary>Hodnoty v tabulce</summary><div class="scroll"><table id="limitTable"></table></div></details>
+  </div>
   <div class="two">
     <div><h3>Požadavky</h3><ul class="req" id="req"></ul></div>
     <div id="cmds"></div>
@@ -384,7 +395,7 @@ code{overflow-wrap:anywhere;font-size:.92em}
       <ul class="req">
         <li><b>Generování</b>: čas kroku = čtené váhy ÷ (propustnost × účinnost) + za každého uživatele (KV cache ÷ propustnost + výpočet attention + výpočet vah) + režie na vrstvu. U MoE se čtou jen aktivní experti, s více uživateli podíl dotčených expertů roste. Počítá se s kontextem zaplněným z poloviny.</li>
         <li><b>Víc uživatelů</b>: kalibrace je zvlášť pro vLLM, SGLang a TensorRT-LLM (FP8, NVFP4, AWQ, BF16 na samostatných GPU) a pro llama.cpp a MLX (GGUF, Mac, DGX Spark, Strix Halo). Trvalá propustnost zahrnuje i čas, který server stráví prompty ostatních uživatelů. Kolik uživatelů se obslouží naráz, určuje paměť pro KV cache, další čekají ve frontě. Takový stroj má v tabulce označení „s frontou“ a čekání se započítává do náporu.</li>
-        <li><b>Víc GPU</b>: model rozdělený mezi karty ztrácí čas synchronizací, přes PCIe výrazně víc než přes NVLink. Když se model vejde na jednu kartu a je to rychlejší, počítá se samostatná kopie na každé z nich.</li>
+        <li><b>Víc GPU</b>: model rozdělený mezi karty ztrácí čas synchronizací, přes PCIe výrazně víc než přes NVLink. Když se model vejde na jednu kartu a je to celkem rychlejší, počítá se samostatná kopie na každé z nich. Uživatelé nad kapacitu kopií čekají ve frontě, dokud by rozdělený model nebyl celkem rychlejší.</li>
         <li><b>Čas do 1. tokenu</b> = délka promptu × (2 × aktivní parametry ÷ efektivní výkon + výpočet attention, který roste s délkou promptu). U MoE je zpracování promptu méně efektivní než u dense modelů. Všechny účinnosti jsou kalibrované na publikovaných měřeních, zvlášť pro každý typ hardwaru a softwaru. Pole Prompt z cache zkrátí zpracování o část, kterou server už zná (historie chatu, systémový prompt, agenti).</li>
         <li><b>Offload</b> (llama.cpp <code>--n-cpu-moe</code>): část vah v systémové RAM se čte rychlostí RAM.</li>
         <li><b>Cluster</b>: když se model nevejde na jeden stroj, kalkulačka zkusí 2–4 stejné. Paměť se sčítá. Počítače s NVIDIA GB10 a formáty pro vLLM se zrychlí (dva asi 1,7×, čtyři asi 2,8×), ostatní si vrstvy předávají postupně a běží asi o 20 % pomaleji než jeden stroj.</li>

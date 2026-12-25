@@ -312,13 +312,20 @@ function perfAll(m, q, s, mem, hw, units) {
   const whole = perfSplit(m, q, s, mem, hw, units), n = hw.n || 1;
   // A model that fits on one GPU is better served by an independent copy on each of them (users divided among the copies)
   if (n < 2 || units > 1 || hw.kind !== 'gpu' || s.engine) return whole;
-  const each = { ...s, users: Math.ceil(s.users / n) }, one = { ...hw, n: 1, mem: hw.mem / n, bw: hw.bw / n, tf: hw.tf / n, ram: 0 };
-  const copy = perfSplit(m, q, each, memory(m, q, each), one);
-  if (copy.fit !== 'ok') return whole;
-  const tpsAgg = copy.tpsAgg / each.users * s.users; // of the entered users; with fewer users than GPUs some copies wait
-  // equally fast (llama.cpp with one user): the copies are better, they can also take further requests
-  return tpsAgg > whole.tpsAgg * (1 - 1e-9) || whole.fit !== 'ok' ? { ...copy, tpsAgg, tpsGen: copy.tpsGen / each.users * s.users, copies: n, tpsFull: copy.tpsGen * n, room: copy.room * n, rangeAgg: copy.rangeAgg?.map(x => x / each.users * s.users) } : whole;
+  const one = { ...hw, n: 1, mem: hw.mem / n, bw: hw.bw / n, tf: hw.tf / n, ram: 0 };
+  const card = users => { const each = { ...s, users }; return perfSplit(m, q, each, memory(m, q, each), one); };
+  const few = Math.floor(s.users / n), extra = s.users - few * n; // `extra` cards have one user more than the others
+  const copy = card(Math.ceil(s.users / n));
+  if (copy.fit === 'no') return whole;
+  const rest = extra && few ? card(few) : null, sum = k => (extra || n) * copy[k] + (rest ? (n - extra) * rest[k] : 0);
+  const tpsAgg = sum('tpsAgg');
+  // The higher total speed decides, also when some users have to wait for a free place: the queue then moves faster than everybody would
+  // together on the split model. Equally fast (llama.cpp with one user): the copies are better, they can also take further requests.
+  if ((whole.fit === 'ok' || whole.fit === 'queue') && tpsAgg < whole.tpsAgg * (1 - 1e-9)) return whole;
+  return { ...copy, tpsAgg, tpsGen: sum('tpsGen'), active: sum('active'), copies: n, tpsWhole: whole.fit === 'ok' ? whole.tpsAgg : 0, tpsFull: copy.tpsGen * n, room: copy.room * n, rangeAgg: copy.rangeAgg?.map(x => x * tpsAgg / copy.tpsAgg) };
 }
+// Everybody can be served at once, if need be by one model split across the GPUs instead of the faster copies with a queue
+const holdsAll = p => p.fit === 'ok' || p.tpsWhole > 0;
 // One model instance over all GPUs of the machine
 function perfSplit(m, q, s, mem, hw, units = 1) {
   const usable = usableBytes(hw, units, s.wired);
@@ -392,7 +399,7 @@ function pickUnits(m, q, s, mem, h, max = h.maxUnits || 1, allowed = () => true)
   for (let u = 1; u <= max; u++) {
     if (u > 1 && !allowed(u)) break;
     const p = perf(m, q, s, mem, h, u);
-    if (p.fit === 'ok') return { h, u, p };
+    if (holdsAll(p)) return { h, u, p };
     if (u === 1 || (best.p.fit === 'no' || best.u > 1) && p.fit === 'queue' && p.active > (best.p.fit === 'no' ? 0 : best.p.active)) best = { h, u, p };
   }
   return best;
@@ -413,8 +420,8 @@ function bestQuant(m, s, h, target, max = h.maxUnits || 1) {
   const good = r => r.mem.W * 8 / m.total >= 4, by = f => (a, b) => f(b) - f(a);
   const pick = (test, f) => all.filter(test).sort(by(f))[0];
   const size = r => r.mem.W, speed = r => r.p.tps1;
-  return pick(r => r.p.fit === 'ok' && good(r) && speed(r) >= target, size) || pick(r => r.p.fit === 'ok' && good(r), speed)
-    || pick(r => r.p.fit === 'queue' && good(r), r => r.p.active) || pick(r => r.p.fit === 'ok', size)
+  return pick(r => holdsAll(r.p) && good(r) && speed(r) >= target, size) || pick(r => holdsAll(r.p) && good(r), speed)
+    || pick(r => r.p.fit === 'queue' && good(r), r => r.p.active) || pick(r => holdsAll(r.p), size)
     || pick(r => r.p.fit === 'queue', r => r.p.active) || pick(good, speed) || pick(() => true, size) || null;
 }
 
@@ -465,4 +472,4 @@ function cheaperSpans(a, b) {
   return spans;
 }
 
-if (typeof module !== 'undefined') module.exports = { fmtSupported, kvScen, pickUnits, quantChoices, bestQuant, trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, attnFlops, maxUsers, engineOf, specBoost, CAL, setCal, hwClass, netKc, busyShare, monthly, apiPrice, costPer1M, machinesFor, costAt, cheaperSpans };
+if (typeof module !== 'undefined') module.exports = { fmtSupported, kvScen, pickUnits, quantChoices, bestQuant, trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, attnFlops, maxUsers, holdsAll, engineOf, specBoost, CAL, setCal, hwClass, netKc, busyShare, monthly, apiPrice, costPer1M, machinesFor, costAt, cheaperSpans };
