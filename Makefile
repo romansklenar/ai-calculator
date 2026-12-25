@@ -6,7 +6,7 @@ RUN  := $(if $(MISE),mise exec --,)
 PY   ?= $(RUN) python3
 NODE ?= $(RUN) node
 
-.PHONY: help weekly refresh clean-problems data models repos meta bench rates prices build calibrate check publish
+.PHONY: help weekly refresh clean-problems data models repos meta bench rates prices build calibrate check screenshots publish
 
 # claude.ai artifact the site is published to
 ARTIFACT ?= 1d8f8528-a307-4d42-8242-3834d33e812f
@@ -25,6 +25,7 @@ help:
 	@echo "make build      data/ -> site/catalog.json, site/hardware.json"
 	@echo "make calibrate  speed calibration against benchmarks -> data/calibration.json, site/benchmarks.json"
 	@echo "make check      syntax check of scripts and site + tests of the compute engine"
+	@echo "make screenshots  docs/screenshot-*.jpg from the current site/ (needs Google Chrome)"
 	@echo "make publish    upload site/ to the claude.ai artifact (via Claude Code CLI)"
 
 weekly: refresh check publish
@@ -75,9 +76,13 @@ check:
 	$(NODE) --check scripts/build.js
 	$(NODE) --check scripts/calibrate.js
 	$(NODE) --check scripts/check_model.js
+	$(NODE) --check scripts/screenshots.js
 	$(PY) -m py_compile scripts/common.py scripts/fetch_models.py scripts/fetch_repos.py scripts/fetch_meta.py scripts/fetch_bench.py scripts/fetch_rates.py scripts/fetch_prices.py scripts/fetch_openrouter.py scripts/airtable.py scripts/measure_prompts.py
 	$(NODE) --test tests/*.test.js
 	@rm -rf scripts/__pycache__
+
+screenshots:
+	$(NODE) scripts/screenshots.js
 
 # Publish via Claude Code in non-interactive mode. Restrictions: --restricted (no code-running tools,
 # no user settings), --tools "" (no built-in tools), only 2 artifact tools allowed,

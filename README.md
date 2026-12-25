@@ -6,7 +6,7 @@ Pick a model from Hugging Face, set the quantization, context length, number of 
 
 **Live:** https://ai-kalkulacka.romansklenar.cz/ · The UI is in Czech, prices are in CZK (converted at Czech National Bank rates).
 
-![Calculation for Qwen4-35B-A3B: 38 GB of memory, breakdown of weights and KV cache, and the cheapest owned, rented and hosted options](docs/screenshot-calculation.jpg)
+![Calculation for Qwen4-35B-A3B: required memory with a breakdown of weights and KV cache, and the cheapest owned, rented and hosted options](docs/screenshot-calculation.jpg)
 
 ## Features
 
@@ -24,9 +24,13 @@ Pick a model from Hugging Face, set the quantization, context length, number of 
 - **Monthly cost and cost per million tokens,** including amortization, electricity, utilization and VAT settings.
 - **Software requirements and commands** for the selected machine: vLLM / SGLang on NVIDIA and AMD ROCm, llama.cpp with MoE offload, MLX and Ollama on Mac, vLLM on TPU and Inferentia, with links to the actual quantized repositories.
 
-| Hardware comparison | Model selection |
+| Hardware and prices | Model selection |
 |---|---|
-| ![Hardware table with speed meters, monthly cost and cost per million tokens](docs/screenshot-hardware.jpg) | ![Model table sorted by the Epoch Capabilities Index with capability tags](docs/screenshot-models.jpg) |
+| ![Hardware table with speed meters and intervals, time to the first token, monthly cost and cost per million tokens](docs/screenshot-hardware.jpg) | ![Model table sorted by the Epoch Capabilities Index with capability tags and memory needs](docs/screenshot-models.jpg) |
+
+| Side-by-side comparison | Monthly cost by volume |
+|---|---|
+| ![Four combinations of a model with a hosted API, a Mac mini, a DGX Spark and a rented server](docs/screenshot-comparison.jpg) | ![Logarithmic chart of the monthly cost of an owned machine, a rental and an API by requests per day](docs/screenshot-costs.jpg) |
 
 ## How it works
 
@@ -65,6 +69,7 @@ make refresh    # fetch models, quantizations, benchmarks, rates and prices, bui
 make build      # build site/ from data/ (needs data/cfg, which is not in git: run make models first)
 make prices     # fetch models, then hardware, cloud and hosted API prices
 make check      # syntax check and engine tests
+make screenshots  # retake docs/screenshot-*.jpg from the current site/ (needs Google Chrome)
 python3 -m http.server -d site 8000   # local preview at http://localhost:8000
 ```
 
