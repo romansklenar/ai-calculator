@@ -1,0 +1,227 @@
+{
+ "Qwen/Qwen3.6-27B": [
+  {
+   "bits": 8,
+   "quant": "UD-Q8_K_XL",
+   "engine": "llama.cpp",
+   "pass1": 12,
+   "pass": 14,
+   "total": 19,
+   "date": "2026-08-07"
+  }
+ ],
+ "Qwen/Qwen3.8-27B": [
+  {
+   "bits": 4,
+   "quant": "UD-Q4_K_XL",
+   "engine": "llama.cpp",
+   "pass1": 15,
+   "pass": 18,
+   "total": 19,
+   "date": "2026-08-15"
+  },
+  {
+   "bits": 4,
+   "quant": "Q4_0_ROCMFP4_STRIX",
+   "engine": "llama.cpp",
+   "pass1": 15,
+   "pass": 16,
+   "total": 19,
+   "date": "2026-08-21"
+  },
+  {
+   "bits": 4,
+   "quant": "Q4_0_ROCMI4",
+   "engine": "llama.cpp",
+   "pass1": 16,
+   "pass": 17,
+   "total": 19,
+   "date": "2026-08-25"
+  }
+ ],
+ "Qwen/Qwen3.8-Flash-Next": [
+  {
+   "bits": 4,
+   "quant": "W4B",
+   "engine": "halogen-flash-server",
+   "pass1": 18,
+   "pass": 19,
+   "total": 19,
+   "date": "2026-09-05"
+  },
+  {
+   "bits": 4,
+   "quant": "UD-IQ4_XS",
+   "engine": "EngramHalo",
+   "pass1": 16,
+   "pass": 16,
+   "total": 19,
+   "date": "2026-09-05"
+  },
+  {
+   "bits": 4,
+   "quant": "UD-Q4_K_XL",
+   "engine": "Gufo",
+   "pass1": 19,
+   "pass": 19,
+   "total": 19,
+   "date": "2026-09-26"
+  },
+  {
+   "bits": 4,
+   "quant": "FP8-IQ4R",
+   "engine": "Radiance",
+   "pass1": 18,
+   "pass": 19,
+   "total": 19,
+   "date": "2026-11-04"
+  },
+  {
+   "bits": 2,
+   "quant": "UD-Q2_K_XL",
+   "engine": "llama.cpp",
+   "pass1": 17,
+   "pass": 17,
+   "total": 19,
+   "date": "2026-09-06"
+  }
+ ],
+ "Qwen/Qwen4-35B-A3B": [
+  {
+   "bits": 4,
+   "quant": "UD-Q4_K_XL",
+   "engine": "Gufo",
+   "pass1": 19,
+   "pass": 19,
+   "total": 19,
+   "date": "2026-12-05"
+  },
+  {
+   "bits": 4,
+   "quant": "HT4 + 8-bit Engram",
+   "engine": "Halogen",
+   "pass1": 17,
+   "pass": 18,
+   "total": 19,
+   "date": "2026-12-09"
+  }
+ ],
+ "deepseek-ai/DeepSeek-V4-Flash-0731": [
+  {
+   "bits": 4,
+   "quant": "MXFP4",
+   "engine": "DwarfStar",
+   "pass1": 15,
+   "pass": 19,
+   "total": 19,
+   "date": "2026-08-23"
+  },
+  {
+   "bits": 3,
+   "quant": "UD-IQ3_XXS",
+   "engine": "llama.cpp",
+   "pass1": 17,
+   "pass": 17,
+   "total": 19,
+   "date": "2026-08-06"
+  },
+  {
+   "bits": 2,
+   "quant": "IQ2XXS-w2Q2K-AProjQ8-SExpQ8-OutQ8",
+   "engine": "DwarfStar",
+   "pass1": 17,
+   "pass": 18,
+   "total": 19,
+   "date": "2026-08-30"
+  },
+  {
+   "bits": 2,
+   "quant": "IQ2XXS-w2Q2K-AProjQ8-SExpQ8-OutQ8",
+   "engine": "DwarfStar",
+   "pass1": 18,
+   "pass": 18,
+   "total": 19,
+   "date": "2026-09-07"
+  },
+  {
+   "bits": 2,
+   "quant": "UD-IQ2_XXS",
+   "engine": "llama.cpp",
+   "pass1": 18,
+   "pass": 18,
+   "total": 19,
+   "date": "2026-09-08"
+  },
+  {
+   "bits": 2,
+   "quant": "IQ2XXS-w2Q2K-AProjQ8-SExpQ8-OutQ8",
+   "engine": "Gufo",
+   "pass1": 15,
+   "pass": 18,
+   "total": 19,
+   "date": "2026-09-27"
+  },
+  {
+   "bits": 2,
+   "quant": "2.875bpw",
+   "engine": "Affinity",
+   "pass1": 18,
+   "pass": 18,
+   "total": 19,
+   "date": "2026-11-05"
+  }
+ ],
+ "deepseek-ai/DeepSeek-V4.1-Flash": [
+  {
+   "bits": 2,
+   "quant": "Q2",
+   "engine": "DwarfStar",
+   "pass1": 18,
+   "pass": 19,
+   "total": 19,
+   "date": "2026-09-17"
+  },
+  {
+   "bits": 2,
+   "quant": "Q2",
+   "engine": "DwarfStar",
+   "pass1": 16,
+   "pass": 18,
+   "total": 19,
+   "date": "2026-09-23"
+  }
+ ],
+ "deepseek-ai/DeepSeek-V4.1-Flash-1214": [
+  {
+   "bits": 2,
+   "quant": "UD-IQ2_XXS+Q5_K-Engram",
+   "engine": "gufo",
+   "pass1": 18,
+   "pass": 19,
+   "total": 19,
+   "date": "2026-12-22"
+  }
+ ],
+ "meta-models/Muse-Glimmer-30B": [
+  {
+   "bits": 4,
+   "quant": "UD-Q4_K_XL",
+   "engine": "llama.cpp",
+   "pass1": 11,
+   "pass": 14,
+   "total": 19,
+   "date": "2026-08-11"
+  }
+ ],
+ "mistralai/NemoChonk-Flash-422B-A24B-Preview": [
+  {
+   "bits": 2,
+   "quant": "Q8_0-Q2_K",
+   "engine": "DwarfStar",
+   "pass1": 16,
+   "pass": 18,
+   "total": 19,
+   "date": "2026-12-22"
+  }
+ ]
+}

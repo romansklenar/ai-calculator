@@ -19,7 +19,7 @@ help:
 	@echo "make models     50 most popular HF models + scripts/curated.txt -> data/cfg/"
 	@echo "make repos      quantized repositories and file sizes -> data/repos.json"
 	@echo "make meta       HF evalResults and capabilities from chat templates -> data/meta.json"
-	@echo "make bench      Epoch Capabilities Index and LMArena Elo -> data/bench_ext.json"
+	@echo "make bench      Epoch Capabilities Index, LMArena Elo -> data/bench_ext.json, tests of quantized models -> data/quality.json"
 	@echo "make rates      CNB exchange rates -> data/rates.json"
 	@echo "make prices     hardware, cloud and hosted model prices -> data/prices.json"
 	@echo "make build      data/ -> site/catalog.json, site/hardware.json"
@@ -53,6 +53,7 @@ meta: models
 
 bench: models
 	$(PY) scripts/fetch_bench.py
+	$(PY) scripts/fetch_quality.py
 
 rates:
 	$(PY) scripts/fetch_rates.py
@@ -77,7 +78,7 @@ check:
 	$(NODE) --check scripts/calibrate.js
 	$(NODE) --check scripts/check_model.js
 	$(NODE) --check scripts/screenshots.js
-	$(PY) -m py_compile scripts/common.py scripts/fetch_models.py scripts/fetch_repos.py scripts/fetch_meta.py scripts/fetch_bench.py scripts/fetch_rates.py scripts/fetch_prices.py scripts/fetch_openrouter.py scripts/airtable.py scripts/measure_prompts.py
+	$(PY) -m py_compile scripts/common.py scripts/fetch_models.py scripts/fetch_repos.py scripts/fetch_meta.py scripts/fetch_bench.py scripts/fetch_quality.py scripts/fetch_rates.py scripts/fetch_prices.py scripts/fetch_openrouter.py scripts/airtable.py scripts/measure_prompts.py
 	$(NODE) --test tests/*.test.js
 	@rm -rf scripts/__pycache__
 
