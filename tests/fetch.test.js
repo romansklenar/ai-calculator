@@ -14,6 +14,14 @@ print(json.dumps(o.cheapest([offer('${a}', '1e-7'), offer('${b}', '5e-7')])['qua
   for (const low of ['fp4', 'int4', 'mxfp4', 'fp6']) assert.equal(pick(low, 'fp8'), 'fp8', low);
 });
 
+test('OpenRouter: parameters of the ordinary tier, defaults of OpenRouter are not limits of the provider', () => {
+  assert.deepEqual(py(`
+import json, fetch_openrouter as o
+e = lambda tag, q, ctx, out: {'provider_name': 'DeepInfra', 'tag': tag, 'quantization': q, 'context_length': ctx, 'max_completion_tokens': out}
+print(json.dumps([o.direct([e('deepinfra/turbo', 'fp4', 1000, 10), e('deepinfra/fp8/flex', 'fp8', 1000, 10), e('deepinfra/fp8', 'fp8', 262144, 16384)]), o.spec(e('x', 'unknown', 1048576, 943718)), o.spec(e('x', None, 262144, 209715))]))`),
+    [{ DeepInfra: { quant: 'FP8', ctx: 262144, out: 16384 } }, { ctx: 1048576 }, { ctx: 262144 }]);
+});
+
 test('OpenRouter: a failed request keeps the last price with its date and is reported', () => {
   const [saved, reported] = py(`
 import json, os, tempfile, fetch_openrouter as o

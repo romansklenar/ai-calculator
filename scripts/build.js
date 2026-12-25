@@ -79,11 +79,18 @@ for (const a of hw.api) {
 // OpenRouter: rows are generated (scripts/fetch_openrouter.py), not kept in hardware.base.json
 const router = read(D('openrouter.json'), { models: {} });
 for (const [model, rows] of Object.entries(router.models)) for (const r of rows) hw.api.push({
-  provider: 'OpenRouter', model, name: r.region ? 'jen v EU' : 'nejlevnější poskytovatel', via: r.via, pin: r.pin, ...(r.pcache ? { pcache: r.pcache } : {}), pout: r.pout, cur: 'USD',
+  provider: 'OpenRouter', model, name: r.region ? 'jen v EU' : 'nejlevnější poskytovatel', via: r.via, pin: r.pin, ...(r.pcache ? { pcache: r.pcache } : {}), pout: r.pout, cur: 'USD', spec: { quant: r.quant, ctx: r.ctx, out: r.out, src: 'https://openrouter.ai/' + r.slug },
   src: 'https://openrouter.ai/' + r.slug, endpoint: `https://${r.region ? 'eu.' : ''}openrouter.ai/api/v1`, geo: r.region ? ['EU'] : ['?'], asOf: r.date || router.date, auto: true,
   notes: [`Rozcestník mnoha poskytovatelů s jedním API kompatibilním s OpenAI. Cena platí pro ${r.via}: nejlevnější spolehlivou nabídku bez slev, spot a flex režimů. Chcete-li právě ji, zvolte poskytovatele v parametru provider, jinak OpenRouter vybírá sám.`,
     r.region ? 'Směrování jen v EU vyžaduje tarif Business, jeho poplatek 8 % je v ceně započítaný.' : 'V ceně je poplatek 5,5 % za dobití kreditu kartou. Kde se data zpracují, záleží na poskytovateli.']
 });
+// how the provider runs the model: its own documentation (data/api_specs.json, checked by hand), the rest as listed by OpenRouter
+const specs = read(D('api_specs.json'));
+for (const a of hw.api) {
+  if (a.spec) continue;
+  const own = specs.providers[a.provider], doc = own?.models[a.model], listed = router.specs?.[a.model]?.[a.provider];
+  if (doc || listed) a.spec = { ...listed, ...doc, src: doc ? own.src : 'https://openrouter.ai/models' };
+}
 // how long ahead the provider announces the end of a model
 for (const a of hw.api) {
   const r = hw.retire.providers[a.provider];

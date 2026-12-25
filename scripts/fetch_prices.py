@@ -538,6 +538,9 @@ def report_old(covered):
     limit = (datetime.date.today() - datetime.timedelta(days=MAX_AGE_RETIRE)).isoformat()
     if BASE['retire']['read'] < limit:
         problem(f"The notice periods of API providers were last checked on {BASE['retire']['read']}, see 'Checked by hand' in README.md.")
+    specs = json.load(open(os.path.join(DATA, 'api_specs.json')))
+    if specs['read'] < limit:
+        problem(f"The parameters of models at API providers were last checked on {specs['read']}, see 'Checked by hand' in README.md.")
 
 
 def current(h, field, saved):

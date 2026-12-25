@@ -1,0 +1,115 @@
+{
+ "read": "2026-12-25",
+ "providers": {
+  "Hetzner Inference API": {
+   "src": "https://docs.hetzner.com/ai/inference-api/models/models-and-licences",
+   "models": {
+    "zai-org/GLM-5.3-Flash": {"quant": "NVFP4", "ctx": 1048576, "out": 65536},
+    "zai-org/GLM-5.3": {"quant": "NVFP4", "ctx": 1048576, "out": 65536},
+    "Aleph-Alpha/Bienenelfe-1": {"quant": "NVFP4", "ctx": 262144, "out": 65536},
+    "Qwen/Qwen4-35B-A3B": {"quant": "FP8", "ctx": 1048576, "out": 65536}
+   }
+  },
+  "OVHcloud AI Endpoints": {
+   "src": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
+   "models": {
+    "unsloth/Llama-3.3-70B-Instruct": {"quant": "FP8", "ctx": 131072, "out": 131072},
+    "openai/gpt-oss-120b": {"quant": "FP4", "ctx": 131072, "out": 131072},
+    "openai/gpt-oss-20b": {"quant": "FP4", "ctx": 131072, "out": 65536},
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214": {"quant": "FP4", "ctx": 1048576, "out": 262144},
+    "Qwen/Qwen3.5-397B-A17B": {"quant": "FP8", "ctx": 262144, "out": 262144},
+    "Qwen/Qwen3.6-27B": {"quant": "FP8", "ctx": 262144, "out": 262144},
+    "Qwen/Qwen3.8-27B": {"quant": "FP8", "ctx": 262144, "out": 262144},
+    "Qwen/Qwen3.6-35B-A3B": {"quant": "FP4", "ctx": 262144, "out": 65536},
+    "Qwen/Qwen3.5-9B": {"quant": "INT4", "ctx": 262144, "out": 65536},
+    "google/gemma-4-26B-A4B-it": {"quant": "FP4", "ctx": 262144, "out": 65536}
+   }
+  },
+  "IONOS AI Model Hub": {
+   "src": "https://docs.ionos.com/cloud/ai/ai-model-hub/models",
+   "models": {
+    "Qwen/Qwen3.5-9B": {"quant": "FP8", "ctx": 262144},
+    "Qwen/Qwen3.8-27B": {"quant": "INT4", "ctx": 262144},
+    "Qwen/Qwen3.5-397B-A17B": {"quant": "FP8", "ctx": 262144},
+    "openai/gpt-oss-120b": {"quant": "MXFP4", "ctx": 131072},
+    "unsloth/Llama-3.3-70B-Instruct": {"quant": "AWQ INT4", "ctx": 131072}
+   }
+  },
+  "STACKIT AI Model Serving": {
+   "src": "https://docs.stackit.cloud/products/data-and-ai/ai-model-serving/basics/available-shared-models/",
+   "models": {
+    "google/gemma-4-31B-it": {"quant": "16 bitů", "ctx": 262144, "out": 16384},
+    "openai/gpt-oss-120b": {"quant": "MXFP4", "ctx": 131072, "out": 16384},
+    "openai/gpt-oss-20b": {"quant": "MXFP4", "ctx": 131072, "out": 8192},
+    "unsloth/Llama-3.3-70B-Instruct": {"quant": "FP8", "ctx": 131072, "out": 4096},
+    "Qwen/Qwen3.8-27B": {"quant": "16 bitů", "ctx": 262144, "out": 16384}
+   }
+  },
+  "Amazon Bedrock": {
+   "src": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-cards.html",
+   "models": {
+    "Qwen/Qwen3-32B": {"ctx": 32768, "out": 8192},
+    "Qwen/Qwen3-Coder-30B-A3B-Instruct": {"ctx": 262144, "out": 16384},
+    "Qwen/Qwen3-235B-A22B-Instruct-2507": {"ctx": 262144, "out": 8192},
+    "Qwen/Qwen3-Coder-480B-A35B-Instruct": {"ctx": 262144, "out": 16384},
+    "Qwen/Qwen3-Next-80B-A3B-Instruct": {"ctx": 262144, "out": 8192},
+    "openai/gpt-oss-20b": {"ctx": 131072, "out": 16384},
+    "openai/gpt-oss-120b": {"ctx": 131072, "out": 16384},
+    "deepseek-ai/DeepSeek-R1": {"ctx": 131072, "out": 8192},
+    "deepseek-ai/DeepSeek-V3.2": {"ctx": 163840, "out": 8192},
+    "unsloth/Llama-3.3-70B-Instruct": {"ctx": 131072, "out": 4096},
+    "mistralai/Magistral-Small-2509": {"ctx": 131072, "out": 40960},
+    "zai-org/GLM-5.3": {"ctx": 1048576, "out": 131072},
+    "zai-org/GLM-5.4": {"ctx": 1048576, "out": 131072},
+    "moonshotai/Kimi-K3": {"ctx": 1048576},
+    "zai-org/GLM-5": {"ctx": 200000, "out": 131072}
+   }
+  },
+  "Microsoft Foundry": {
+   "src": "https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure",
+   "models": {
+    "deepseek-ai/DeepSeek-V3.2": {"ctx": 128000, "out": 128000},
+    "deepseek-ai/DeepSeek-V4-Flash-0731": {"ctx": 1000000, "out": 384000},
+    "deepseek-ai/DeepSeek-V4-Pro": {"ctx": 1000000, "out": 384000},
+    "openai/gpt-oss-120b": {"ctx": 131072, "out": 131072},
+    "unsloth/Llama-3.3-70B-Instruct": {"ctx": 128000, "out": 8192},
+    "moonshotai/Kimi-K2.6": {"ctx": 262144, "out": 262144},
+    "moonshotai/Kimi-K3.1-Pro": {"ctx": 1000000, "out": 262144}
+   }
+  },
+  "DigitalOcean Serverless Inference": {
+   "src": "https://docs.digitalocean.com/products/inference/details/models/",
+   "models": {
+    "openai/gpt-oss-120b": {"ctx": 128000, "out": 4096},
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214": {"ctx": 1048576},
+    "MiniMaxAI/MiniMax-M3.1-Flash": {"ctx": 1048576, "out": 1048576},
+    "moonshotai/Kimi-K3.1-Pro": {"ctx": 1048576, "out": 1048576},
+    "moonshotai/Kimi-K3": {"ctx": 1048576},
+    "moonshotai/Kimi-K2.6": {"ctx": 262144, "out": 262144},
+    "zai-org/GLM-5.3": {"ctx": 1048576, "out": 1048576},
+    "zai-org/GLM-5.3-Flash": {"ctx": 1048576, "out": 1048576},
+    "zai-org/GLM-5.2": {"ctx": 262144, "out": 262144}
+   }
+  },
+  "Google Vertex AI": {
+   "src": "https://docs.cloud.google.com/gemini/platform/models/maas/use-open-models",
+   "models": {
+    "zai-org/GLM-5.2": {"ctx": 1048576}
+   }
+  },
+  "Fireworks AI": {
+   "src": "https://fireworks.ai/models",
+   "models": {
+    "MiniMaxAI/MiniMax-M3": {"ctx": 512000}
+   }
+  },
+  "Groq": {
+   "src": "https://console.groq.com/docs/models",
+   "models": {
+    "openai/gpt-oss-120b": {"ctx": 131072, "out": 65536},
+    "openai/gpt-oss-20b": {"ctx": 131072, "out": 65536},
+    "Qwen/Qwen3.8-27B": {"ctx": 131072, "out": 16384}
+   }
+  }
+ }
+}
