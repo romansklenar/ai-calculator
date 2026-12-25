@@ -338,7 +338,7 @@ function perfSplit(m, q, s, mem, hw, units = 1) {
   const c = engine === 'vllm' ? V : CAL[hwClass(hw)];
   const moe = m.E > 0 && m.k > 0, split = engine === 'vllm' || hw.kind === 'tpu' || hw.kind === 'npu';
   // vLLM splits every layer across the GPUs (tensor parallel); llama.cpp puts whole layers on them, so they work one after another
-  const amd = engine !== 'vllm' || hw.vendor !== 'amd' ? 1 : isRadeon(hw) ? V.radeon ?? 1 : hw.bw / n >= 7000 ? V.amdNew : moe ? V.amdMoe : 1;
+  const amd = engine !== 'vllm' || hw.vendor !== 'amd' ? 1 : isRadeon(hw) ? V.radeon : hw.bw / n >= 7000 ? V.amdNew : moe ? V.amdMoe : 1;
   const bw = hw.bw * 1e9 * amd / (split ? 1 : n) * clusterSpeed(q, hw, units);
   const tf = (hw.tf || 10) * 1e12 * amd * (split ? V.tpC ** Math.log2(n) : 1 / n) * Math.max(1, clusterSpeed(q, hw, units));
   const cbw = (hw.cpubw || 60) * 1e9 * CAL.cpuEff;

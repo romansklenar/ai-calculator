@@ -86,7 +86,8 @@ function fitGroup(cls, train, P, keys, start) {
 }
 // start = coefficients to begin the search from (held-out fits begin at the full fit, which is close and saves time)
 // Radeon has no separate prompt speeds; its short answers after a prompt tell them only together with the generation
-const fit = (cls, train, start) => cls === 'vllm' || cls === 'radeon' ? fitGroup(cls, train, cls === 'vllm' ? SERVE : { ...GEN, ...PROMPT }, ['tps', 'pp'], start) : (fitGroup(cls, train, PROMPT, ['pp'], start), fitGroup(cls, train, GEN, ['tps'], start));
+const JOINT = { vllm: SERVE, radeon: { ...GEN, ...PROMPT } };
+const fit = (cls, train, start) => JOINT[cls] ? fitGroup(cls, train, JOINT[cls], ['tps', 'pp'], start) : (fitGroup(cls, train, PROMPT, ['pp'], start), fitGroup(cls, train, GEN, ['tps'], start));
 const errors = (cs, key, pred) => cs.filter(c => c[key] && c[pred]).map(c => Math.abs(c[pred][key] / c[key] - 1));
 const mape = (...a) => { const v = errors(...a); return v.length ? Math.round(v.reduce((s, x) => s + x, 0) / v.length * 100) : null; };
 const mdape = (...a) => { const v = errors(...a).sort((a, b) => a - b); return v.length ? Math.round(v[v.length >> 1] * 100) : null; }; // typical error

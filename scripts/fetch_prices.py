@@ -530,7 +530,7 @@ def keep_odd_commitments(old, new):
 
 
 def report_old(covered):
-    """Prices without an automatic source: and notice periods: remind of them instead of letting them age silently."""
+    """Prices without an automatic source and notice periods: remind of them instead of letting them age silently."""
     limit = (datetime.date.today() - datetime.timedelta(days=MAX_AGE)).isoformat()
     old = [x['id'] for x in HW + API if x['id'] not in covered and x.get('asOf', BASE['read']) < limit]
     if old:
