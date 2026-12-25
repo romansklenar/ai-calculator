@@ -524,7 +524,7 @@ function renderSw() {
   if (r.api) {
     const a = r.api;
     req.push(...(a.notes || []).map(esc));
-    if (a.end) req.push(`Konec modelu poskytovatel oznamuje: ${esc(a.end.txt)} (<a href="${esc(a.end.src)}">zdroj</a>, stav k 24. 12. 2026). Mějte vyzkoušený náhradní model.`);
+    if (a.end) req.push(`Konec modelu poskytovatel oznamuje: ${esc(a.end.txt)} (<a href="${esc(a.end.src)}">zdroj</a>, stav k ${esc(csDate(a.end.read))}). Mějte vyzkoušený náhradní model.`);
     if (a.endpoint) cmds.push(['curl', `curl ${a.endpoint}/chat/completions \\\n  -H "Authorization: Bearer $API_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model": "…", "messages": [{"role": "user", "content": "Ahoj"}]}'`]);
     if (a.endpoint) cmds.push(['Python (OpenAI SDK)', `from openai import OpenAI\nclient = OpenAI(base_url="${a.endpoint}", api_key="…")\nr = client.chat.completions.create(model="…", messages=[{"role": "user", "content": "Ahoj"}])`]);
   } else if (h.kind === 'apple') {
@@ -1020,7 +1020,7 @@ function drawCompare() {
     ['Licence modelu', null, 0, r => esc(r.e.meta?.license || 'neuvedena')]
   ];
   $('cmpt').style.setProperty('--n', n); // equally wide columns, scrolling sideways when they do not fit
-  $('cmpt').innerHTML = `<thead><tr><th scope="col">Kombinace</th>${list.map((r, i) => `<th scope="col"><b>${esc(r.e.id.split('/').pop())}</b><div class="sub">${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}</div><div class="sub">${esc(r.h.sub || '')}</div>${endTxt(r)}${r.api ? '' : `<select data-q="${i}" aria-label="Kvantizace">${QUANTS.map(q => `<option value="${q.id}"${q.id === r.q.id ? ' selected' : ''}>${esc(q.name)}</option>`).join('')}</select>`}<button type="button" class="lnk" data-open="${i}">Zobrazit výpočet</button> <button type="button" class="lnk" data-del="${i}">Odebrat</button></th>`).join('')}</tr></thead><tbody>` +
+  $('cmpt').innerHTML = `<thead><tr><th scope="col" rowspan="2">Kombinace</th>${list.map(r => `<th scope="col"><b>${esc(r.e.id.split('/').pop())}</b><div class="sub">${geoFlags(r)} ${r.u > 1 ? r.u + '× ' : ''}${esc(r.h.name)}</div></th>`).join('')}</tr><tr>${list.map((r, i) => `<td>${r.api ? '' : `<select data-q="${i}" aria-label="Kvantizace">${QUANTS.map(q => `<option value="${q.id}"${q.id === r.q.id ? ' selected' : ''}>${esc(q.name)}</option>`).join('')}</select>`}<div class="sub">${esc(r.h.sub || '')}</div>${endTxt(r)}<button type="button" class="lnk" data-open="${i}">Zobrazit výpočet</button> <button type="button" class="lnk" data-del="${i}">Odebrat</button></td>`).join('')}</tr></thead><tbody>` +
     R.map(([name, val, dir, cell]) => {
       const v = val ? list.map(val) : [], ok = v.filter(num), best = ok.length > 1 && Math.min(...ok) < Math.max(...ok) ? (dir > 0 ? Math.max(...ok) : Math.min(...ok)) : null;
       return `<tr><th scope="row">${esc(name)}</th>${list.map((r, i) => `<td class="${best != null && v[i] === best ? 'best' : ''}">${cell(r)}</td>`).join('')}</tr>`;

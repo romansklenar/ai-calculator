@@ -5802,63 +5802,66 @@
   }
  ],
  "retire": {
-  "Hetzner Inference API": {
-   "txt": "obvykle 2 měsíce předem",
-   "src": "https://docs.hetzner.com/ai/inference-api/models/models-and-licences/"
-  },
-  "Amazon Bedrock": {
-   "txt": "6 měsíců předem, u některých modelů 45 dní",
-   "src": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle.html"
-  },
-  "DigitalOcean Serverless Inference": {
-   "txt": "jen 14 dní předem",
-   "src": "https://docs.digitalocean.com/products/inference/details/model-support-policy/"
-  },
-  "Microsoft Foundry": {
-   "txt": "nejméně 60 dní předem, u verzí preview 15 dní",
-   "src": "https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirements"
-  },
-  "OVHcloud AI Endpoints": {
-   "txt": "3 měsíce předem",
-   "src": "https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-billing"
-  },
-  "DeepInfra": {
-   "txt": "lhůta nenalezena",
-   "src": "https://deepinfra.com/terms"
-  },
-  "Fireworks AI": {
-   "txt": "nejméně 2 týdny předem",
-   "src": "https://docs.fireworks.ai/serverless/overview"
-  },
-  "Google Vertex AI": {
-   "txt": "lhůta nenalezena, v roce 2026 to byly 3 měsíce",
-   "src": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/deprecations/open-models"
-  },
-  "IONOS AI Model Hub": {
-   "txt": "lhůta nenalezena, v roce 2026 asi 5 až 9 týdnů",
-   "src": "https://docs.ionos.com/cloud/ai/ai-model-hub/models"
-  },
-  "STACKIT AI Model Serving": {
-   "txt": "6 měsíců předem, s přímým nástupcem 3",
-   "src": "https://docs.stackit.cloud/products/data-and-ai/ai-model-serving/release-notes/"
-  },
-  "Mistral AI Studio": {
-   "txt": "6 měsíců předem",
-   "own": "mistralai/",
-   "others": "modely jiných autorů 1 měsíc předem",
-   "src": "https://docs.mistral.ai/inference/model-lifecycle"
-  },
-  "Groq": {
-   "txt": "lhůta nenalezena, v roce 2026 od 17 dní do 2 měsíců",
-   "src": "https://console.groq.com/docs/deprecations"
-  },
-  "Cerebras": {
-   "txt": "lhůta neuvedena, v roce 2026 i v den oznámení",
-   "src": "https://inference-docs.cerebras.ai/support/deprecation"
-  },
-  "OpenRouter": {
-   "txt": "lhůta nenalezena, záleží na poskytovateli",
-   "src": "https://openrouter.ai/docs/faq.md"
+  "read": "2026-12-24",
+  "providers": {
+   "Hetzner Inference API": {
+    "txt": "obvykle 2 měsíce předem",
+    "src": "https://docs.hetzner.com/ai/inference-api/models/models-and-licences/"
+   },
+   "Amazon Bedrock": {
+    "txt": "6 měsíců předem, u některých modelů 45 dní",
+    "src": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle.html"
+   },
+   "DigitalOcean Serverless Inference": {
+    "txt": "jen 14 dní předem",
+    "src": "https://docs.digitalocean.com/products/inference/details/model-support-policy/"
+   },
+   "Microsoft Foundry": {
+    "txt": "nejméně 60 dní předem, u verzí preview 15 dní",
+    "src": "https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirements"
+   },
+   "OVHcloud AI Endpoints": {
+    "txt": "3 měsíce předem",
+    "src": "https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-billing"
+   },
+   "DeepInfra": {
+    "txt": "lhůta nenalezena",
+    "src": "https://deepinfra.com/terms"
+   },
+   "Fireworks AI": {
+    "txt": "nejméně 2 týdny předem",
+    "src": "https://docs.fireworks.ai/serverless/overview"
+   },
+   "Google Vertex AI": {
+    "txt": "lhůta nenalezena, v roce 2026 to byly 3 měsíce",
+    "src": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/deprecations/open-models"
+   },
+   "IONOS AI Model Hub": {
+    "txt": "lhůta nenalezena, v roce 2026 asi 5 až 9 týdnů",
+    "src": "https://docs.ionos.com/cloud/ai/ai-model-hub/models"
+   },
+   "STACKIT AI Model Serving": {
+    "txt": "6 měsíců předem, s přímým nástupcem 3",
+    "src": "https://docs.stackit.cloud/products/data-and-ai/ai-model-serving/release-notes/"
+   },
+   "Mistral AI Studio": {
+    "txt": "6 měsíců předem",
+    "own": "mistralai/",
+    "others": "modely jiných autorů 1 měsíc předem",
+    "src": "https://docs.mistral.ai/inference/model-lifecycle"
+   },
+   "Groq": {
+    "txt": "lhůta nenalezena, v roce 2026 od 17 dní do 2 měsíců",
+    "src": "https://console.groq.com/docs/deprecations"
+   },
+   "Cerebras": {
+    "txt": "lhůta neuvedena, v roce 2026 i v den oznámení",
+    "src": "https://inference-docs.cerebras.ai/support/deprecation"
+   },
+   "OpenRouter": {
+    "txt": "lhůta nenalezena, záleží na poskytovateli",
+    "src": "https://openrouter.ai/docs/faq.md"
+   }
   }
  }
 }

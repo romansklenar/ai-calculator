@@ -86,8 +86,8 @@ for (const [model, rows] of Object.entries(router.models)) for (const r of rows)
 });
 // how long ahead the provider announces the end of a model
 for (const a of hw.api) {
-  const r = hw.retire[a.provider];
-  if (r) a.end = { txt: r.own && !a.model.startsWith(r.own) ? r.others : r.txt, src: r.src };
+  const r = hw.retire.providers[a.provider];
+  if (r) a.end = { txt: r.own && !a.model.startsWith(r.own) ? r.others : r.txt, src: r.src, read: hw.retire.read };
 }
 delete hw.retire;
 for (const h of hw.hw) {

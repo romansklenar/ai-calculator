@@ -515,6 +515,7 @@ SOURCES = {
                                                            (stackit, 'STACKIT AI Model Serving'), (mistral, 'Mistral AI Studio'), (groq, 'Groq'), (cerebras, 'Cerebras'))],
 }
 MAX_AGE = 60  # days after which a price maintained by hand is reported as old
+MAX_AGE_RETIRE = 90  # the same for the notice periods of API providers
 
 
 def implausible(old, new):
@@ -529,11 +530,14 @@ def keep_odd_commitments(old, new):
 
 
 def report_old(covered):
-    """Prices without an automatic source: remind of them instead of letting them age silently."""
+    """Prices without an automatic source: and notice periods: remind of them instead of letting them age silently."""
     limit = (datetime.date.today() - datetime.timedelta(days=MAX_AGE)).isoformat()
     old = [x['id'] for x in HW + API if x['id'] not in covered and x.get('asOf', BASE['read']) < limit]
     if old:
         problem(f'{len(old)} prices maintained by hand in data/hardware.base.json are older than {MAX_AGE} days: {", ".join(old)}.')
+    limit = (datetime.date.today() - datetime.timedelta(days=MAX_AGE_RETIRE)).isoformat()
+    if BASE['retire']['read'] < limit:
+        problem(f"The notice periods of API providers were last checked on {BASE['retire']['read']}, see 'Checked by hand' in README.md.")
 
 
 def current(h, field, saved):

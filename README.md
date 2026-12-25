@@ -51,7 +51,7 @@ All sources and their dates are listed on the page. Estimates are indicative; ve
 | `site/` | static page (`index.html`, `app.js`), compute engine (`engine.js`), shareable links (`share.js`) and built data (`catalog.json`, `hardware.json`, `benchmarks.json`) |
 | `scripts/` | data fetching (Hugging Face, Epoch AI, LMArena, CNB, hardware and cloud prices), build and calibration |
 | `tests/` | tests of the compute engine against hand-computed values, run by `make check` and CI |
-| `docs/` | [how the calibration works](docs/calibration.md), [how to measure long prompts](docs/measuring.md), screenshots |
+| `docs/` | [how the calibration works](docs/calibration.md), [how to measure long prompts](docs/measuring.md), [licenses of the measurements](docs/data-licenses.md), screenshots |
 | `data/` | source data: hardware price lists, calibration benchmarks, fetched intermediates |
 | `.github/workflows/pages.yml` | weekly data refresh and deployment to GitHub Pages |
 
@@ -78,6 +78,15 @@ A model with implausible data (`scripts/check_model.js`) is left out instead of 
 
 More than 90 % of the prices are part of the refresh (see [how it works](#how-it-works)); a failing source keeps its last known prices and implausible changes are ignored. The optional `APPLE_PRICELIST_URL` secret points to a shared Airtable price list whose retail prices take precedence for matching Apple configurations. The remaining prices are snapshots maintained by hand in `data/hardware.base.json` and reported when they are older than 60 days; the claude.ai version of the calculator can additionally refresh prices via web search.
 
+### Checked by hand
+
+How long ahead an API provider announces the end of a model has no machine-readable source. It is kept in `retire` in `data/hardware.base.json`, and `make prices` reports a problem when the last check is older than 90 days. To check it:
+
+1. Open the `src` page of every provider and compare the stated notice with `txt` (Czech, shown on the page). `own` and `others` tell a provider's own models from those of other authors.
+2. Write what the provider states. If it states nothing, say so (*lhůta nenalezena*), with this year's experience if known.
+3. Look for announced retirements of models we list, and remove those that have ended from `api`.
+4. Set `read` to the day of the check, then run `make build check`.
+
 ## License
 
-The code is released under the [MIT License](LICENSE). Data collected from third parties (model metadata, benchmark scores, published measurements, prices) remains subject to the terms of its sources.
+The code is released under the [MIT License](LICENSE). Data collected from third parties (model metadata, benchmark scores, published measurements, prices) remains subject to the terms of its sources; those of the measurements are [listed here](docs/data-licenses.md).

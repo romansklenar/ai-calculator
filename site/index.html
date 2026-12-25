@@ -59,7 +59,8 @@ button.lnk:hover{color:var(--ink)}
 #cmpt{table-layout:fixed;min-width:calc(170px + var(--n,1)*200px)}
 #cmpt th,#cmpt td{text-align:left;white-space:normal;overflow-wrap:break-word}
 #cmpt th:first-child{width:170px}
-#cmpt thead th{font-size:15px;color:var(--ink)}#cmpt thead .sub{font-weight:500}#cmpt select{margin:8px 0 2px}
+#cmpt thead th{font-size:15px;color:var(--ink)}#cmpt thead .sub{font-weight:500}#cmpt select{margin:0 0 4px}
+#cmpt thead tr:first-child th:not([rowspan]){border-bottom:0;padding-bottom:4px}#cmpt thead td{padding-top:0;vertical-align:top}
 #cmpt tbody tr{cursor:default}
 #cmpt td.best{color:var(--ok);font-weight:800}
 #cmpBar{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:6;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-weight:700;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25)}

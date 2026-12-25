@@ -45,6 +45,17 @@ import json, fetch_prices as f
 print(json.dumps(f.keep_odd_commitments({'month': 100, 'setup': 50, 'c1': 80}, {'month': 100, 'setup': 0, 'c1': 500})))`), [{ month: 100, setup: 0, c1: 80 }, ['c1']]);
 });
 
+test('notice periods of API providers are reported when nobody checked them for 90 days', () => {
+  const run = read => py(`
+import json, fetch_prices as f
+f.BASE, out = {**f.BASE, 'retire': {'read': '${read}'}}, []
+f.problem = out.append
+f.report_old({x['id'] for x in f.HW + f.API})
+print(json.dumps(out))`);
+  assert.match(run('2020-01-01').join(), /last checked on 2020-01-01/);
+  assert.deepEqual(run('2999-01-01'), []);
+});
+
 test('one missing Mistral page does not block the other models', () => {
   const [found, all] = py(`
 import json, fetch_prices as f
