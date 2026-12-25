@@ -9,6 +9,9 @@ const csDate = iso => /^\d{4}-\d{2}-\d{2}/.test(iso || '') ? iso.slice(0, 10).sp
 const httpsUrl = u => { try { return typeof u === 'string' && new URL(u).protocol === 'https:' ? u : null; } catch { return null; } };
 const srcLink = u => httpsUrl(u) ? `<a href="${esc(u)}">${esc(new URL(u).hostname)}</a>` : '–';
 const CURS = ['EUR', 'USD', 'GBP'];
+// The deployment to GitHub Pages adds ?v=<hash of all files> to the scripts in index.html; the data are asked for under the same version,
+// so that a file cached before the deployment never meets the new ones. Elsewhere (artifact, local preview) there is no version.
+const VERSION = document.currentScript?.src?.match(/\?v=\w+$/)?.[0] || '';
 
 const CTX = [4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576];
 const GROUPS = [['all', 'Vše'], ['apple', 'Apple Mac'], ['own', 'Vlastní PC / GPU'], ['hetzner', 'Hetzner'], ['gcp', 'Google Cloud'], ['aws', 'AWS'], ['azure', 'Azure'], ['do', 'DigitalOcean'], ['ovh', 'OVHcloud'], ['api', 'Hostované API']];
@@ -1148,7 +1151,7 @@ $('sharedBack').addEventListener('click', () => {
 const DEFAULT_MODEL = 'Qwen/Qwen4-35B-A3B';
 
 async function boot() {
-  const [c, h, b] = await Promise.all(['catalog.json', 'hardware.json', 'benchmarks.json'].map(f => fetch(f).then(r => r.json()).catch(() => null)));
+  const [c, h, b] = await Promise.all(['catalog.json', 'hardware.json', 'benchmarks.json'].map(f => fetch(f + VERSION).then(r => r.json()).catch(() => null)));
   if (!c || !h) throw new Error('chybí datové soubory');
   CAT = c; HW = h; setCal(h.cal); fillMyHw();
   applyOverrides(store.get('ovr'));

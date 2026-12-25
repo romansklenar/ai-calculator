@@ -71,6 +71,14 @@ jobs:
           git rebase origin/main || { git rebase --abort; echo "conflict=true" >> "$GITHUB_OUTPUT"; echo "::warning::Conflict with newer changes, data is deployed without being committed."; exit 0; }
           git push origin HEAD:main
 
+      # GitHub Pages lets browsers keep files for 10 minutes. A version in the addresses of the scripts (app.js passes it on to the data)
+      # keeps files of two deployments from being combined. Only the deployed copy is changed, after the commit.
+      - name: Add a version to the scripts
+        run: |
+          version=$(cat site/* | sha256sum | cut -c1-12)
+          sed -i -E "s/(<script src=\"[a-z]+\.js)\"/\1?v=$version\"/" site/index.html
+          test "$(grep -c "<script src=\"[a-z]*\.js?v=$version\"" site/index.html)" = 3
+
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
