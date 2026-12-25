@@ -49,10 +49,10 @@ test('quality of quantized models: size of the weights, unfinished and unknown m
   const [sizes, found, unknown, odd] = py(`
 import json, fetch_quality as q
 run = lambda name, quant, incomplete=False: {'name': name, 'quant': quant, 'incomplete': incomplete, 'engine': 'E', 'passAt1': 1, 'passedWithinAttempts': 2, 'totalTasks': 19, 'exportedAt': '2026-12-01T00:00'}
-found, unknown, odd = q.parse({'models': [run('Qwen3.8-27B', 'UD-Q4_K_XL'), run('Qwen3.8-27B', 'UD-Q8_K_XL', True), run('Qwen3.8-27B', 'Maya-L'), run('New-1B', 'Q4')]})
+found, unknown, odd = q.parse({'models': [run('Qwen3.8-27B', 'UD-Q4_K_XL'), run('Qwen3.8-27B', 'UD-Q8_K_XL', True), run('Qwen3.8-27B', 'Maya-L\\n::x'), run('New-1B', 'Q4')]})
 print(json.dumps([[q.bits(x) for x in ['UD-Q8_K_XL', 'Q8_0-Q2_K', 'MXFP4', 'FP8-IQ4R', 'HT4 + 8-bit Engram', 'W4B', '2.875bpw', 'IQ2XXS-w2Q2K-AProjQ8-SExpQ8-OutQ8', 'Maya-L', 'FP16', 'BF16', 'F16', 'INT4', 'MLX 4bit']], found, list(unknown), list(odd)]))`);
   assert.deepEqual(sizes, [8, 2, 4, 4, 4, 4, 2, 2, null, 16, 16, 16, 4, 4]);
-  assert.deepEqual(odd, ['Maya-L']);
+  assert.deepEqual(odd, ['Maya-L ::x']);
   assert.deepEqual(Object.values(found).map(r => r.map(x => x.quant)), [['UD-Q4_K_XL']]);
   assert.deepEqual(unknown, ['New-1B']);
 });

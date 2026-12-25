@@ -43,7 +43,7 @@ def parse(data):
             continue
         b = bits(m['quant'])
         if not b:
-            odd.add(m['quant'])
+            odd.add(' '.join(m['quant'].split()))  # printed to the log: one line, so that it cannot start a workflow command
             continue
         out.setdefault(MODELS[m['name']], []).append({
             'bits': b, 'quant': m['quant'], 'engine': m['engine'], 'pass1': m['passAt1'], 'pass': m['passedWithinAttempts'], 'total': m['totalTasks'], 'date': m['exportedAt'][:10]})
