@@ -521,7 +521,8 @@ function renderSw() {
   const kvArg = s.kvBytes === 1 ? ' --cache-type-k q8_0 --cache-type-v q8_0' : s.kvBytes < 1 ? ' --cache-type-k q4_0 --cache-type-v q4_0' : '';
   const nCpuMoe = r.p.fit === 'off' && m.E ? Math.min(m.L, Math.ceil(r.p.off * m.moeL * 1.1)) : 0;
   const ngl = r.p.fit === 'off' && !m.E ? Math.max(0, Math.floor(m.L * (1 - r.p.off) * 0.95)) : 99;
-  const llama = (bin = 'llama-server') => `${bin} -hf ${gg}:${ggufQ} \\\n  -c ${ctx * slots} -np ${slots} -ngl ${ngl} -fa on${nCpuMoe ? ' --n-cpu-moe ' + nCpuMoe : ''}${kvArg} --jinja --port 8080`;
+  const gpu0 = !h.rocm ? 'CUDA0' : hwClass(h) === 'radeon' ? 'Vulkan0' : 'ROCm0'; // the first card as llama.cpp calls it (llama-server --list-devices)
+  const llama = (bin = 'llama-server') => `${bin} -hf ${gg}:${ggufQ} \\\n  -c ${ctx * slots} -np ${slots} -ngl ${ngl} -fa on${nCpuMoe ? ' --n-cpu-moe ' + nCpuMoe : ''}${kvArg}${r.p.copies ? ' --device ' + gpu0 : ''} --jinja --port 8080`;
   const ollama = ['Ollama', `ollama run hf.co/${gg}:${ggufQ}`];
   const disk = `Disk: NVMe, min. ${gb((h.kind === 'apple' || h.vendor === 'amd' ? 0 : m.fileSize || 0) + mem.W * 1.2)} volného místa.`;
   for (const n of h.swNotes || []) req.push(esc(n));
@@ -578,13 +579,13 @@ function renderSw() {
     if (m.vision) req.push('Model zpracuje i obrázky: v llama.cpp je potřeba soubor <code>mmproj</code>, ve vLLM <code>--limit-mm-per-prompt</code>.');
     if (gb10) req.push(`${r.u} stroje spojené přes ConnectX-7, vLLM s Ray rozdělí každou vrstvu mezi všechny (<code>--tensor-parallel-size ${r.u}</code>). S llama.cpp se sečte jen paměť, rychlost neporoste.`);
     else if (r.u > 1) req.push(`Víc strojů (${r.u}): síť 200–400 Gb/s s RDMA (InfiniBand/RoCE, na GCP GPUDirect), vLLM s Ray nebo SGLang multi-node.`);
-    else if (r.p.copies) req.push(`Model se vejde na jednu kartu: spusťte na každé z ${h.n} GPU samostatnou kopii (<code>--gpus device=0</code>, <code>1</code>… a jiný port) a před ně dejte load balancer (nginx, LiteLLM). Víc uživatelů tak obslouží rychleji než model rozdělený mezi karty.`);
+    else if (r.p.copies) req.push(`Model se vejde na jednu kartu: spusťte na každé z ${h.n} GPU samostatnou kopii (<code>${r.p.engine !== 'vllm' ? '--device ' + gpu0 : h.rocm ? '-e HIP_VISIBLE_DEVICES=0' : '--gpus device=0'}</code>, pro další kartu 1 místo 0 atd., a jiný port) a před ně dejte load balancer (nginx, LiteLLM). Víc uživatelů tak obslouží rychleji než model rozdělený mezi karty.`);
     else if (h.n > 1) req.push(r.p.engine === 'vllm' ? `Tensor parallel přes ${h.n} GPU (<code>--tensor-parallel-size ${h.n}</code>).${h.link === 'pcie' ? ' Karty jsou propojené jen přes PCIe, zrychlení při více uživatelích je proto malé.' : ''}` : `llama.cpp rozdělí vrstvy mezi ${h.n} GPU: sečte se paměť, rychlost zůstane na úrovni jedné karty.`);
     req.push(disk);
     if (q.vllm && r.p.fit !== 'off') {
       const repo = q.repo ? (repoOf(q.repo) || (q.id === 'fp8' ? id : `<${q.repo.toUpperCase()} repo pro ${name}>`)) : id;
       const qArg = q.id === 'fp8' && !repoOf('fp8') ? ' \\\n  --quantization fp8' : '';
-      const docker = h.rocm ? 'docker run --device /dev/kfd --device /dev/dri --group-add video --ipc=host -p 8000:8000 \\\n  -v ~/.cache/huggingface:/root/.cache/huggingface \\\n  rocm/vllm:latest vllm serve \\\n' : `docker run --gpus ${r.p.copies ? 'device=0' : 'all'}` + ' --ipc=host -p 8000:8000 \\\n  -v ~/.cache/huggingface:/root/.cache/huggingface \\\n  vllm/vllm-openai:latest \\\n';
+      const docker = h.rocm ? `docker run --device /dev/kfd --device /dev/dri${r.p.copies ? ' -e HIP_VISIBLE_DEVICES=0' : ''}` + ' --group-add video --ipc=host -p 8000:8000 \\\n  -v ~/.cache/huggingface:/root/.cache/huggingface \\\n  rocm/vllm:latest vllm serve \\\n' : `docker run --gpus ${r.p.copies ? 'device=0' : 'all'}` + ' --ipc=host -p 8000:8000 \\\n  -v ~/.cache/huggingface:/root/.cache/huggingface \\\n  vllm/vllm-openai:latest \\\n';
       cmds.push([h.rocm ? 'vLLM na ROCm (OpenAI API na portu 8000)' : 'vLLM (OpenAI API na portu 8000)', `${docker}  --model ${repo} \\\n  --tensor-parallel-size ${gb10 ? r.u : r.p.copies ? 1 : h.n} ${r.u > 1 && !gb10 ? `--pipeline-parallel-size ${r.u} ` : ''}--max-model-len ${ctx} --max-num-seqs ${slots} \\\n  --gpu-memory-utilization 0.92${s.kvBytes <= 1 ? ' --kv-cache-dtype fp8' : ''}${qArg}`]);
     }
     cmds.push([q.gguf ? 'llama.cpp' : `llama.cpp (alternativa s GGUF ${ggufQ})`, llama()]);
@@ -684,7 +685,7 @@ function saveInputs() { if (!restoring) store.set('inputs', Object.fromEntries(p
 function restoreInputs(saved) {
   if (!saved || typeof saved !== 'object') return;
   restoring = true;
-  for (const o of $('ctx').options) o.disabled = false; // limited to the previous model; pickModel limits them again
+  for (const id of ['ctx', 'fhwn']) for (const o of $(id).options) o.disabled = false; // limited to the previous model and machine; render() limits them again
   for (const e of persistable()) {
     if (!(e.id in saved)) continue;
     const v = saved[e.id];
@@ -863,7 +864,7 @@ function renderBench(B) {
   $('benchLead').textContent = `Každý řádek je jedna publikovaná série měření. Odchylka je průměr přes všechny její body, předpovězené kalibrací, která daný model neviděla. Vzorek ukazuje první a poslední bod série: uživatelé, naměřeno a odhad (součet za všechny uživatele).`;
   const name = id => HW.hw.find(h => h.id === id)?.name || id, rng = ([a, b], f = nf) => a === b ? f(a) : `${f(a)}–${f(b)}`;
   const k = v => v < 1024 ? nf(v) : nf(v / 1024, v < 10240 ? 1 : 0) + 'k', pt = ([u, , t, p]) => t == null ? 'jen prompt' : `${nf(u)}×: ${nf(t, 0)} / ${nf(p, 0)}`;
-  $('bench').tBodies[0].innerHTML = R.map(b => `<tr><td>${b.n > 1 ? b.n + '× ' : ''}${esc(name(b.hw))}</td><td>${esc(b.model)} · ${esc(b.q)}<div class="sub">${esc(b.engine)}${b.date ? ' · ' + esc(csDate(b.date)) : ''}${b.heldOut ? '' : ' · použito i ke kalibraci'}</div></td><td class="r">${rng(b.users)}</td><td class="r">${rng(b.ctx, k)}</td><td class="r">${nf(b.points)}</td><td class="r">${pt(b.first)}${b.points > 1 ? '<br>' + pt(b.last) : ''}</td><td class="r">${pct(b.gen)}</td><td class="r">${pct(b.prompt)}</td><td>${srcLink(b.src)}</td></tr>`).join('');
+  $('bench').tBodies[0].innerHTML = R.map(b => `<tr><td>${b.n > 1 && !/^\d+× /.test(name(b.hw)) ? b.n + '× ' : ''}${esc(name(b.hw))}</td><td>${esc(b.model)} · ${esc(b.q)}<div class="sub">${esc(b.engine)}${b.date ? ' · ' + esc(csDate(b.date)) : ''}${b.heldOut ? '' : ' · použito i ke kalibraci'}</div></td><td class="r">${rng(b.users)}</td><td class="r">${rng(b.ctx, k)}</td><td class="r">${nf(b.points)}</td><td class="r">${pt(b.first)}${b.points > 1 ? '<br>' + pt(b.last) : ''}</td><td class="r">${pct(b.gen)}</td><td class="r">${pct(b.prompt)}</td><td>${srcLink(b.src)}</td></tr>`).join('');
 }
 
 // ---- Model selection by requirements ----
@@ -881,7 +882,7 @@ let msortK = store.get('msortK') || 'eci', msortDir = store.get('msortDir') || -
 const benchDefs = () => Array.isArray(HW.bench) ? HW.bench : [];
 const bval = (e, k) => { const v = e.b?.[k]; return typeof v === 'number' && isFinite(v) ? v : null; };
 // Terminal tasks solved by the model as people run it, i.e. quantized (scripts/fetch_quality.py). Runs are grouped by the size of most weights.
-const QBITS = { q8: 8, fp8: 8, q6: 6, q5: 5, q4: 4, awq: 4, nvfp4: 4, q3: 3, q2: 2 };
+const QBITS = { bf16: 16, q8: 8, fp8: 8, q6: 6, q5: 5, q4: 4, awq: 4, nvfp4: 4, q3: 3, q2: 2 };
 const testsOf = id => {
   const runs = HW.quality?.[id];
   return !Array.isArray(runs) ? [] : [...new Set(runs.map(r => r.bits))].map(bits => {
@@ -889,11 +890,14 @@ const testsOf = id => {
     return { bits, n: g.length, total: g[0].total, lo: Math.min(...p), hi: Math.max(...p), avg: p.reduce((a, b) => a + b, 0) / p.length, runs: g };
   });
 };
-const testNear = (id, bits = 4) => testsOf(id).sort((a, b) => Math.abs(a.bits - bits) - Math.abs(b.bits - bits) || b.bits - a.bits)[0];
+const testNear = (id, bits) => testsOf(id).sort((a, b) => Math.abs(a.bits - bits) - Math.abs(b.bits - bits) || b.bits - a.bits)[0];
+// size of most weights in the quantization chosen for the visitor's machine; 4 bits without a machine
+const myBits = e => { const r = mine.get(e.id); return !r ? 4 : QBITS[r.q.id] ?? r.mem.W * 8 / r.total; };
 const testOf = r => r.api ? null : testsOf(r.e.id).find(t => t.bits === QBITS[r.q.id]); // the comparison shows only the chosen size
 const testTxt = t => `${t.lo === t.hi ? '' : nf(t.lo) + '–'}${nf(t.hi)} z ${nf(t.total)}`;
 const testSub = t => `${nf(t.bits)} ${t.bits < 5 ? 'bity' : 'bitů'}, ${nf(t.n)} ${t.n === 1 ? 'běh' : t.n < 5 ? 'běhy' : 'běhů'}`;
 const testRuns = t => t.runs.map(r => `${r.quant} (${r.engine}): ${r.pass1} na první pokus, ${r.pass} celkem`).join('; ');
+const testCell = t => t ? `<span title="${esc(testRuns(t))}">${testTxt(t)}<div class="sub">${testSub(t)}</div></span>` : '–';
 const TEST_URL = 'https://kyuz0.github.io/terminal-bench-mini/';
 function mcols() {
   const own = f => e => { const r = mine.get(e.id); return r ? f(r) : -Infinity; };
@@ -907,7 +911,7 @@ function mcols() {
     ] : []),
     ['pop', 'Popularita', 'r', e => e.meta?.pop || 999 - Math.log10((e.meta?.likes || 0) + 1)],
     ...benchDefs().map(b => [b.key, b.name, 'r', e => bval(e, b.key) ?? -Infinity]),
-    ['test', 'Test kvantizace', 'r', e => testNear(e.id, QBITS[mine.get(e.id)?.q.id])?.avg ?? -Infinity],
+    ['test', 'Test kvantizace', 'r', e => testNear(e.id, myBits(e))?.avg ?? -Infinity],
     ['params', 'Parametry', 'r', e => minfo(e).m.total],
     ['ctx', 'Kontext', 'r', e => minfo(e).m.maxCtx],
     ['caps', 'Umí', '', e => (minfo(e).m.vision ? 4 : 0) + (e.meta?.tools ? 2 : 0) + (e.meta?.thinking ? 1 : 0)],
@@ -963,7 +967,7 @@ function renderModels() {
       ])(mine.get(e.id)) : []),
       e.meta?.pop ? `#${nf(e.meta.pop)}` : `♥ ${nf(e.meta?.likes || 0)}`,
       ...defs.map(b => { const v = bval(e, b.key), note = b.key === 'eci' ? eciNote(e.bn) : ''; return v == null ? '–' : `<span class="bs"${note ? ` title="${esc(note)}"` : ''}>${nf(v, b.dec ?? 1)}${b.unit ? `<small> ${esc(b.unit)}</small>` : ''}${b.key === 'eci' && e.bn?.eciApprox ? '<small> ≈</small>' : ''}</span>`; }),
-      (t => t ? `<span title="${esc(testRuns(t))}">${testTxt(t)}<div class="sub">${testSub(t)}</div></span>` : '–')(testNear(e.id, QBITS[mine.get(e.id)?.q.id])),
+      testCell(testNear(e.id, myBits(e))),
       `${bn(m.total)}${m.E ? `<div class="sub">aktivní ${bn(m.active)}</div>` : ''}`,
       m.maxCtx >= 1048576 ? nf(m.maxCtx / 1048576, 0) + 'M' : nf(Math.round(m.maxCtx / 1024)) + 'k',
       `<span class="cap2">${caps.map(c => `<span class="tag">${c}</span>`).join('') || '<span class="sub">text</span>'}</span>`,
@@ -1039,7 +1043,7 @@ function drawCompare() {
     ['Vytížení', run(r => r.load), 0, r => usable(r) ? (enough(r) ? nf(r.load * 100, r.load < 0.1 ? 1 : 0) + ' %' : loadTxt(r)) : '–'],
     ['Kč / 1M tokenů', r => r.api || runs(r) ? r.per1M : null, -1, r => r.per1M == null ? '–' : kc(r.per1M)],
     ...benchDefs().map(b => [b.name, r => bval(r.e, b.key), 1, r => { const v = bval(r.e, b.key); return v == null ? '–' : nf(v, b.dec ?? 1); }]),
-    ['Test kvantizace', r => testOf(r)?.avg ?? null, 1, r => (t => t ? `<span title="${esc(testRuns(t))}">${testTxt(t)}</span><div class="sub">${testSub(t)}</div>` : '–')(testOf(r))],
+    ['Test kvantizace', r => testOf(r)?.avg ?? null, 1, r => testCell(testOf(r))],
     ['Max. kontext modelu', null, 0, r => `${nf(r.m.maxCtx / 1024)}k${r.m.maxCtx < s.ctx ? '<div class="sub">méně než zadaná zátěž</div>' : ''}`],
     ['Licence modelu', null, 0, r => esc(r.e.meta?.license || 'neuvedena')]
   ];
