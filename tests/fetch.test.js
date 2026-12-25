@@ -46,25 +46,50 @@ print(json.dumps(f.keep_odd_commitments({'month': 100, 'setup': 50, 'c1': 80}, {
 });
 
 test('quality of quantized models: size of the weights, unfinished and unknown models', () => {
-  const [sizes, found, unknown] = py(`
+  const [sizes, found, unknown, odd] = py(`
 import json, fetch_quality as q
 run = lambda name, quant, incomplete=False: {'name': name, 'quant': quant, 'incomplete': incomplete, 'engine': 'E', 'passAt1': 1, 'passedWithinAttempts': 2, 'totalTasks': 19, 'exportedAt': '2026-12-01T00:00'}
-found, unknown = q.parse({'models': [run('Qwen3.8-27B', 'UD-Q4_K_XL'), run('Qwen3.8-27B', 'UD-Q8_K_XL', True), run('Qwen3.8-27B', 'Maya-L'), run('New-1B', 'Q4')]})
-print(json.dumps([[q.bits(x) for x in ['UD-Q8_K_XL', 'Q8_0-Q2_K', 'MXFP4', 'FP8-IQ4R', 'HT4 + 8-bit Engram', 'W4B', '2.875bpw', 'IQ2XXS-w2Q2K-AProjQ8-SExpQ8-OutQ8', 'Maya-L']], found, list(unknown)]))`);
-  assert.deepEqual(sizes, [8, 2, 4, 4, 4, 4, 2, 2, null]);
+found, unknown, odd = q.parse({'models': [run('Qwen3.8-27B', 'UD-Q4_K_XL'), run('Qwen3.8-27B', 'UD-Q8_K_XL', True), run('Qwen3.8-27B', 'Maya-L'), run('New-1B', 'Q4')]})
+print(json.dumps([[q.bits(x) for x in ['UD-Q8_K_XL', 'Q8_0-Q2_K', 'MXFP4', 'FP8-IQ4R', 'HT4 + 8-bit Engram', 'W4B', '2.875bpw', 'IQ2XXS-w2Q2K-AProjQ8-SExpQ8-OutQ8', 'Maya-L', 'FP16', 'BF16', 'F16', 'INT4', 'MLX 4bit']], found, list(unknown), list(odd)]))`);
+  assert.deepEqual(sizes, [8, 2, 4, 4, 4, 4, 2, 2, null, 16, 16, 16, 4, 4]);
+  assert.deepEqual(odd, ['Maya-L']);
   assert.deepEqual(Object.values(found).map(r => r.map(x => x.quant)), [['UD-Q4_K_XL']]);
   assert.deepEqual(unknown, ['New-1B']);
 });
 
 test('an announced model is reported only when its weights do not come for 60 days', () => {
-  const run = since => py(`
+  const run = (since, more = '') => py(`
 import json, fetch_models as f
+${more}
 f.fetch, f.save, f.AWAITED, out = lambda m, curated: ('skip (HTTP 401)', None), None, {'a/new': '${since}'}, []
 f.problem = out.append
 f.fetch_curated(['a/new', 'a/gone'])
 print(json.dumps(out))`);
   assert.deepEqual(run('2999-01-01').map(x => x.split(' ')[2]), ['a/gone']);
   assert.equal(run('2020-01-01').length, 2);
+  assert.equal(run('2999-01-01', 'f.restore = lambda mid: {}  # not on the site').length, 1);
+  assert.equal(run('2999-01-01', "f.restore = lambda mid: {'.config.json': b''}").length, 2, 'already on the site');
+});
+
+test('an announced model without weights stays out of the catalog even when its config is published', () => {
+  const run = (id, size) => py(`
+import json, fetch_models as f
+f.AWAITED = {'a/new': '2999-01-01'}
+f.config = lambda mid: b'{"num_hidden_layers": 2, "hidden_size": 8}'
+f.get = lambda url, **kw: b'{"id": "a/new"}'
+f.get_json = lambda url, **kw: {'siblings': [{'rfilename': 'model.safetensors', 'size': ${size}}]}
+print(json.dumps(f.fetch('${id}', curated=True)[0]))`);
+  assert.equal(run('a/new', 0), 'skip (no weights yet)');
+  assert.equal(run('a/new', 5), 'ok');
+});
+
+test('a reported problem stays on one line', () => {
+  assert.equal(py(`
+import contextlib, io, json, os, tempfile, common as c
+c.PROBLEMS = os.path.join(tempfile.mkdtemp(), 'log', 'problems.md')
+with contextlib.redirect_stdout(io.StringIO()) as out:
+    c.problem('New model: X\\n::stop-commands::t\\n- fake item')
+print(json.dumps(out.getvalue() + open(c.PROBLEMS).read()))`), '::warning::New model: X ::stop-commands::t - fake item\n- New model: X ::stop-commands::t - fake item\n');
 });
 
 test('notice periods of API providers are reported when nobody checked them for 90 days', () => {

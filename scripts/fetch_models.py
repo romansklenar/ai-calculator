@@ -80,7 +80,10 @@ def fetch(mid, curated=False):
         meta = json.loads(get(f'{HF_API}/{mid}?{q}'))
         st = meta.get('safetensors')
         if not st and curated:
-            meta['safetensors'] = {'totalFileSize': file_size(mid)}  # parameter count is then estimated from the config
+            size = file_size(mid)
+            if not size and mid in AWAITED:  # the config may come out before the weights
+                return 'skip (no weights yet)', None
+            meta['safetensors'] = {'totalFileSize': size}  # parameter count is then estimated from the config
     except Exception as e:
         code = getattr(e, 'code', 0)
         if 400 <= code < 500 and code != 429:  # gated or gone
@@ -104,7 +107,8 @@ def fetch_curated(ids):
             save(mid, files)
         if status != 'ok':
             since = AWAITED.get(mid)
-            if since and (datetime.date.today() - datetime.date.fromisoformat(since)).days <= MAX_WAIT:
+            # once it is on the site, its failures are reported like those of any other model
+            if since and (datetime.date.today() - datetime.date.fromisoformat(since)).days <= MAX_WAIT and not restore(mid):
                 continue
             problem(f'Curated model {mid} could not be fetched: {status}{", previous data kept" if files else ""}.')
 

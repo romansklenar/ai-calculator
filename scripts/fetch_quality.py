@@ -29,27 +29,30 @@ MODELS = {
 
 def bits(quant):
     """Bits of most weights. Mixed formats name several sizes ('Q8_0-Q2_K', 'IQ2XXS-...-OutQ8'): the experts have the smallest one."""
-    found = [int(d) for d in re.findall(r'(?:Q|HT|FP|W)(\d)', quant)] + [int(d) for d in re.findall(r'(\d)\.\d+bpw', quant)]
+    found = [int(d) for d in re.findall(r'(?:Q|HT|FP?|INT|W)(\d+)', quant) + re.findall(r'(\d+)-?bit', quant)] + [int(d) for d in re.findall(r'(\d)\.\d+bpw', quant)]
     return min(found, default=None)
 
 
 def parse(data):
-    """Returns ({model: [run]}, names missing in MODELS). Unfinished runs and formats without a known size are left out."""
-    out, unknown = {}, set()
+    """Returns ({model: [run]}, names missing in MODELS, formats without a known size). Unfinished runs and those formats are left out."""
+    out, unknown, odd = {}, set(), set()
     for m in data['models']:
         if m['name'] not in MODELS:
             unknown.add(m['name'])
+        if m['incomplete'] or not MODELS.get(m['name']):
+            continue
         b = bits(m['quant'])
-        if m['incomplete'] or not MODELS.get(m['name']) or not b:
+        if not b:
+            odd.add(m['quant'])
             continue
         out.setdefault(MODELS[m['name']], []).append({
             'bits': b, 'quant': m['quant'], 'engine': m['engine'], 'pass1': m['passAt1'], 'pass': m['passedWithinAttempts'], 'total': m['totalTasks'], 'date': m['exportedAt'][:10]})
-    return {k: sorted(v, key=lambda r: (-r['bits'], r['date'])) for k, v in sorted(out.items())}, unknown
+    return {k: sorted(v, key=lambda r: (-r['bits'], r['date'])) for k, v in sorted(out.items())}, unknown, odd
 
 
 if __name__ == '__main__':
     try:
-        found, unknown = parse(get_json(URL, tries=3))
+        found, unknown, odd = parse(get_json(URL, tries=3))
         if len(found) < 5:
             raise ValueError(f'only {len(found)} models')
     except FETCH_ERRORS as e:
@@ -58,4 +61,4 @@ if __name__ == '__main__':
     if unknown:
         problem(f'New models in terminal-bench-mini, add them to MODELS in scripts/fetch_quality.py: {", ".join(sorted(unknown))}.')
     json.dump(found, open(OUT, 'w'), indent=1, ensure_ascii=False)
-    print(f'quality: {len(found)} models, {sum(map(len, found.values()))} runs')
+    print(f'quality: {len(found)} models, {sum(map(len, found.values()))} runs' + (f', left out formats of unknown size: {", ".join(sorted(odd))}' if odd else ''))

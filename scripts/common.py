@@ -96,6 +96,7 @@ def update(path, fn, ids, what, show):
 
 def problem(text):
     """Records a problem that did not stop the refresh, so that it does not go unnoticed."""
+    text = ' '.join(text.split())  # one line: names from other people's data must not start a workflow command or a new item
     print('::warning::' + text)
     os.makedirs(os.path.dirname(PROBLEMS), exist_ok=True)
     with open(PROBLEMS, 'a') as f:
