@@ -29,6 +29,8 @@ step(N) = weights read / (bandwidth · eff)
   some models (DeepSeek V4.1 Flash) state separately, times the number of passes of a looped model. With several GPUs in `vllm`, TFLOPS shrink by `tpC` and `tpP` per doubling.
 - **Total throughput** = `N / (step(N) + N · prompt time / answer length)`: a busy server also processes the prompts of the others.
 - **Active users** are limited by memory: `(usable memory − weights − reserve) / KV cache per user`. The rest waits in a queue.
+- **Several GPUs:** a model that fits on one GPU may run as an independent copy on each. The layout with the higher total speed is used, also when the copies
+  hold fewer users at once than one model split across the GPUs. Copies with several users per GPU are calculated from one GPU, no published measurement covers them.
 
 ## 2. Classes: which coefficients apply
 

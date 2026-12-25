@@ -16,11 +16,12 @@ Pick a model from Hugging Face, set the quantization, context length, number of 
 - **Accurate memory model.** Weights use the actual file sizes of GGUF, MLX, FP8, AWQ and NVFP4 quantizations on Hugging Face. The KV cache only counts layers that need it: full attention, sliding windows, linear attention (Gated DeltaNet, KDA, Mamba), MLA latents and DeepSeek V4 compression are all handled from the config. MoE models need memory for all experts but run at the speed of the active ones.
 - **Calibrated speed estimates, including many users.** Generation, prompt processing and queueing are modelled from memory bandwidth, compute, KV cache, attention cost and GPU interconnect, fitted to about 3,050 published measurements (54 models, 48 kinds of hardware, 1 to 1024 concurrent users) separately for vLLM-class servers and for llama.cpp / MLX. Speeds for one user and the time to the first token come with the interval that contained 80 % of the measurements (none for TPU, Inferentia and offloading, and none for the time to the first token on Radeon with llama.cpp, where there are no data). Cross-validated mean error on models the calibration never saw is 21 % for generation and 29 % for prompts (median 15 % and 20 %), more for unusual setups. Speculative decoding can be switched on.
 - **Shareable links.** *Sdílet nastavení* copies a link with the selected model, machine and all changed inputs, e.g. [`?model=Qwen/Qwen4-35B-A3B&users=8&hw=own-rtx5090`](https://ai-kalkulacka.romansklenar.cz/?model=Qwen/Qwen4-35B-A3B&users=8&hw=own-rtx5090). Parameters are the ids of the form fields, so links can be written by hand. Pasted models and very long links are compressed into `?s=…` in the browser, no external shortener is involved (`site/share.js`).
+- **Where the limit is.** For the selected machine: how much of the memory the model takes, how many users fit next to it, and how speed and waiting change behind that point.
 - **Payback.** Monthly cost by volume (chart): from how many requests per day owned hardware beats renting and hosted APIs. Requests per day give the token volume, utilization and electricity (idle, generating, reading prompts) of every machine, and whether it copes with the busiest hour. Clouds with a 1- or 3-year commitment, API prices with cached input.
 - **Hardware and prices** across more than 250 machines, instances and hosted APIs with region flags (🇪🇺 🇺🇸 🇨🇦 🇬🇧) and filters for region, purchase price, monthly cost, price per 1M tokens and speed:
   - owned: Apple Mac mini, Mac Studio and MacBook Pro (apple.com/cz), PCs with GeForce and RTX PRO GPUs, NVIDIA GB10 (DGX Spark), AMD Ryzen AI Max+ 395 and Radeon AI PRO R9700, multi-machine clusters;
   - rented: Hetzner, OVHcloud, Google Cloud (GPU and TPU), AWS, Azure, DigitalOcean;
-  - hosted APIs: Amazon Bedrock, Microsoft Foundry, Google Vertex AI, Mistral, IONOS, STACKIT, OVHcloud, Hetzner, DigitalOcean, DeepInfra, Fireworks, Groq, Cerebras, OpenRouter (cheapest reliable offer, and within the EU).
+  - hosted APIs: Amazon Bedrock, Microsoft Foundry, Google Vertex AI, Mistral, IONOS, STACKIT, OVHcloud, Hetzner, DigitalOcean, DeepInfra, Fireworks, Groq, Cerebras, OpenRouter (cheapest reliable offer, and within the EU). Every hosted model shows how the provider runs it: quantization, context and longest answer, or that the provider does not state it.
 - **Monthly cost and cost per million tokens,** including amortization, electricity, utilization and VAT settings.
 - **Software requirements and commands** for the selected machine: vLLM / SGLang on NVIDIA and AMD ROCm, llama.cpp with MoE offload, MLX and Ollama on Mac, vLLM on TPU and Inferentia, with links to the actual quantized repositories.
 
@@ -85,7 +86,11 @@ More than 90 % of the prices are part of the refresh (see [how it works](#how-it
 
 ### Checked by hand
 
-How long ahead an API provider announces the end of a model has no machine-readable source. It is kept in `retire` in `data/hardware.base.json`, and `make prices` reports a problem when the last check is older than 90 days. To check it:
+Two things about API providers have no complete machine-readable source. `make prices` reports a problem when the last check of either is older than 90 days.
+
+**How they run a model** (quantization, context, longest answer) is kept in `data/api_specs.json`, for models listed in `api` in `data/hardware.base.json`. What is missing there is filled in from the OpenRouter endpoint list with every refresh. Read the `src` pages, write only what the provider states, leave out what it does not, and set `read` to the day of the check. Sizes written as 128k, 256k and 1M are stored as 131,072, 262,144 and 1,048,576.
+
+**How long ahead they announce the end of a model** is kept in `retire` in `data/hardware.base.json`:
 
 1. Open the `src` page of every provider and compare the stated notice with `txt` (Czech, shown on the page). `own` and `others` tell a provider's own models from those of other authors.
 2. Write what the provider states. If it states nothing, say so (*lhůta nenalezena*), with this year's experience if known.
