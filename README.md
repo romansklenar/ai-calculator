@@ -88,7 +88,7 @@ More than 90 % of the prices are part of the refresh (see [how it works](#how-it
 
 Two things about API providers have no complete machine-readable source. `make prices` reports a problem when the last check of either is older than 90 days.
 
-**How they run a model** (quantization, context, longest answer) is kept in `data/api_specs.json`, for models listed in `api` in `data/hardware.base.json`. What is missing there is filled in from the OpenRouter endpoint list with every refresh. Read the `src` pages, write only what the provider states, leave out what it does not, and set `read` to the day of the check. Sizes written as 128k, 256k and 1M are stored as 131,072, 262,144 and 1,048,576.
+**How they run a model** (quantization, context, longest answer) is kept in `data/api_specs.json`, for models listed in `api` in `data/hardware.base.json`. What is missing there is filled in from the OpenRouter endpoint list with every refresh. Read the `src` pages, write only what the provider states, leave out what it does not, and set `read` to the day of the check. Store an exact number as it is stated (128,000 stays 128,000); sizes written only as 128k, 256k or 1M are stored as 131,072, 262,144 and 1,048,576. The page shows both as 128k.
 
 **How long ahead they announce the end of a model** is kept in `retire` in `data/hardware.base.json`:
 
