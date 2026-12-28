@@ -410,3 +410,55 @@ test('natively quantized weights need a chip with FP8 arithmetic', () => {
   // Q8 of an FP8 model is no better than the original where vLLM runs, a Mac needs it
   assert.ok(!ids(r1, hw('own-pro6000')).includes('q8') && ids(r1, { kind: 'apple' }).includes('q8'));
 });
+
+test('n-gram table and copies: every card is short of memory on its own', () => {
+  const m = { ...E.modelFromEntry(entry('Qwen/Qwen3-30B-A3B')), qs: {} }, big = { ...m, total: m.total + 20e9, ngram: 20e9 }, q = Q('q4');
+  const card = { kind: 'gpu', vendor: 'nvidia', mem: 32, bw: 1792, tf: 210, n: 1, ram: 64 }, two = { ...card, mem: 64, bw: 3584, tf: 420, n: 2, link: 'pcie', ram: 128 };
+  const at = (users, h, model = big) => { const s = scen({ users, ctx: 8192, out: 500 }); return E.perf(model, q, s, E.memory(model, q, s), h); };
+  const one = at(1, card), pair = at(2, two);
+  assert.deepEqual([one.fit, pair.fit, pair.copies], ['ok', 'ok', 2]);
+  near(pair.tableInRam, one.tableInRam, 1, 'one table for each copy');
+  near(pair.tpsAgg, 2 * one.tpsAgg, 1e-9, 'the table is not read as inactive experts');
+  assert.equal(at(2, { ...two, ram: 20 }).copies, undefined, 'the RAM holds one table, not two');
+  let last = 0;
+  for (let users = 2; users <= 200; users += 2) { const { tpsAgg } = at(users, two); assert.ok(tpsAgg >= last * 0.99, users + ' users'); last = tpsAgg; }
+});
+
+test('n-gram table: places for users count with the table moved out', () => {
+  const m = { ...E.modelFromEntry(entry('Qwen/Qwen3-30B-A3B')), qs: {} }, big = { ...m, total: m.total + 20e9, ngram: 20e9 }, q = Q('q4');
+  const at = (users, h) => { const s = scen({ users, ctx: 32768, out: 500 }); return E.perf(big, q, s, E.memory(big, q, s), h); };
+  for (const h of [{ kind: 'apple', mem: 64, bw: 300, tf: 30, n: 1, unified: true }, { kind: 'gpu', vendor: 'nvidia', mem: 48, bw: 1344, tf: 258, n: 1, ram: 64 }]) {
+    const first = at(1, h), { room } = first;
+    assert.ok(!first.tableOnSsd && !first.tableInRam, 'one user: the table stays in');
+    assert.deepEqual([at(room, h).fit, at(room + 1, h).fit, at(room + 1, h).active, at(room, h).room], ['ok', 'queue', room, room], h.kind);
+    const over = at(room + 10, h);
+    near(over.ttftMax, room * over.ttft + 10 * 500 / over.tpsAgg, 1e-9, 'the queue moves at the shown speed');
+  }
+});
+
+test('places on several GPUs: nobody waits up to the limit, the next one does', () => {
+  let moved = 0;
+  for (const id of ['unsloth/Llama-3.3-70B-Instruct', 'Qwen/Qwen3-30B-A3B']) for (const ctx of [8192, 32768, 131072]) for (const mem of [24, 48, 80, 96]) for (const link of ['pcie', 'nvlink']) for (const id2 of ['q4', 'fp8']) {
+    const m = { ...E.modelFromEntry(entry(id)), qs: {} }, q = Q(id2), h = { kind: 'gpu', vendor: 'nvidia', mem: mem * 4, bw: 4 * 1500, tf: 4 * 200, n: 4, link, ram: 64 };
+    const at = users => { const s = scen({ users, ctx, out: 500 }); return E.perf(m, q, s, E.memory(m, q, s), h); }, s = scen({ users: 1, ctx, out: 500 }), p = at(1);
+    if (p.fit !== 'ok') continue;
+    const n = E.placesOf(m, q, s, h, 1, p);
+    assert.equal(at(n).active, n, [id, ctx, mem, link, id2].join());
+    assert.ok(at(n + 1).active <= n, [id, ctx, mem, link, id2].join());
+    if (n !== p.room) moved++;
+  }
+  assert.ok(moved > 0, 'the layout changes with the number of users at least once');
+});
+
+test('block drafts and MTP of MoE models meet at three users, as the page says', () => {
+  const moe = E.modelFromEntry(entry('Qwen/Qwen3-30B-A3B')), better = n => E.specBoost(moe, n, 'mtp') > E.specBoost(moe, n, 'dflash2');
+  assert.deepEqual([2, 3, 8].map(better), [false, true, true]);
+  for (const f of ['index.html', 'app.js']) assert.match(require('fs').readFileSync(require('path').join(__dirname, '..', 'site', f), 'utf8'), /vychází zhruba od 3 (lidí|uživatelů) naráz/);
+});
+
+test('nonsense numbers of heads and experts do not lead to endless places or NaN', () => {
+  const c = { num_hidden_layers: 10, hidden_size: 1024, num_attention_heads: 8 }, st = { total: 1e9 };
+  for (const x of [0, -4]) assert.equal(E.normalize({ ...c, num_key_value_heads: x }, st, 'a/b').nKV, 8);
+  const m = E.normalize({ ...c, num_experts: 4, num_experts_per_tok: 9, moe_intermediate_size: 10 }, st, 'a/b'), s = scen({ users: 5 });
+  assert.ok(isFinite(E.perf(m, Q('q4'), s, E.memory(m, Q('q4'), s), hw('own-pro6000')).tpsAgg));
+});

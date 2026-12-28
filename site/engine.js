@@ -54,11 +54,11 @@ function normalize(c, st, id, ov) {
   const L = g('num_hidden_layers', 'n_layer', 'num_layers') || 0;
   const h = g('hidden_size', 'd_model') || 0;
   const nH = g('num_attention_heads') || 1;
-  const nKV = g('num_key_value_heads') ?? nH;
+  const nKV = num(c.num_key_value_heads) > 0 ? c.num_key_value_heads : nH;
   let hd = num(c.head_dim) > 0 ? c.head_dim : (num(c.qk_head_dim) > 0 ? c.qk_head_dim : h / nH);
   let E = g('num_experts', 'n_routed_experts', 'num_local_experts') || 0;
   if (c.enable_moe_block === false) E = 0;
-  const k = E ? (g('num_experts_per_tok', 'num_experts_per_token', 'top_k_experts', 'moe_topk') || 0) : 0;
+  const k = E ? Math.min(E, g('num_experts_per_tok', 'num_experts_per_token', 'top_k_experts', 'moe_topk') || 0) : 0;
   const shared = E ? (g('n_shared_experts', 'num_shared_experts') ?? (c.shared_expert_intermediate_size ? 1 : 0)) : 0;
   const mi = E ? (g('moe_intermediate_size') || g('intermediate_size') || 0) : 0;
   const eh = g('routed_expert_hidden_size', 'moe_latent_size') || h; // latent MoE: experts operate in a smaller dimension
@@ -304,33 +304,32 @@ const specBoost = (m, N, method) => { const c = specOf(method)[m.E > 0 && m.k > 
 const TP_UNITS = 0.75; // speed grows with units^0.75
 const clusterSpeed = (q, hw, units) => units < 2 ? 1 : hw.unified && hw.vendor === 'nvidia' && q.vllm ? units ** TP_UNITS : CAL.ppEff;
 
-// Performance on given hardware. Scenario s: users, prompt (tokens), fill = average context fill during generation (0-1),
-// out = answer length (when given, throughput includes processing the prompts of the other users), cached = share of the prompt in cache (0-1), spec = speculative decoding ('mtp', 'dflash2' or false).
-// units > 1 = cluster of identical machines: memory adds up, speed follows clusterSpeed().
-// Returns fit (ok | queue = only `active` users fit at once | off = weights partly in RAM | no), tps1 (one user alone), tpsAgg (all users in steady load), ttft (single request), prompt (its length, cut to the context of the model), ttftMax (all users at once, the last one).
 // The n-gram table is only looked up, so it may stay outside the memory of the model when that is short: in system RAM next to a GPU,
 // on the SSD of a Mac (oMLX; 4-8 % slower generation, prompts unchanged, measured on M5 Pro and M4 Max).
 const SSD_TABLE = 0.95;
-function perf(m, q, s, mem, hw, units = 1) {
+function perfTable(m, q, s, mem, hw, units = 1) {
   const table = m.ngram * mem.bpw; // bytes of the n-gram table
   const ssd = hw.kind === 'apple', ram = hw.kind === 'gpu' && !hw.unified && (hw.ram || 0) * units * GIB * 0.85 >= table;
-  if (table && mem.need > usableBytes(hw, units, s.wired) && (ssd || ram)) {
-    const inVram = { ...mem, W: mem.W - table, overhead: mem.overhead - 0.06 * table, need: mem.need - 1.06 * table };
-    const p = perfAll({ ...m, ngram: 0 }, q, s, inVram, ssd ? hw : { ...hw, ram: hw.ram - table / GIB }, units);
-    if (p.fit === 'no') return p;
-    if (ram) return { ...p, tableInRam: table };
-    const slow = v => v?.map ? v.map(slow) : v && v * SSD_TABLE;
-    return { ...p, tableOnSsd: table, ...Object.fromEntries(['tps1', 'tpsGen', 'tpsAgg', 'range1', 'rangeAgg'].map(k => [k, slow(p[k])])) };
-  }
-  return perfAll(m, q, s, mem, hw, units);
+  if (!table || !(ssd || ram)) return perfSplit(m, q, s, mem, hw, units);
+  const without = { ...mem, W: mem.W - table, overhead: mem.overhead - 0.06 * table, need: mem.need - 1.06 * table };
+  // further users push the table out, so they count as places already now
+  if (mem.need <= usableBytes(hw, units, s.wired)) return { ...perfSplit(m, q, s, mem, hw, units), room: maxUsers(without, hw, units, s.wired) };
+  const p = perfSplit({ ...m, ngram: 0 }, q, s, without, ssd ? { ...hw, slow: SSD_TABLE } : { ...hw, ram: hw.ram - table / GIB / units }, units);
+  return p.fit === 'no' ? p : { ...p, [ssd ? 'tableOnSsd' : 'tableInRam']: table };
 }
-// Chooses between one instance over all GPUs and independent copies
-function perfAll(m, q, s, mem, hw, units) {
-  const whole = perfSplit(m, q, s, mem, hw, units), n = hw.n || 1;
+// Performance on given hardware. Scenario s: users, prompt (tokens), fill = average context fill during generation (0-1),
+// out = answer length (when given, throughput includes processing the prompts of the other users), cached = share of the prompt in cache (0-1), spec = speculative decoding ('mtp', 'dflash2' or false).
+// units > 1 = cluster of identical machines: memory adds up, speed follows clusterSpeed().
+// Returns fit (ok | queue = only `active` users fit at once | off = weights partly in RAM | no), tps1 (one user alone), tpsAgg (all users in steady load), ttft (single request), prompt (its length, cut to the context of the model), ttftMax (all users at once, the last one),
+// room (users that fit at once in this layout), copies, and tableInRam / tableOnSsd (bytes of the n-gram table outside; of every copy, each has its own).
+// Chooses between one instance over all GPUs and independent copies.
+function perf(m, q, s, mem, hw, units = 1) {
+  const whole = perfTable(m, q, s, mem, hw, units), n = hw.n || 1;
   // A model that fits on one GPU is better served by an independent copy on each of them (users divided among the copies)
   if (n < 2 || units > 1 || hw.kind !== 'gpu' || s.engine) return whole;
-  const one = { ...hw, n: 1, mem: hw.mem / n, bw: hw.bw / n, tf: hw.tf / n, ram: 0 };
-  const card = users => { const each = { ...s, users }; return perfSplit(m, q, each, memory(m, q, each), one); };
+  // every copy has its share of the system RAM: enough for its own n-gram table, weights do not move there
+  const one = { ...hw, n: 1, mem: hw.mem / n, bw: hw.bw / n, tf: hw.tf / n, ram: (hw.ram || 0) / n, offload: false };
+  const card = users => { const each = { ...s, users }; return perfTable(m, q, each, memory(m, q, each), one); };
   const few = Math.floor(s.users / n), extra = s.users - few * n; // `extra` cards have one user more than the others
   const copy = card(Math.ceil(s.users / n));
   if (copy.fit === 'no') return whole;
@@ -343,6 +342,13 @@ function perfAll(m, q, s, mem, hw, units) {
 }
 // Everybody can be served at once, if need be by one model split across the GPUs instead of the faster copies with a queue
 const holdsAll = p => p.fit === 'ok' || p.tpsWhole > 0;
+// Users served at once before anybody has to wait. More than p.room or less where the faster layout changes with the number of users.
+function placesOf(m, q, s, h, units, p) {
+  if (p.fit === 'no' || !isFinite(p.room)) return 0;
+  const at = users => { const x = { ...s, users }; return perf(m, q, x, memory(m, q, x), h, units); }, full = at(p.room);
+  const n = full.active < p.room ? full.room : p.room, next = at(n + 1);
+  return next.active > n && at(next.room).active === next.room ? next.room : n;
+}
 // One model instance over all GPUs of the machine
 function perfSplit(m, q, s, mem, hw, units = 1) {
   const usable = usableBytes(hw, units, s.wired);
@@ -377,7 +383,7 @@ function perfSplit(m, q, s, mem, hw, units = 1) {
   const step = N => {
     const touched = moe ? Math.max(0, 1 - (1 - kr) ** (N ** CAL.beta) - kr) / (1 - kr || 1) : 0;
     const wRead = (activeB + inactiveB * touched * c.phi) * passes;
-    return (fit === 'off' ? wRead * (1 - off) / (bw * c.eff) + wRead * off / cbw : wRead / (bw * c.eff)) + N * perUser + fixed;
+    return ((fit === 'off' ? wRead * (1 - off) / (bw * c.eff) + wRead * off / cbw : wRead / (bw * c.eff)) + N * perUser + fixed) / (hw.slow || 1);
   };
   const prompt = Math.min(s.prompt, m.maxCtx);
   const tfP = tf * (split && n > 1 ? (V.tpP ?? 1) ** Math.log2(n) : 1); // prompts gain less from more GPUs than generation
@@ -489,4 +495,4 @@ function cheaperSpans(a, b) {
   return spans;
 }
 
-if (typeof module !== 'undefined') module.exports = { fmtSupported, kvScen, pickUnits, quantChoices, bestQuant, trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, macShare, attnFlops, maxUsers, holdsAll, engineOf, specBoost, CAL, setCal, hwClass, netKc, busyShare, monthly, apiPrice, costPer1M, machinesFor, costAt, cheaperSpans };
+if (typeof module !== 'undefined') module.exports = { fmtSupported, kvScen, pickUnits, quantChoices, bestQuant, trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, macShare, attnFlops, maxUsers, holdsAll, placesOf, engineOf, specBoost, CAL, setCal, hwClass, netKc, busyShare, monthly, apiPrice, costPer1M, machinesFor, costAt, cheaperSpans };
