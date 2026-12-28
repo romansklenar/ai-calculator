@@ -65,7 +65,7 @@ test('untrusted config fields cannot carry markup', () => {
 });
 
 test('usable memory: GiB capacity, Apple limits, ECC', () => {
-  assert.equal(E.usableBytes({ mem: 64, kind: 'apple' }), 64 * 2 ** 30 * 0.75);
+  assert.equal(E.usableBytes({ mem: 64, kind: 'apple' }), 64 * 2 ** 30 * 0.81);
   assert.equal(E.usableBytes({ mem: 64, kind: 'apple' }, 2, true), 2 * 64 * 2 ** 30 * 0.9);
   assert.equal(E.usableBytes({ mem: 48, kind: 'gpu', ecc: 0.9375 }), 45 * 2 ** 30 * 0.92);
 });
@@ -287,11 +287,18 @@ test('speculative decoding matches published medians and fades with users', () =
   assert.equal(run(true).ttft, run(false).ttft);
 });
 
+test('memory of a Mac: share for the GPU by size, as reported by Metal', () => {
+  const gib = (mem, wired) => E.usableBytes({ kind: 'apple', mem }, 1, wired) / 2 ** 30;
+  for (const [mem, limit] of [[16, 11.84], [24, 17.76], [32, 24.96], [36, 28.08], [48, 37.44], [64, 51.84], [128, 107.52], [256, 222.72], [512, 464]]) near(gib(mem), limit, 0.002, mem + ' GB');
+  near(gib(64, true), 57.6, 1e-9, 'raised limit');
+  assert.ok(gib(512, true) >= gib(512), 'raising never lowers it');
+});
+
 test('n-gram table: on the SSD of a Mac only when the memory is short', () => {
   // 20.48B of 56.8B parameters are a table that is only looked up; oMLX keeps it on the SSD
   const m = { ...E.modelFromEntry(entry('Qwen/Qwen3-30B-A3B')), qs: {} }, big = { ...m, total: m.total + 20e9, ngram: 20e9 }, s = scen({ ctx: 8192 }), q = Q('q4'), mem = E.memory(big, q, s);
   const mac = gb => ({ kind: 'apple', mem: gb, bw: 170, tf: 18.5, n: 1, unified: true });
-  const need = mem.need / 0.75 / 2 ** 30, short = E.perf(big, q, s, mem, mac(need - 4)), enough = E.perf(big, q, s, mem, mac(need + 4));
+  const need = mem.need / E.macShare(64) / 2 ** 30, short = E.perf(big, q, s, mem, mac(need - 4)), enough = E.perf(big, q, s, mem, mac(need + 4));
   assert.deepEqual([enough.fit, enough.tableOnSsd, short.fit], ['ok', undefined, 'ok']);
   near(short.tableOnSsd, 20e9 * mem.bpw, 1, 'the whole table');
   near(short.tps1 / enough.tps1, 0.95, 1e-6, 'slower generation');

@@ -602,7 +602,7 @@ function renderSw() {
     req.push(`macOS 26 (Tahoe) nebo novější, čip ${esc(h.chip || 'Apple Silicon')}.`);
     req.push(`Runtime: <b>MLX</b> (<code>mlx-lm</code>${m.vision ? ', pro obraz <code>mlx-vlm</code>' : ''}) je na Macu nejrychlejší. Alternativy jsou <b>llama.cpp</b>, <b>LM Studio</b> a <b>Ollama</b> s GGUF.`);
     req.push(`Formát: ${bits ? `MLX ${bits}bit (mlx-community) nebo ` : full ? 'původní váhy v MLX nebo ' : ''}GGUF ${ggufQ}${bits || full ? '' : ' v llama.cpp (MLX tuto velikost nemá)'}. FP8, NVFP4 a AWQ na Macu nefungují.`);
-    if (mem.need - (r.p.tableOnSsd || 0) * 1.06 > usableBytes(h, r.u)) req.push(`Model potřebuje víc než výchozích 75 % paměti: <code>sudo sysctl iogpu.wired_limit_mb=${Math.round(h.mem * 0.9 * 1024)}</code> (platí do restartu).`);
+    if (mem.need - (r.p.tableOnSsd || 0) * 1.06 > usableBytes(h, r.u)) req.push(`Model potřebuje víc než výchozích ${nf(macShare(h.mem) * 100)} % paměti: <code>sudo sysctl iogpu.wired_limit_mb=${Math.round(h.mem * 0.9 * 1024)}</code> (platí do restartu).`);
     if (r.u > 1) req.push(`Cluster ${r.u} Maců: propojení Thunderbolt 5, distribuovaná inference přes <code>mlx.launch</code> / exo nebo llama.cpp RPC.`);
     req.push(disk);
     if (r.p.tableOnSsd) req.push(`Tabulka n-gramových embeddingů (${gb(r.p.tableOnSsd)}) zůstane na SSD, do paměti by se model jinak nevešel. V oMLX zapněte v nastavení modelu <b>SSD N-gram Offload</b>. Odhad počítá se zpomalením o 5 %, jak ho naměřili na Macích s volnou pamětí. Když je paměť skoro plná, může být zpomalení větší, oMLX varuje až před 2,5násobkem. Pokud model odmítne načíst, povolte mu víc paměti v nastavení Memory Guard.`);

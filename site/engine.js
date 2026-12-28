@@ -276,7 +276,11 @@ const attnFlops = (m, depth) => 4 * m.nH * m.hd * (m.compress ? m.full * Math.mi
 
 // Memory available to the model in bytes. Vendors state VRAM and unified memory in GiB; ecc = share left by inline ECC (L4, L40S, A10).
 const GIB = 2 ** 30;
-const usableBytes = (hw, units = 1, wired = false) => hw.mem * units * GIB * (hw.ecc || 1) * (hw.kind === 'apple' ? (wired ? 0.9 : 0.75) : 0.92);
+// Share of the memory that macOS 26 and newer lets the GPU use, by the size of the memory (Metal recommendedMaxWorkingSetSize in public logs of
+// llama.cpp, Ollama, LM Studio and MLX: 17.76 of 24 GiB, 24.96 of 32, 37.44 of 48, 51.84 of 64, 107.52 of 128, 222.72 of 256, 464 of 512).
+// No log for 96 GB, it gets the share of 64 GB. The limit can be raised (wired).
+const macShare = gb => gb < 32 ? 0.74 : gb < 64 ? 0.78 : gb < 128 ? 0.81 : gb < 256 ? 0.84 : gb < 512 ? 0.87 : 0.906;
+const usableBytes = (hw, units = 1, wired = false) => hw.mem * units * GIB * (hw.ecc || 1) * (hw.kind === 'apple' ? Math.max(macShare(hw.mem), wired ? 0.9 : 0) : 0.92);
 
 // Software that would serve this quantization on this hardware: GGUF/MLX formats and offload run on llama.cpp or MLX
 const engineOf = (q, hw, fit) => q.vllm && fit !== 'off' && hw.kind === 'gpu' && !hw.unified ? 'vllm' : 'llama';
@@ -485,4 +489,4 @@ function cheaperSpans(a, b) {
   return spans;
 }
 
-if (typeof module !== 'undefined') module.exports = { fmtSupported, kvScen, pickUnits, quantChoices, bestQuant, trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, attnFlops, maxUsers, holdsAll, engineOf, specBoost, CAL, setCal, hwClass, netKc, busyShare, monthly, apiPrice, costPer1M, machinesFor, costAt, cheaperSpans };
+if (typeof module !== 'undefined') module.exports = { fmtSupported, kvScen, pickUnits, quantChoices, bestQuant, trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, macShare, attnFlops, maxUsers, holdsAll, engineOf, specBoost, CAL, setCal, hwClass, netKc, busyShare, monthly, apiPrice, costPer1M, machinesFor, costAt, cheaperSpans };
