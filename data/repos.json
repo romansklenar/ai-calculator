@@ -157,6 +157,10 @@
 "repo": "mlx-community/Qwen2.5-0.5B-Instruct-4bit",
 "size": 278064920
 },
+"mlx8": {
+"repo": "mlx-community/Qwen2.5-0.5B-Instruct-8bit",
+"size": 525045902
+},
 "fp8": {
 "repo": "RedHatAI/Qwen2.5-0.5B-Instruct-FP8-dynamic",
 "size": 903168968
@@ -167,6 +171,14 @@
 }
 },
 "Qwen/Qwen2.5-0.5B": {
+"mlx4": {
+"repo": "mlx-community/Qwen2.5-0.5B-4bit",
+"size": 278064920
+},
+"mlx8": {
+"repo": "mlx-community/Qwen2.5-0.5B-8bit",
+"size": 525045902
+},
 "fp8": {
 "repo": "RedHatAI/Qwen2.5-0.5B-FP8-dynamic",
 "size": 903168968
@@ -187,6 +199,10 @@
 "mlx4": {
 "repo": "mlx-community/Qwen2.5-1.5B-Instruct-4bit",
 "size": 868628559
+},
+"mlx8": {
+"repo": "mlx-community/Qwen2.5-1.5B-Instruct-8bit",
+"size": 1640414038
 },
 "fp8": {
 "repo": "RedHatAI/Qwen2.5-1.5B-Instruct-FP8-dynamic",
@@ -213,6 +229,10 @@
 "repo": "mlx-community/Qwen2.5-3B-Instruct-4bit",
 "size": 1736293090
 },
+"mlx8": {
+"repo": "mlx-community/Qwen2.5-3B-Instruct-8bit",
+"size": 3279142142
+},
 "fp8": {
 "repo": "RedHatAI/Qwen2.5-3B-Instruct-FP8-dynamic",
 "size": 4021820184
@@ -237,6 +257,10 @@
 "mlx4": {
 "repo": "mlx-community/Qwen2.5-7B-Instruct-4bit",
 "size": 4284346255
+},
+"mlx8": {
+"repo": "mlx-community/Qwen2.5-7B-Instruct-8bit",
+"size": 8092050461
 },
 "fp8": {
 "repo": "RedHatAI/Qwen2.5-7B-Instruct-FP8-dynamic",
@@ -914,6 +938,10 @@
 "repo": "mlx-community/Qwen3.5-27B-4bit",
 "size": 16054764440
 },
+"mlx8": {
+"repo": "mlx-community/Qwen3.5-27B-8bit",
+"size": 29501441102
+},
 "fp8": {
 "repo": "Qwen/Qwen3.5-27B-FP8",
 "size": 30867064054
@@ -973,6 +1001,10 @@
 "mlx4": {
 "repo": "mlx-community/Qwen3.5-35B-A3B-4bit",
 "size": 20391895194
+},
+"mlx8": {
+"repo": "mlx-community/Qwen3.5-35B-A3B-8bit",
+"size": 37721620647
 },
 "fp8": {
 "repo": "Qwen/Qwen3.5-35B-A3B-FP8",
@@ -1045,6 +1077,10 @@
 "awq": {
 "repo": "cyankiwi/Qwen3.5-4B-AWQ-4bit",
 "size": 4040572919
+},
+"nvfp4": {
+"repo": "mlx-community/Qwen3.5-4B-nvfp4",
+"size": 3034267941
 }
 },
 "Qwen/Qwen3.5-9B": {
@@ -1077,6 +1113,10 @@
 "awq": {
 "repo": "QuantTrio/Qwen3.5-9B-AWQ",
 "size": 12376579718
+},
+"nvfp4": {
+"repo": "RedHatAI/Qwen3.5-9B-NVFP4",
+"size": 9361197941
 }
 },
 "Qwen/Qwen3.6-27B": {
@@ -1254,6 +1294,10 @@
 "repo": "mlx-community/Qwen4-35B-A3B-4bit",
 "size": 32155209109
 },
+"mlx8": {
+"repo": "mlx-community/Qwen4-35B-A3B-8bit",
+"size": 59883519549
+},
 "fp8": {
 "repo": "Qwen/Qwen4-35B-A3B-FP8",
 "size": 60173121247
@@ -1278,6 +1322,10 @@
 "mlx4": {
 "repo": "mlx-community/DeepSeek-R1-4bit",
 "size": 419539764444
+},
+"nvfp4": {
+"repo": "nvidia/DeepSeek-R1-NVFP4",
+"size": 423643710858
 }
 },
 "deepseek-ai/DeepSeek-V3.2": {
@@ -1346,6 +1394,14 @@
 }
 },
 "deepseek-ai/DeepSeek-V4-Pro": {
+"mlx4": {
+"repo": "mlx-community/DeepSeek-V4-Pro-4bit",
+"size": 837009221281
+},
+"mlx8": {
+"repo": "mlx-community/DeepSeek-V4-Pro-8bit",
+"size": 849682115415
+},
 "nvfp4": {
 "repo": "nvidia/DeepSeek-V4-Pro-NVFP4",
 "size": 913116312760
@@ -1385,6 +1441,10 @@
 "mlx4": {
 "repo": "mlx-community/gemma-4-12B-it-4bit",
 "size": 6741174840
+},
+"mlx8": {
+"repo": "mlx-community/gemma-4-12B-it-8bit",
+"size": 12716338043
 },
 "fp8": {
 "repo": "RedHatAI/gemma-4-12B-it-FP8-Dynamic",
@@ -1635,7 +1695,12 @@
 "size": 7176467108
 }
 },
-"mistralai/Mistral-7B-Instruct-v0.2": {},
+"mistralai/Mistral-7B-Instruct-v0.2": {
+"mlx4": {
+"repo": "mlx-community/Mistral-7B-Instruct-v0.2-4bit",
+"size": 4262357066
+}
+},
 "mistralai/Mistral-Medium-3.5-128B": {
 "gguf": {
 "repo": "unsloth/Mistral-Medium-3.5-128B-GGUF",
@@ -1933,6 +1998,10 @@
 "repo": "nvidia/Llama-3.1-8B-Instruct-FP8",
 "size": 9081355149
 },
+"awq": {
+"repo": "cyankiwi/Llama-3.1-8B-Instruct-AWQ-INT4",
+"size": 6136914832
+},
 "nvfp4": {
 "repo": "nvidia/Llama-3.1-8B-Instruct-NVFP4",
 "size": 6027949483
@@ -1961,6 +2030,10 @@
 "fp8": {
 "repo": "nvidia/Llama-3.3-70B-Instruct-FP8",
 "size": 72656756014
+},
+"awq": {
+"repo": "cyankiwi/Llama-3.3-70B-Instruct-AWQ-INT4",
+"size": 43779090723
 },
 "nvfp4": {
 "repo": "nvidia/Llama-3.3-70B-Instruct-NVFP4",
@@ -2010,6 +2083,10 @@
 },
 "mlx4": {
 "repo": "mlx-community/gemma-3-27b-it-4bit",
+"size": null
+},
+"mlx8": {
+"repo": "mlx-community/gemma-3-27b-it-8bit",
 "size": null
 },
 "fp8": {
@@ -2173,6 +2250,10 @@
 "Q3_K_M": "UD-Q3_K_XL",
 "Q2_K": "UD-Q2_K_XL"
 }
+},
+"mlx4": {
+"repo": "mlx-community/GLM-5.3-4bit",
+"size": 418321645183
 },
 "awq": {
 "repo": "cyankiwi/GLM-5.3-AWQ-INT4",
@@ -2411,6 +2492,10 @@
 }
 },
 "deepseek-ai/DeepSeek-V4.1-Flash": {
+"mlx4": {
+"repo": "mlx-community/DeepSeek-V4.1-Flash-MLX-4bit",
+"size": 486063018568
+},
 "nvfp4": {
 "repo": "nvidia/DeepSeek-V4.1-Flash-NVFP4",
 "size": 429002083518

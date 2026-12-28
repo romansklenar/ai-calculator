@@ -253,18 +253,6 @@
     "slug": "qwen/qwen4-35b-a3b"
    }
   ],
-  "deepseek-ai/DeepSeek-V3": [
-   {
-    "region": "",
-    "pin": 0.3376,
-    "pout": 0.93895,
-    "quant": "FP4",
-    "ctx": 163840,
-    "out": 16384,
-    "via": "DeepInfra",
-    "slug": "deepseek/deepseek-chat"
-   }
-  ],
   "deepseek-ai/DeepSeek-V3.2": [
    {
     "region": "",
@@ -303,24 +291,25 @@
   "deepseek-ai/DeepSeek-V4.1-Flash": [
    {
     "region": "",
-    "pin": 0.09495,
-    "pcache": 0.0019,
-    "pout": 0.3798,
-    "ctx": 1000000,
-    "out": 393216,
-    "via": "Alibaba",
+    "pin": 0.10866,
+    "pcache": 0.00844,
+    "pout": 0.633,
+    "quant": "FP8",
+    "ctx": 1040000,
+    "out": 943718,
+    "via": "InferenceNet",
     "slug": "deepseek/deepseek-v4.1-flash"
    }
   ],
   "deepseek-ai/DeepSeek-V4.1-Flash-1214": [
    {
     "region": "",
-    "pin": 0.03798,
-    "pcache": 0.00528,
-    "pout": 0.3165,
+    "pin": 0.05792,
+    "pcache": 0.00116,
+    "pout": 0.23168,
+    "quant": "FP8",
     "ctx": 1048576,
-    "out": 262144,
-    "via": "DekaLLM",
+    "via": "Pareto Inference",
     "slug": "deepseek/deepseek-v4.1-flash-1214"
    },
    {
@@ -349,9 +338,9 @@
   "google/gemma-4-31B-it": [
    {
     "region": "",
-    "pin": 0.09073,
-    "pcache": 0.04537,
-    "pout": 0.15192,
+    "pin": 0.08967,
+    "pcache": 0.04431,
+    "pout": 0.14981,
     "quant": "FP8",
     "ctx": 262144,
     "out": 16384,
@@ -474,6 +463,15 @@
     "ctx": 262144,
     "via": "Amazon Bedrock",
     "slug": "mistralai/mistral-large-2512"
+   },
+   {
+    "region": "EU",
+    "pin": 0.594,
+    "pcache": 0.0594,
+    "pout": 1.782,
+    "ctx": 262144,
+    "via": "Mistral",
+    "slug": "mistralai/mistral-large-2512"
    }
   ],
   "mistralai/Mistral-Large-4-1T-A52B": [
@@ -549,7 +547,7 @@
    {
     "region": "EU",
     "pin": 0.6156,
-    "pcache": 0.162,
+    "pcache": 0.1512,
     "pout": 3.6828,
     "quant": "INT4",
     "ctx": 262144,
@@ -571,9 +569,9 @@
   "moonshotai/Kimi-K3.1-Pro": [
    {
     "region": "",
-    "pin": 1.13729,
-    "pcache": 0.14137,
-    "pout": 7.3945,
+    "pin": 0.89253,
+    "pcache": 0.10339,
+    "pout": 5.44063,
     "quant": "FP8",
     "ctx": 1048576,
     "via": "Morph",
