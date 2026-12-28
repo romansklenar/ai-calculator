@@ -66,7 +66,7 @@ let wantCtx = +$('ctx').value;
 const scen = (ctx = wantCtx) => ({
   ctx, users: clamp(Math.round(+$('users').value) || 1, 1, 10000), kvBytes: +$('kv').value,
   prompt: clamp(+$('prompt').value || 1, 1, ctx), wired: $('wired').checked, fill: 0.5,
-  spec: $('spec').value === '1', out: Math.max(1, +$('out').value || 500), cached: clamp(+$('cached').value || 0, 0, 100) / 100
+  spec: [false, 'mtp', 'dflash2'][+$('spec').value] || false, out: Math.max(1, +$('out').value || 500), cached: clamp(+$('cached').value || 0, 0, 100) / 100
 });
 // Typical loads. "users" are people waiting for an answer at the same moment, not the head count.
 const PRESETS = [
@@ -314,7 +314,7 @@ function fitBadge(r) {
   if (r.api) return r.limit ? `<span class="b off">${r.limit}</span>` : '<span class="b ok">API</span>';
   if (!r.fmtOk) return '<span class="b no">formát nelze</span><div class="sub">zvolte jinou kvantizaci</div>';
   const max = roomFor(r), room = !max ? '' : `<div class="sub">naráz max ${nf(max)} uživ.</div>`;
-  return (r.p.fit === 'ok' ? (r.u > 1 ? `<span class="b cl">cluster ${r.u}×</span>` : '<span class="b ok">ano</span>') : r.p.fit === 'queue' ? '<span class="b off">s frontou</span>' : r.p.fit === 'off' ? `<span class="b off">offload ${nf(r.p.off * 100, 0)} %</span>` : '<span class="b no">ne</span>') + room;
+  return (r.p.fit === 'ok' ? (r.u > 1 ? `<span class="b cl">cluster ${r.u}×</span>` : '<span class="b ok">ano</span>') : r.p.fit === 'queue' ? '<span class="b off">s frontou</span>' : r.p.fit === 'off' ? `<span class="b off">offload ${nf(r.p.off * 100, 0)} %</span>` : '<span class="b no">ne</span>') + room + (r.p.tableOnSsd ? `<div class="sub" title="Tabulka n-gramů (${gb(r.p.tableOnSsd)}) se čte z disku, jinak by se model nevešel">část na SSD</div>` : '');
 }
 
 // Table sorting
@@ -525,7 +525,7 @@ function drawLimit(r) {
   const full = at(limit); // the machine may switch between copies and one split model as users are added
   if (full.active < limit) limit = full.room;
   const p = at(limit), n = p.copies || 1, each = memory(m, q, { ...s, users: Math.ceil(limit / n) }), slot = each.perSeq + each.stateSeq, slots = Math.floor(limit / n);
-  const W = each.W - (p.tableInRam || 0), has = usableBytes(r.h, r.u, s.wired) / n, extra = has - W - slots * slot, reserve = Math.min(extra, each.overhead), free = Math.max(0, extra - reserve);
+  const W = each.W - (p.tableInRam || p.tableOnSsd || 0), has = usableBytes(r.h, r.u, s.wired) / n, extra = has - W - slots * slot, reserve = Math.min(extra, each.overhead), free = Math.max(0, extra - reserve);
   const people = (k, one, few, many) => `${nf(k)} ${k === 1 ? one : k < 5 ? few : many}`, forUsers = k => people(k, 'uživatele', 'uživatele', 'uživatelů');
   const where = p.copies ? 'Na jednu kartu' : r.u > 1 ? `Do ${r.u} strojů` : 'Do stroje', off = p.fit === 'off';
   const cause = off ? `Váhy se do paměti karty nevejdou celé, zbytek je v pomalejší RAM. Místo pak zbývá na KV cache pro ${forUsers(limit)} naráz.`
@@ -602,9 +602,12 @@ function renderSw() {
     req.push(`macOS 26 (Tahoe) nebo novější, čip ${esc(h.chip || 'Apple Silicon')}.`);
     req.push(`Runtime: <b>MLX</b> (<code>mlx-lm</code>${m.vision ? ', pro obraz <code>mlx-vlm</code>' : ''}) je na Macu nejrychlejší. Alternativy jsou <b>llama.cpp</b>, <b>LM Studio</b> a <b>Ollama</b> s GGUF.`);
     req.push(`Formát: ${bits ? `MLX ${bits}bit (mlx-community) nebo ` : full ? 'původní váhy v MLX nebo ' : ''}GGUF ${ggufQ}${bits || full ? '' : ' v llama.cpp (MLX tuto velikost nemá)'}. FP8, NVFP4 a AWQ na Macu nefungují.`);
-    if (mem.need > usableBytes(h, r.u)) req.push(`Model potřebuje víc než výchozích 75 % paměti: <code>sudo sysctl iogpu.wired_limit_mb=${Math.round(h.mem * 0.9 * 1024)}</code> (platí do restartu).`);
+    if (mem.need - (r.p.tableOnSsd || 0) * 1.06 > usableBytes(h, r.u)) req.push(`Model potřebuje víc než výchozích 75 % paměti: <code>sudo sysctl iogpu.wired_limit_mb=${Math.round(h.mem * 0.9 * 1024)}</code> (platí do restartu).`);
     if (r.u > 1) req.push(`Cluster ${r.u} Maců: propojení Thunderbolt 5, distribuovaná inference přes <code>mlx.launch</code> / exo nebo llama.cpp RPC.`);
     req.push(disk);
+    if (r.p.tableOnSsd) req.push(`Tabulka n-gramových embeddingů (${gb(r.p.tableOnSsd)}) zůstane na SSD, do paměti by se model jinak nevešel. V oMLX zapněte v nastavení modelu <b>SSD N-gram Offload</b>. Odhad počítá se zpomalením o 5 %, jak ho naměřili na Macích s volnou pamětí. Když je paměť skoro plná, může být zpomalení větší, oMLX varuje až před 2,5násobkem. Pokud model odmítne načíst, povolte mu víc paměti v nastavení Memory Guard.`);
+    req.push('<b>oMLX</b> je server postavený na MLX: obsluhuje víc uživatelů naráz, cache promptů odkládá na SSD a umí MTP i DFlash2. Stejný model v něm bývá znatelně rychlejší než v llama.cpp.');
+    cmds.push(['oMLX (OpenAI API na portu 8000)', `brew install --cask omlx\nomlx serve --model-dir ~/models   # model ${mlx ? mlx : 've formátu MLX'} stáhnete v aplikaci`]);
     if (mlx || bits) cmds.push(mlx ? ['MLX server (OpenAI API na portu 8080)', `pip install -U mlx-lm${m.vision ? ' mlx-vlm' : ''}\nmlx_lm.server --model ${mlx} --port 8080`]
       : ['MLX server · MLX verze nenalezena, převod', `pip install -U mlx-lm\nmlx_lm.convert --hf-path ${id} -q --q-bits ${bits} --mlx-path ./${name}-mlx\nmlx_lm.server --model ./${name}-mlx --port 8080`]);
     cmds.push(['llama.cpp', `brew install llama.cpp\n${llama()}`], ollama);
@@ -626,6 +629,7 @@ function renderSw() {
   } else {
     req.push(h.rocm ? 'Linux (Ubuntu 22.04/24.04), AMD ROCm ' + (hwClass(h) === 'radeon' ? '≥ 7' : '≥ 6.4 (MI300X/MI325X) nebo ≥ 7 (MI350X)') + ', Docker s přístupem k /dev/kfd a /dev/dri.'
       : `Linux (Ubuntu 22.04/24.04), NVIDIA driver ${h.blackwell || h.fp4 ? '≥ 570 a CUDA ≥ 12.8 (Blackwell)' : '≥ 550 a CUDA ≥ 12.4'}, Docker s NVIDIA Container Toolkit.`);
+    if (r.p.fit === 'off' && m.E) req.push('Odhad platí pro llama.cpp, které část vah počítá v pomalé RAM. Specializované enginy, například <a href="https://github.com/Niko1221/Strata">Strata</a>, drží na kartě nejčastěji používané experty a jejich autoři hlásí několikanásobně vyšší rychlost. Nezávisle ověřené to zatím nemáme, proto s tím odhad nepočítá.');
     if (r.p.tableInRam) req.push(`Tabulka n-gramových embeddingů (${gb(r.p.tableInRam)}) zůstane v systémové RAM, na kartě by se model jinak nevešel. Rychlost to neovlivní, runtime to ale musí podporovat (vLLM a llama.cpp ano).`);
     if (r.p.fit === 'off') {
       req.push(m.E ? `Model se nevejde do VRAM: použijte <b>llama.cpp</b> a odložte ${nf(r.p.off * 100, 0)} % vah (MoE expertů) do systémové RAM přes <code>--n-cpu-moe ${nCpuMoe}</code>. Rychlost pak určuje propustnost RAM.` : `Model se nevejde do VRAM: <b>llama.cpp</b> s částečným offloadem vrstev (<code>-ngl ${nf(ngl)}</code> z ${nf(m.L)}). U dense modelu je to výrazně pomalé.`);
@@ -653,7 +657,7 @@ function renderSw() {
     }
     cmds.push([q.gguf ? 'llama.cpp' : `llama.cpp (alternativa s GGUF ${ggufQ})`, llama()]);
   }
-  if (s.spec && !r.api) req.push(`Spekulativní dekódování: ověřte, že model má MTP vrstvy nebo pomocný model (DFlash, EAGLE), a zapněte ho (${r.p.engine === 'vllm' ? 'vLLM <code>--speculative-config</code>' : 'llama.cpp <code>--spec-type draft-mtp</code>'}).${r.p.fit === 'off' ? ' Při offloadu do RAM se zisk nepočítá.' : ''}`);
+  if (s.spec && !r.api) req.push(`${s.spec === 'mtp' ? `Spekulativní dekódování MTP: ověřte, že soubory modelu obsahují MTP vrstvy, a zapněte ho (${r.p.engine === 'vllm' ? 'vLLM <code>--speculative-config</code>' : h.kind === 'apple' ? 'v nastavení modelu v oMLX, v llama.cpp <code>--spec-type draft-mtp</code>' : 'llama.cpp <code>--spec-type draft-mtp</code>'}).` : 'Spekulativní dekódování DFlash2: k modelu musí existovat pomocný model DFlash2 (na Hugging Face hledejte název modelu a „DFlash2“) a runtime ho musí podporovat (SGLang, vLLM, na Macu oMLX). '+ (m.E ? ' U MoE modelů bývá pro víc než asi 8 uživatelů naráz výhodnější MTP.' : '')}${r.p.fit === 'off' ? ' Při offloadu do RAM se zisk nepočítá.' : ''}`);
   if (s.cached && !r.api && h.kind !== 'tpu') req.push('Cache promptu: šetří jen tehdy, když se nový text přidává na konec a historie všech souběžných konverzací se vejde do paměti. Jinak se prompt počítá celý znovu.' +
     (r.p.engine === 'vllm' ? (m.lin ? ' U hybridního modelu přidejte ve vLLM <code>--prefix-match-unit 64 --enable-mamba-shared-prefix-checkpoint</code>.' : '') : h.kind === 'apple' ? '' : ' V llama.cpp pro delší konverzace zvyšte <code>--cache-ram</code> (výchozí strop je 8 GiB).'));
   const note = model.entry.meta?.note;
@@ -730,6 +734,7 @@ function sources() {
     ['InferenceX, SemiAnalysis: měření rychlosti na serverových GPU (Apache 2.0, délky přepočtené na skutečné)', 'https://inferencex.semianalysis.com/'],
     ['Ostatní měření rychlosti: autoři a licence, každá série má v tabulce ověření odkaz na zdroj', 'https://github.com/romansklenar/ai-calculator/blob/main/docs/data-licenses.md'],
     ['Terminal-Bench-Local Core-19, Donato Capitella: kvalita kvantizovaných modelů (Apache 2.0)', TEST_URL],
+    ['Spekulativní dekódování: 274 publikovaných dvojic měření s MTP nebo DFlash2 a bez nich, doplněné o testy BottleCap AI (Apache 2.0)', 'https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B-NVFP4'],
     ['Epoch AI: Epoch Capabilities Index (CC-BY 4.0)', 'https://epoch.ai/benchmarks'],
     ['LMArena: leaderboard dataset (CC-BY 4.0)', 'https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset'],
     [`Kurzy ČNB ${HW.rates.date}`, HW.rates.src || 'https://www.cnb.cz']
@@ -1100,7 +1105,7 @@ function drawCompare() {
   const R = [
     ['Vejde se?', null, 0, fitBadge],
     ['Kvantizace', null, 0, r => r.api ? esc(r.api.spec?.quant || 'neuvedena') : `${esc(r.q.name)}<div class="sub">${nf(r.mem.W * 8 / r.m.total, 1)} bitu na parametr</div>`],
-    ['Paměť', null, 0, r => r.api ? '–' : `${gb(r.mem.need)}<div class="sub">z ${gb(usableBytes(r.h, r.u, $('wired').checked))} použitelných</div>`],
+    ['Paměť', null, 0, r => r.api ? '–' : `${gb(r.mem.need)}<div class="sub">z ${gb(usableBytes(r.h, r.u, $('wired').checked))} použitelných${r.p.tableInRam ? `, ${gb(r.p.tableInRam)} v RAM` : r.p.tableOnSsd ? `, ${gb(r.p.tableOnSsd)} na SSD` : ''}</div>`],
     ['Rychlost pro 1 uživatele', run(r => r.p.tps1), 1, r => usable(r) ? `${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)} tok/s${meter(r.p.tps1)}${rangeSub(r)}` : '–'],
     ['Propustnost celkem', run(r => r.p.tpsAgg), 1, r => usable(r) ? `${nf(r.p.tpsAgg, 0)} tok/s${s.users > 1 ? `<div class="sub">${perUserTxt(r)} na uživ.</div>` : ''}` : '–'],
     ['Čekání na 1. token', run(r => r.p.ttft), -1, r => usable(r) ? ttftCell(r, s.users) : '–'],

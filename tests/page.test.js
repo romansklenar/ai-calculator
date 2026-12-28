@@ -89,3 +89,13 @@ test('every hand-checked API parameter belongs to a listed model', () => {
   const specs = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'api_specs.json'))), listed = new Set(site('hardware.json').api.map(a => a.provider + '|' + a.model));
   for (const [p, { models }] of Object.entries(specs.providers)) for (const m of Object.keys(models)) assert.ok(listed.has(p + '|' + m), p + ' ' + m);
 });
+
+test('a Mac with little memory keeps the n-gram table on the SSD and says so', async () => {
+  const id = site('hardware.json').hw.find(h => h.name === 'Mac mini M6 32 GB').id;
+  const page = await open({ search: `?model=Qwen/Qwen4-35B-A3B&hw=${id}&quant=q4&users=1&ctx=8192&spec=2` });
+  assert.match(rowOf(page, 'hwt', `data-id="${id}"`), /ano.*část na SSD/);
+  const text = plain(page.$('req').innerHTML);
+  assert.match(text, /SSD N-gram Offload/);
+  assert.match(text, /DFlash2: k modelu musí existovat pomocný model/);
+  assert.match(plain(page.$('cmds').innerHTML), /omlx serve/);
+});

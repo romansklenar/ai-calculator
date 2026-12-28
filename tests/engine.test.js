@@ -277,11 +277,26 @@ test('n-gram table may stay in system RAM', () => {
 test('speculative decoding matches published medians and fades with users', () => {
   const dense = E.modelFromEntry(entry('unsloth/Llama-3.3-70B-Instruct')), moe = E.modelFromEntry(entry('Qwen/Qwen3-30B-A3B'));
   near(E.specBoost(dense, 1), 2.1, 0.05, 'dense, one user');
-  near(E.specBoost(moe, 1), 1.37, 0.05, 'MoE, one user');
+  near(E.specBoost(moe, 1), 1.4, 0.05, 'MoE, one user');
+  near(E.specBoost(dense, 1, 'dflash2'), 2.9, 0.05, 'block drafts, dense');
+  near(E.specBoost(moe, 1, 'dflash2'), 1.7, 0.05, 'block drafts, MoE');
+  assert.ok(E.specBoost(moe, 8, 'dflash2') < E.specBoost(moe, 8, 'mtp'), 'block drafts of MoE models fade faster');
   assert.ok(E.specBoost(dense, 64) < 1.3 && E.specBoost(moe, 32) < 1.05 && E.specBoost(moe, 1000) >= 1);
   const s = scen(), mem = E.memory(moe, Q('q4'), s), run = spec => E.perf(moe, Q('q4'), { ...s, spec }, mem, hw('own-pro6000'));
   near(run(true).tps1 / run(false).tps1, E.specBoost(moe, 1), 1e-9, 'applied to generation');
   assert.equal(run(true).ttft, run(false).ttft);
+});
+
+test('n-gram table: on the SSD of a Mac only when the memory is short', () => {
+  // 20.48B of 56.8B parameters are a table that is only looked up; oMLX keeps it on the SSD
+  const m = { ...E.modelFromEntry(entry('Qwen/Qwen3-30B-A3B')), qs: {} }, big = { ...m, total: m.total + 20e9, ngram: 20e9 }, s = scen({ ctx: 8192 }), q = Q('q4'), mem = E.memory(big, q, s);
+  const mac = gb => ({ kind: 'apple', mem: gb, bw: 170, tf: 18.5, n: 1, unified: true });
+  const need = mem.need / 0.75 / 2 ** 30, short = E.perf(big, q, s, mem, mac(need - 4)), enough = E.perf(big, q, s, mem, mac(need + 4));
+  assert.deepEqual([enough.fit, enough.tableOnSsd, short.fit], ['ok', undefined, 'ok']);
+  near(short.tableOnSsd, 20e9 * mem.bpw, 1, 'the whole table');
+  near(short.tps1 / enough.tps1, 0.95, 1e-6, 'slower generation');
+  near(short.ttft, enough.ttft, 1e-9, 'prompts unchanged');
+  assert.equal(E.perf(big, q, s, mem, { ...hw('own-strixhalo'), mem: need - 4 }).tableOnSsd, undefined, 'other machines with unified memory: not measured');
 });
 
 test('linked GB10 machines', () => {

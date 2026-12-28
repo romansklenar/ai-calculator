@@ -101,8 +101,22 @@ In December 2026 the serving data were cleaned: 27 InferenceX series had been en
 now the real averages (0.9 × nominal), and 5 series from development builds gave way to stable releases of the same configuration.
 This corrected the count of measurements; on the same points the prompt error did not change beyond noise (mean 40 → 42 %, median 27 → 26 %).
 
-Speculative decoding (`SPEC` in the engine) is a separate multiplier from 159 published pairs with and without it: one median for dense and one
-for MoE models, fading with the number of users.
+Speculative decoding (`SPEC` in the engine) is a separate multiplier from published pairs with and without it, one for heads trained with the model
+(MTP) and one for block drafters (DFlash2), each for dense and for MoE models. Every source and model has the same weight, however many pairs it lists:
+
+| Method | Dense: gain, users | MoE: gain, users | Pairs | Sources |
+|---|---|---|---|---|
+| MTP | 1.1, 10 | 0.4, 3 | 197 | 29 |
+| DFlash2 | 1.9, 10 | 0.7, 1 | 77 | 11 |
+
+Speed × (1 + gain / (1 + (N − 1) / users)). DFlash2 on dense models rests on two sources. How it fades there is unclear: the gain of
+Muse Glimmer 1.5 is gone at 8 users, while the first DFlash on Muse Glimmer still gives 3× and Qwen3.8 27B on DGX Spark about 2.6× (Alzeo, against our
+estimate without drafts), so the fading of MTP is used. Drafters are measured mostly on
+code, reasoning and mixed prompts; free prose gains less.
+
+The n-gram table of some models may stay on the SSD of a Mac (`SSD_TABLE` 0.95): generation 4-8 % slower in two tests with the table in memory and on
+the SSD on the same machine ([M5 Pro](https://vogella.com/blog/using-and-optimizing-qwen4-35b-a3b/), [M4 Max](https://huggingface.co/tc3oliver/Qwen4-35B-A3B-oQ3.5h-hc8-mtp)),
+prompts unchanged. Neither covers a Mac whose memory is nearly full; oMLX warns of up to 2.5× slower generation there.
 
 The current accuracy is printed by `make calibrate` and shown on the page under "Ověření odhadu proti publikovaným benchmarkům".
 
@@ -133,7 +147,8 @@ length as really sent (InferenceX: 0.9 × nominal), `kv` = bytes per KV cache va
 
 Prompt speeds of prompts under 1,500 tokens are ignored (`MIN_PROMPT`): a fixed start-up time dominates there. With `"chunk": 2048` the prompt speed is that
 of 2,048 new tokens after the given context (llama-bench `-d`), not the average over the whole prompt. `date` is the day of the measurement.
-Use stock builds of the engines only, not forks with custom kernels.
+Use stock builds of the engines only, not forks with custom kernels. With several users enter only sustained throughput: a short batch with
+answers of different lengths ends with most places empty (why the 64-request results of ThinkingCap-Qwen4 are left out).
 
 Use output tokens only (not input + output), a fixed number of concurrent requests and runs without speculative decoding. The model
 must be in the catalog. Then run `make calibrate check` and compare the held-out error before and after.

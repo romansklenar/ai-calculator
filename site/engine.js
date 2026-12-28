@@ -284,10 +284,16 @@ const engineOf = (q, hw, fit) => q.vllm && fit !== 'off' && hw.kind === 'gpu' &&
 // Users whose KV cache fits next to the weights (further requests wait in a queue)
 const maxUsers = (mem, hw, units = 1, wired = false) => Math.max(0, Math.floor((usableBytes(hw, units, wired) - mem.W - mem.overhead) / (mem.perSeq + mem.stateSeq)));
 
-// Speed-up from speculative decoding (MTP, DFlash, a draft model): medians of 159 published pairs with and without it, ordinary text.
-// It fades with more users because the server is busy anyway, faster for MoE models, where every drafted token wakes other experts.
-const SPEC = { dense: { gain: 1.1, users: 15 }, moe: { gain: 0.37, users: 2 } };
-const specBoost = (m, N) => { const c = m.E > 0 && m.k > 0 ? SPEC.moe : SPEC.dense; return 1 + c.gain / (1 + (N - 1) / c.users); };
+// Speed-up from speculative decoding: medians of published pairs with and without it (docs/calibration.md), ordinary text.
+// mtp = heads trained with the model, dflash2 = a separate draft model that proposes whole blocks. It fades with more users because the
+// server is busy anyway, faster for MoE models, where every drafted token wakes other experts.
+// range = interval of 80 % of the pairs around the median.
+const SPEC = {
+  mtp: { dense: { gain: 1.1, users: 10 }, moe: { gain: 0.4, users: 3 }, range: [0.8, 1.3] },
+  dflash2: { dense: { gain: 1.9, users: 10 }, moe: { gain: 0.7, users: 1 }, range: [0.7, 1.8] }
+};
+const specOf = method => SPEC[method] || SPEC.mtp;
+const specBoost = (m, N, method) => { const c = specOf(method)[m.E > 0 && m.k > 0 ? 'moe' : 'dense']; return 1 + c.gain / (1 + (N - 1) / c.users); };
 
 // Linked machines. NVIDIA GB10 with vLLM or SGLang splits every layer (measured 1.5-1.8x on 2 units, about 3x on 4);
 // elsewhere the layers are divided among the machines, which adds memory but no speed.
@@ -295,15 +301,22 @@ const TP_UNITS = 0.75; // speed grows with units^0.75
 const clusterSpeed = (q, hw, units) => units < 2 ? 1 : hw.unified && hw.vendor === 'nvidia' && q.vllm ? units ** TP_UNITS : CAL.ppEff;
 
 // Performance on given hardware. Scenario s: users, prompt (tokens), fill = average context fill during generation (0-1),
-// out = answer length (when given, throughput includes processing the prompts of the other users), cached = share of the prompt in cache (0-1), spec = speculative decoding.
+// out = answer length (when given, throughput includes processing the prompts of the other users), cached = share of the prompt in cache (0-1), spec = speculative decoding ('mtp', 'dflash2' or false).
 // units > 1 = cluster of identical machines: memory adds up, speed follows clusterSpeed().
 // Returns fit (ok | queue = only `active` users fit at once | off = weights partly in RAM | no), tps1 (one user alone), tpsAgg (all users in steady load), ttft (single request), prompt (its length, cut to the context of the model), ttftMax (all users at once, the last one).
+// The n-gram table is only looked up, so it may stay outside the memory of the model when that is short: in system RAM next to a GPU,
+// on the SSD of a Mac (oMLX; 4-8 % slower generation, prompts unchanged, measured on M5 Pro and M4 Max).
+const SSD_TABLE = 0.95;
 function perf(m, q, s, mem, hw, units = 1) {
   const table = m.ngram * mem.bpw; // bytes of the n-gram table
-  if (table && mem.need > usableBytes(hw, units, s.wired) && hw.kind === 'gpu' && !hw.unified && (hw.ram || 0) * units * GIB * 0.85 >= table) {
+  const ssd = hw.kind === 'apple', ram = hw.kind === 'gpu' && !hw.unified && (hw.ram || 0) * units * GIB * 0.85 >= table;
+  if (table && mem.need > usableBytes(hw, units, s.wired) && (ssd || ram)) {
     const inVram = { ...mem, W: mem.W - table, overhead: mem.overhead - 0.06 * table, need: mem.need - 1.06 * table };
-    const p = perfAll({ ...m, ngram: 0 }, q, s, inVram, { ...hw, ram: hw.ram - table / GIB }, units);
-    return p.fit === 'no' ? p : { ...p, tableInRam: table };
+    const p = perfAll({ ...m, ngram: 0 }, q, s, inVram, ssd ? hw : { ...hw, ram: hw.ram - table / GIB }, units);
+    if (p.fit === 'no') return p;
+    if (ram) return { ...p, tableInRam: table };
+    const slow = v => v?.map ? v.map(slow) : v && v * SSD_TABLE;
+    return { ...p, tableOnSsd: table, ...Object.fromEntries(['tps1', 'tpsGen', 'tpsAgg', 'range1', 'rangeAgg'].map(k => [k, slow(p[k])])) };
   }
   return perfAll(m, q, s, mem, hw, units);
 }
@@ -367,14 +380,14 @@ function perfSplit(m, q, s, mem, hw, units = 1) {
   const mid = prompt * (1 + (s.cached || 0)) / 2;
   const perToken = 2 * m.activeIn * passes / (tfP * c.fl * (moe ? c.moeF : 1)) + attnFlops(m, mid) * (m.activeIn / m.active) * (m.mla || m.compress ? c.mlaE ?? 1 : 1) / (tfP * c.attE); // the uncached rest is at the end of the prompt
   const prefill = prompt * (1 - (s.cached || 0)) * perToken + (fit === 'off' ? mem.W * off * passes / cbw : 0);
-  const boost = n => s.spec && fit !== 'off' ? specBoost(m, n) : 1; // with weights in RAM the gain is not predictable
+  const boost = n => s.spec && fit !== 'off' ? specBoost(m, n, s.spec) : 1; // with weights in RAM the gain is not predictable
   const gen = step(N) / boost(N), tpsAgg = N / (gen + (s.out ? N * prefill / s.out : 0));
   // last request of a burst: its own batch of prompts, plus the queue when not everybody fits at once
   const ttftMax = N * prefill + (s.users > N ? (s.users - N) * (s.out || 500) / tpsAgg : 0);
   // tpsGen = generation only, tpsAgg includes the time spent on prompts of the other users
   // interval in which 80 % of published measurements fell (see scripts/calibrate.js); null = no data for this kind of machine.
-  // Speculative decoding adds its own spread: the gain of 80 % of the pairs was within about 0.7-1.5x of the median.
-  const spread = (r, v, n) => r && fit !== 'off' ? [v * r[0] * (boost(n) > 1 ? 0.7 : 1), v * r[1] * (boost(n) > 1 ? 1.5 : 1)] : null;
+  // Speculative decoding adds its own spread.
+  const wide = specOf(s.spec).range, spread = (r, v, n) => r && fit !== 'off' ? [v * r[0] * (boost(n) > 1 ? wide[0] : 1), v * r[1] * (boost(n) > 1 ? wide[1] : 1)] : null;
   const pr = fit !== 'off' && c.rangePrompt;
   return { rangeTtft: pr ? [prefill / pr[1], prefill / pr[0]] : null, range1: spread(c.range, boost(1) / step(1), 1), rangeAgg: spread(s.users > 1 ? c.rangeMulti : c.range, tpsAgg, N), fit, off, engine, tps1: boost(1) / step(1), tpsGen: N / gen, tpsAgg, prompt, ttft: prefill, ttftMax, active: N, room };
 }
