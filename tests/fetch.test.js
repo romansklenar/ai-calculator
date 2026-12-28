@@ -65,6 +65,10 @@ def get_json(url, **kw):
 f.get_json, f.problem = get_json, reported.append
 print(json.dumps([f.one('a/M-1B', {'mlx8': {'repo': 'mlx-community/M-1B-8bit', 'size': 5}}), reported]))`);
   const kept = { mlx8: { repo: 'mlx-community/M-1B-8bit', size: 9 } };
+  assert.deepEqual(py(`
+import json, fetch_repos as f
+f.get_json = lambda url, **kw: [{'id': 'mlx-community/M-1B-nvfp4', 'downloads': 1}]
+print(json.dumps(f.one('a/M-1B', {'nvfp4': {'repo': 'mlx-community/M-1B-nvfp4'}})))`), {}, 'an MLX repository is not NVFP4 for vLLM');
   assert.deepEqual(run(['mlx-community/M-1B-8bit', 'someone/M-1B-8bit'], true), [kept, []], 'found by the search of one format');
   assert.deepEqual(run([], false), [kept, []], 'not found, but it still exists');
   const [none, reported] = run([], true);

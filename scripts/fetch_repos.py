@@ -10,7 +10,8 @@ WORD = {'gguf': 'GGUF', 'mlx4': '4bit', 'mlx8': '8bit', 'fp8': 'FP8', 'awq': 'AW
 LIMIT = 100  # results of one search; popular models have more
 OUT = os.path.join(DATA, 'repos.json')
 GGUF_ORGS = ['unsloth', 'bartowski', 'lmstudio-community', 'ggml-org']
-TRUST = set(GGUF_ORGS) | {'mlx-community', 'nvidia', 'RedHatAI', 'QuantTrio', 'cyankiwi'}
+MLX = {'mlx-community'}  # Mac only, also its -nvfp4 versions, which vLLM cannot load
+TRUST = set(GGUF_ORGS) | {'nvidia', 'RedHatAI', 'QuantTrio', 'cyankiwi'}
 # gguf field of QUANTS (site/engine.js) -> file name tags, best match first (models released in FP4 have only MXFP4 files)
 GQ = {'Q8_0': ['Q8_0', 'UD-Q8_K_XL'], 'Q6_K': ['Q6_K', 'UD-Q6_K', 'UD-Q6_K_XL'], 'Q5_K_M': ['Q5_K_M', 'UD-Q5_K_M', 'UD-Q5_K_XL'],
       'Q4_K_M': ['Q4_K_M', 'UD-Q4_K_M', 'UD-Q4_K_XL', 'MXFP4', 'MXFP4_MOE'], 'Q3_K_M': ['Q3_K_M', 'UD-Q3_K_M', 'UD-Q3_K_XL'], 'Q2_K': ['Q2_K', 'UD-Q2_K_XL']}
@@ -78,7 +79,7 @@ def one(mid, old=None):
     r = {}
     for tag, p in PAT.items():
         rx = re.compile('^' + re.escape(name) + p + '$', re.I)
-        orgs = {'mlx-community'} if tag.startswith('mlx') else TRUST | {org}
+        orgs = MLX if tag.startswith('mlx') else TRUST | {org}
         fits = lambda found: [m for m in found if rx.match(m['id'].split('/')[-1]) and m['id'].split('/')[0] in orgs]
         c = fits(cands)
         if not c and len(by_name) >= LIMIT:
