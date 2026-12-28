@@ -47,6 +47,26 @@ with tempfile.TemporaryDirectory() as d:
   assert.match(reported.join(), /3 of 50/);
 });
 
+test('OpenRouter: an unexpected answer costs one model, not the whole refresh', () => {
+  assert.deepEqual(py(`
+import json, fetch_openrouter as o
+def ask(endpoint):
+    o.get_json = lambda url, **kw: {'data': {'endpoints': [endpoint]}}
+    return isinstance(o.one(('a/m', '')), Exception)
+print(json.dumps([ask({'provider_name': 'DeepInfra'}), ask({'provider_name': 'DeepInfra', 'tag': None, 'pricing': {}})]))`), [true, true]);
+});
+
+test('quantized versions: a repository renamed out of the trusted authors is not used', () => {
+  const [found, reported] = py(`
+import json, fetch_repos as f
+reported = []
+f.get_json = lambda url, **kw: [] if url.split('?')[0] == f.HF_API else {'id': 'someone/M-1B-8bit', 'safetensors': {'totalFileSize': 9}}
+f.problem = reported.append
+print(json.dumps([f.one('a/M-1B', {'mlx8': {'repo': 'mlx-community/M-1B-8bit'}}), reported]))`);
+  assert.deepEqual(found, {});
+  assert.match(reported.join(), /no longer available/);
+});
+
 test('quantized versions: a cut-off search does not lose a format, a deleted repository is reported', () => {
   const run = (hits, gone) => py(`
 import json, urllib.error, urllib.parse, fetch_repos as f

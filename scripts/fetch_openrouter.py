@@ -58,9 +58,9 @@ def one(job):
     host, fee = HOSTS[region]
     try:
         endpoints = get_json(f'https://{host}/api/v1/models/{slug}/endpoints', tries=3, headers=AGENT)['data']['endpoints']
+        e, specs = cheapest(endpoints), {} if region else direct(endpoints)
     except FETCH_ERRORS as err:
         return err
-    e, specs = cheapest(endpoints), {} if region else direct(endpoints)
     if not e:
         return None, specs
     usd = {k: round(float(e['pricing'][f]) * 1e6 * fee, 5) for k, f in (('pin', 'prompt'), ('pcache', 'input_cache_read'), ('pout', 'completion')) if float(e['pricing'].get(f) or 0) > 0}

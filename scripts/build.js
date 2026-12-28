@@ -89,7 +89,9 @@ const specs = read(D('api_specs.json'));
 for (const a of hw.api) {
   if (a.spec) continue;
   const own = specs.providers[a.provider], doc = own?.models[a.model], listed = router.specs?.[a.model]?.[a.provider];
-  if (doc || listed) a.spec = { ...listed, ...doc, src: doc ? own.src : 'https://openrouter.ai/models' };
+  if (!doc && !listed) continue;
+  const list = 'https://openrouter.ai/models', filled = doc && listed && Object.keys(listed).some(k => !(k in doc)); // also = second source of what the first one leaves out
+  a.spec = { ...listed, ...doc, src: doc ? own.src : list, ...(filled ? { also: list } : {}) };
 }
 // how long ahead the provider announces the end of a model
 for (const a of hw.api) {

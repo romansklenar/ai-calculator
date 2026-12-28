@@ -86,7 +86,7 @@ def one(mid, old=None):
             c = fits(query(search=f'{name} {WORD[tag]}', sort='downloads', limit=LIMIT))
         before = (old or {}).get(tag, {}).get('repo')
         if not c and before and fits([{'id': before}]):
-            c = [m for m in [existing(before)] if m]
+            c = fits([m for m in [existing(before)] if m])  # a renamed one answers under its new name
             if not c:
                 problem(f'{before} is no longer available, {mid} is without this format ({WORD[tag]}).')
         if not c:

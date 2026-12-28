@@ -61,7 +61,7 @@ def get_json(url, **kw):
     return json.loads(get(url, **kw))
 
 
-FETCH_ERRORS = (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, IndexError)  # source down or returning something unexpected
+FETCH_ERRORS = (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, IndexError, AttributeError)  # source down or returning something unexpected
 
 
 def model_ids():
