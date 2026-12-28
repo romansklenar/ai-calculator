@@ -177,7 +177,7 @@
 "eci_approx": false,
 "eci_lo": 129.2,
 "eci_hi": 134.2,
-"arena": 1374
+"arena": 1375
 },
 "deepseek-ai/DeepSeek-V4-Flash-0731": {
 "eci": 146.7,
@@ -404,7 +404,7 @@
 "eci_approx": false,
 "eci_lo": 154.8,
 "eci_hi": 159.0,
-"arena": 1476,
+"arena": 1477,
 "arena_web": 1620
 },
 "zai-org/GLM-5.4": {

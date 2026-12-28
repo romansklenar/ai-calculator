@@ -1254,10 +1254,6 @@
 "repo": "mlx-community/Qwen4-35B-A3B-4bit",
 "size": 32155209109
 },
-"mlx8": {
-"repo": "mlx-community/Qwen4-35B-A3B-8bit",
-"size": 59883519549
-},
 "fp8": {
 "repo": "Qwen/Qwen4-35B-A3B-FP8",
 "size": 60173121247
