@@ -1,11 +1,14 @@
 """Finds quantized HF repositories (base_model:quantized filter) and actual file sizes for every model in data/cfg.
 Output: data/repos.json. Usage: python3 scripts/fetch_repos.py [org/model ...]  (no arguments = all models)"""
-import json, os, re, sys, urllib.parse
+import json, os, re, sys, urllib.error, urllib.parse
 from collections import defaultdict
-from common import DATA, HF_API, get_json, model_ids, update
+from common import DATA, HF_API, get_json, model_ids, problem, update
 
 PAT = {'gguf': r'-gguf', 'mlx4': r'(-mlx)?-4bit', 'mlx8': r'(-mlx)?-8bit', 'fp8': r'-fp8(-dynamic|-block)?',
        'awq': r'-awq(-4bit|-int4)?', 'nvfp4': r'-nvfp4(-v\d)?'}
+WORD = {'gguf': 'GGUF', 'mlx4': '4bit', 'mlx8': '8bit', 'fp8': 'FP8', 'awq': 'AWQ', 'nvfp4': 'NVFP4'}  # for a search of one format
+LIMIT = 100  # results of one search; popular models have more
+OUT = os.path.join(DATA, 'repos.json')
 GGUF_ORGS = ['unsloth', 'bartowski', 'lmstudio-community', 'ggml-org']
 TRUST = set(GGUF_ORGS) | {'mlx-community', 'nvidia', 'RedHatAI', 'QuantTrio', 'cyankiwi'}
 # gguf field of QUANTS (site/engine.js) -> file name tags, best match first (models released in FP4 have only MXFP4 files)
@@ -48,25 +51,43 @@ def gguf_sizes(repo):
     return {'sizes': sizes, **({'tags': tags} if tags else {})}
 
 
-def candidates(mid, name):
-    """Quantized derivatives via base_model metadata, complemented by a name search among trusted authors."""
-    seen = {}
-    for q in ({'filter': f'base_model:quantized:{mid}', 'limit': 200}, {'search': name, 'sort': 'downloads', 'limit': 100}):
-        for m in get_json(f'{HF_API}?' + urllib.parse.urlencode({**q, 'expand[]': ['downloads', 'safetensors']}, doseq=True)):
-            seen.setdefault(m['id'], m)
-    return list(seen.values())
+FIELDS = {'expand[]': ['downloads', 'safetensors']}
 
 
-def one(mid):
+def query(**q):
+    return get_json(f'{HF_API}?' + urllib.parse.urlencode({**q, **FIELDS}, doseq=True))
+
+
+def existing(repo):
+    """Metadata of a repository, None when it was deleted, made private or gated."""
+    try:
+        return get_json(f'{HF_API}/{repo}?' + urllib.parse.urlencode(FIELDS, doseq=True))
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403, 404):
+            return None
+        raise
+
+
+def one(mid, old=None):
+    """Quantized derivatives via base_model metadata, complemented by a name search among trusted authors. Both lists are cut off for popular
+    models, so a format missing there is searched for separately, and one known before (old) disappears only when its repository did."""
     org, name = mid.split('/')
     name = re.sub(r'-BF16$', '', name)  # NVIDIA adds the precision to the name, quantized versions leave it out
-    cands = candidates(mid, name)
+    by_name = query(search=name, sort='downloads', limit=LIMIT)
+    cands = list({m['id']: m for m in by_name + query(filter=f'base_model:quantized:{mid}', limit=200)}.values())
     r = {}
     for tag, p in PAT.items():
         rx = re.compile('^' + re.escape(name) + p + '$', re.I)
-        c = [m for m in cands if rx.match(m['id'].split('/')[-1]) and m['id'].split('/')[0] in (TRUST | {org})]
-        if tag.startswith('mlx'):
-            c = [m for m in c if m['id'].startswith('mlx-community/')]
+        orgs = {'mlx-community'} if tag.startswith('mlx') else TRUST | {org}
+        fits = lambda found: [m for m in found if rx.match(m['id'].split('/')[-1]) and m['id'].split('/')[0] in orgs]
+        c = fits(cands)
+        if not c and len(by_name) >= LIMIT:
+            c = fits(query(search=f'{name} {WORD[tag]}', sort='downloads', limit=LIMIT))
+        before = (old or {}).get(tag, {}).get('repo')
+        if not c and before and fits([{'id': before}]):
+            c = [m for m in [existing(before)] if m]
+            if not c:
+                problem(f'{before} is no longer available, {mid} is without this format ({WORD[tag]}).')
         if not c:
             continue
         if tag == 'gguf':
@@ -82,5 +103,6 @@ def one(mid):
 
 
 if __name__ == '__main__':
-    update(os.path.join(DATA, 'repos.json'), one, sys.argv[1:] or model_ids(), 'Quantized versions',
+    known = json.load(open(OUT)) if os.path.exists(OUT) else {}
+    update(OUT, lambda mid: one(mid, known.get(mid)), sys.argv[1:] or model_ids(), 'Quantized versions',
            lambda r: {t: x.get('sizes') or round((x.get('size') or 0) / 1e9, 1) for t, x in r.items()})

@@ -47,6 +47,31 @@ with tempfile.TemporaryDirectory() as d:
   assert.match(reported.join(), /3 of 50/);
 });
 
+test('quantized versions: a cut-off search does not lose a format, a deleted repository is reported', () => {
+  const run = (hits, gone) => py(`
+import json, urllib.error, urllib.parse, fetch_repos as f
+size, reported = {'totalFileSize': 9}, []
+def get_json(url, **kw):
+    if '?' in url and url.split('?')[0] == f.HF_API:
+        q = urllib.parse.parse_qs(url.split('?')[1])
+        if 'filter' in q:
+            return []
+        if q['search'] == ['M-1B']:
+            return [{'id': f'x/other-{i}', 'downloads': 1} for i in range(f.LIMIT)]
+        return [{'id': i, 'downloads': 1, 'safetensors': size} for i in ${JSON.stringify(hits)} if q['search'] == ['M-1B 8bit']]
+    if ${gone ? 'True' : 'False'}:
+        raise urllib.error.HTTPError(url, 404, 'gone', {}, None)
+    return {'id': url.split('?')[0][len(f.HF_API) + 1:], 'safetensors': size}
+f.get_json, f.problem = get_json, reported.append
+print(json.dumps([f.one('a/M-1B', {'mlx8': {'repo': 'mlx-community/M-1B-8bit', 'size': 5}}), reported]))`);
+  const kept = { mlx8: { repo: 'mlx-community/M-1B-8bit', size: 9 } };
+  assert.deepEqual(run(['mlx-community/M-1B-8bit', 'someone/M-1B-8bit'], true), [kept, []], 'found by the search of one format');
+  assert.deepEqual(run([], false), [kept, []], 'not found, but it still exists');
+  const [none, reported] = run([], true);
+  assert.deepEqual(none, {});
+  assert.match(reported.join(), /mlx-community\/M-1B-8bit is no longer available/);
+});
+
 test('an odd commitment price goes back to the last one, a dropped setup fee stays zero', () => {
   assert.deepEqual(py(`
 import json, fetch_prices as f
