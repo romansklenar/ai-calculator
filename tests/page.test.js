@@ -96,6 +96,10 @@ test('a Mac with little memory keeps the n-gram table on the SSD and says so', a
   assert.match(rowOf(page, 'hwt', `data-id="${id}"`), /ano.*část na SSD/);
   const text = plain(page.$('req').innerHTML);
   assert.match(text, /SSD N-gram Offload/);
+  assert.match(text, /Paměť je na doraz/);
+  assert.match(rowOf(page, 'hwt', `data-id="${id}"`), /paměť na doraz/);
+  const roomy = site('hardware.json').hw.find(h => h.name === 'Mac mini M5 Pro 64 GB').id;
+  assert.doesNotMatch(rowOf(page, 'hwt', `data-id="${roomy}"`), /na doraz|na SSD/);
   assert.match(text, /DFlash2: k modelu musí existovat pomocný model/);
   assert.match(plain(page.$('cmds').innerHTML), /omlx serve/);
 });

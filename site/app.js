@@ -251,7 +251,7 @@ const withinCaps = r => asShown(r.month) <= capOf('maxMonth') && (r.per1M == nul
 // One machine (or cluster) with its price
 function hwRow(h, m, q, s, mem, cs, capped) {
   const best = pickUnits(m, q, s, mem, h, unitsOf(h), u => !capped || !overBuy(cs, h, u)), { load, reading } = best.p.fit === 'no' ? { load: 0, reading: 0 } : busyShare(cs, best.p, s), c = monthly(cs, h, best.u, load, reading);
-  return { ...best, ...c, load, reading, machines: machinesFor(cs, load), fmtOk: fmtSupported(q, h, m), per1M: best.p.fit === 'no' ? null : costPer1M(c.month, cs, load) };
+  return { mem, ...best, ...c, load, reading, machines: machinesFor(cs, load), fmtOk: fmtSupported(q, h, m), per1M: best.p.fit === 'no' ? null : costPer1M(c.month, cs, load) };
 }
 // How the provider runs the model; what it does not state is said, not guessed
 const tokTxt = v => v >= 1e6 ? nf(v / 1048576) + 'M' : nf(v / 1024) + 'k';
@@ -307,14 +307,16 @@ const ttftTxt = t => t == null || !isFinite(t) ? '–' : t < 1 ? nf(t * 1000, 0)
 // the same interval for the wait; one unit for both ends
 const ttftRange = r => { const v = r.p.rangeTtft; if (!v) return ''; const ms = v[1] < 1, f = x => ms ? nf(x * 1000, 0) : nf(x, x < 10 ? 1 : 0); return `${f(v[0])}–${f(v[1])} ${ms ? 'ms' : 's'}`; };
 const ttftCell = (r, users) => ttftTxt(r.p.ttft) + (r.p.rangeTtft ? `<div class="sub" title="V tomto rozmezí skončilo 80 % publikovaných měření">${ttftRange(r)}</div>` : '') + (users > 1 ? `<div class="sub">nápor ${ttftTxt(r.p.ttftMax)}</div>` : '');
-const fitTxt = r => r.p.fit === 'ok' ? (r.u > 1 ? `cluster ${r.u} strojů` : 'vejde se') : r.p.fit === 'queue' ? `naráz ${nf(r.p.active)} z ${nf(calc.s.users)} uživatelů` : r.p.fit === 'off' ? `offload ${nf(r.p.off * 100, 0)} % do RAM` : 'nevejde se';
+const fitTxt = r => r.p.fit === 'ok' ? (r.u > 1 ? `cluster ${r.u} strojů` : tight(r) ? 'vejde se jen na doraz' : 'vejde se') : r.p.fit === 'queue' ? `naráz ${nf(r.p.active)} z ${nf(calc.s.users)} uživatelů` : r.p.fit === 'off' ? `offload ${nf(r.p.off * 100, 0)} % do RAM` : 'nevejde se';
 // Users served at once at the full context (more requests wait in a queue)
 const roomFor = r => r.p.room || 0;
+// A Mac whose memory is nearly full may stall (oMLX issue 5996: 69 -> 12 tok/s with about 93 % by this estimate)
+const tight = r => r.h.kind === 'apple' && runs(r) && (r.mem.need - 1.06 * (r.p.tableOnSsd || 0)) / usableBytes(r.h, r.u, $('wired').checked) > 0.9;
 function fitBadge(r) {
   if (r.api) return r.limit ? `<span class="b off">${r.limit}</span>` : '<span class="b ok">API</span>';
   if (!r.fmtOk) return '<span class="b no">formát nelze</span><div class="sub">zvolte jinou kvantizaci</div>';
   const max = roomFor(r), room = !max ? '' : `<div class="sub">naráz max ${nf(max)} uživ.</div>`;
-  return (r.p.fit === 'ok' ? (r.u > 1 ? `<span class="b cl">cluster ${r.u}×</span>` : '<span class="b ok">ano</span>') : r.p.fit === 'queue' ? '<span class="b off">s frontou</span>' : r.p.fit === 'off' ? `<span class="b off">offload ${nf(r.p.off * 100, 0)} %</span>` : '<span class="b no">ne</span>') + room + (r.p.tableOnSsd ? `<div class="sub" title="Tabulka n-gramů (${gb(r.p.tableOnSsd)}) se čte z disku, jinak by se model nevešel">část na SSD</div>` : '');
+  return (r.p.fit === 'ok' ? (r.u > 1 ? `<span class="b cl">cluster ${r.u}×</span>` : '<span class="b ok">ano</span>') : r.p.fit === 'queue' ? '<span class="b off">s frontou</span>' : r.p.fit === 'off' ? `<span class="b off">offload ${nf(r.p.off * 100, 0)} %</span>` : '<span class="b no">ne</span>') + room + (r.p.tableOnSsd ? `<div class="sub" title="Tabulka n-gramů (${gb(r.p.tableOnSsd)}) se čte z disku, jinak by se model nevešel">část na SSD</div>` : '') + (tight(r) ? '<div class="sub s1" title="Model zabere přes 90 % paměti pro grafiku. Rychlost pak může několikanásobně klesnout, podrobnosti jsou po výběru stroje v sekci Software.">paměť na doraz</div>' : '');
 }
 
 // Table sorting
@@ -605,7 +607,8 @@ function renderSw() {
     if (mem.need - (r.p.tableOnSsd || 0) * 1.06 > usableBytes(h, r.u)) req.push(`Model potřebuje víc než výchozích ${nf(macShare(h.mem) * 100)} % paměti: <code>sudo sysctl iogpu.wired_limit_mb=${Math.round(h.mem * 0.9 * 1024)}</code> (platí do restartu).`);
     if (r.u > 1) req.push(`Cluster ${r.u} Maců: propojení Thunderbolt 5, distribuovaná inference přes <code>mlx.launch</code> / exo nebo llama.cpp RPC.`);
     req.push(disk);
-    if (r.p.tableOnSsd) req.push(`Tabulka n-gramových embeddingů (${gb(r.p.tableOnSsd)}) zůstane na SSD, do paměti by se model jinak nevešel. V oMLX zapněte v nastavení modelu <b>SSD N-gram Offload</b>. Odhad počítá se zpomalením o 5 %, jak ho naměřili na Macích s volnou pamětí. Když je paměť skoro plná, může být zpomalení větší, oMLX varuje až před 2,5násobkem. Pokud model odmítne načíst, povolte mu víc paměti v nastavení Memory Guard.`);
+    if (r.p.tableOnSsd) req.push(`Tabulka n-gramových embeddingů (${gb(r.p.tableOnSsd)}) zůstane na SSD, do paměti by se model jinak nevešel. V oMLX zapněte v nastavení modelu <b>SSD N-gram Offload</b>. Odhad počítá se zpomalením o 5 %, měření ukazují 1 až 8 %. Varování oMLX před 2,5násobným zpomalením pochází ze starší verze a od té doby se čtení z disku zrychlilo. Pokud model odmítne načíst, povolte mu víc paměti v nastavení Memory Guard.`);
+    if (tight(r)) req.push('<b>Paměť je na doraz:</b> model s kontextem zabere přes 90 % paměti, kterou macOS dává grafice. Rychlost pak může několikanásobně klesnout. Na Macu M2 Max s 32 GB se Qwen4 35B v oMLX propadl z 69 na 12 tok/s, jakmile měl prompt přes tisíc tokenů (<a href="https://github.com/jundot/omlx/issues/5996">měření</a>). Pomůže nižší kvantizace (třeba Q3), kratší kontext, zavřít ostatní aplikace, nebo Mac s větší pamětí. Zvýšení limitu paměti pro grafiku v tomhle případě nepomůže.');
     req.push('<b>oMLX</b> je server postavený na MLX: obsluhuje víc uživatelů naráz, cache promptů odkládá na SSD a umí MTP i DFlash2. Stejný model v něm bývá znatelně rychlejší než v llama.cpp.');
     cmds.push(['oMLX (OpenAI API na portu 8000)', `brew install --cask omlx\nomlx serve --model-dir ~/models   # model ${mlx ? mlx : 've formátu MLX'} stáhnete v aplikaci`]);
     if (mlx || bits) cmds.push(mlx ? ['MLX server (OpenAI API na portu 8080)', `pip install -U mlx-lm${m.vision ? ' mlx-vlm' : ''}\nmlx_lm.server --model ${mlx} --port 8080`]

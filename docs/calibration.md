@@ -116,7 +116,14 @@ code, reasoning and mixed prompts; free prose gains less.
 
 The n-gram table of some models may stay on the SSD of a Mac (`SSD_TABLE` 0.95): generation 4-8 % slower in two tests with the table in memory and on
 the SSD on the same machine ([M5 Pro](https://vogella.com/blog/using-and-optimizing-qwen4-35b-a3b/), [M4 Max](https://huggingface.co/tc3oliver/Qwen4-35B-A3B-oQ3.5h-hc8-mtp)),
-prompts unchanged. Neither covers a Mac whose memory is nearly full; oMLX warns of up to 2.5× slower generation there.
+prompts unchanged. Other tests of the table alone give 1-8 %, among them one on a Mac with 32 GB ([M2 Pro](https://github.com/incoai/splash/issues/958),
+Splash, 6-8 % of the time spent on reading). The warning of oMLX about 2.5× slower generation rests on one test from September 2026
+([PR 3299](https://github.com/jundot/omlx/pull/3299)), before three speed-ups of the reading.
+
+A Mac whose memory is nearly full may slow down 4-10×, whether the table is on the SSD or not: the memory of the GPU can no longer stay resident
+([M2 Max 32 GB](https://github.com/jundot/omlx/issues/5996), 69 → 12 tok/s). The estimate does not include this, the page warns above 90 % of the usable memory.
+Nobody has measured the table in memory and on the SSD on one Mac that is short of memory. Experts streamed from the SSD (oMLX on 16-24 GB) are about
+3× slower and not calculated.
 
 The current accuracy is printed by `make calibrate` and shown on the page under "Ověření odhadu proti publikovaným benchmarkům".
 
