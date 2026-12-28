@@ -8,6 +8,8 @@ The MIT license of this repository covers its code. The published measurements i
 | [kyuz0/amd-strix-halo-toolboxes](https://github.com/kyuz0/amd-strix-halo-toolboxes) (Strix Halo) | [Apache 2.0](licenses/Apache-2.0.txt); use in this project confirmed by the author in [issue #141](https://github.com/kyuz0/amd-strix-halo-toolboxes/issues/141) on 2026-12-24 |
 | [kyuz0/strixhalo-homelab](https://github.com/kyuz0/strixhalo-homelab) | one cited series; the repository has no license of its own |
 | Spheron gpu-benchmarks, Radiance rtx-pro-6000-4gpu-llm-serving-benchmark, khadim-hussain llama-bench-consumer-gpus | CC BY 4.0 |
+| [omlx-m1-max-benchmark](https://github.com/mahirfatih/omlx-m1-max-benchmark) (M1 Max), [Alzeo](https://github.com/hasso5703/alzeo) (DGX Spark) | MIT |
+| [ThinkingCap-Qwen4-35B-A3B-NVFP4](https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B-NVFP4) model card (BottleCap AI) | Apache 2.0 |
 | radeonrun (Strix Halo, Radeon AI PRO R9700), dual-radeon-vllm | MIT |
 | [InferenceX](https://inferencex.semianalysis.com/) (SemiAnalysis) | [Apache 2.0](licenses/Apache-2.0.txt); reuse with credits confirmed by the project in [issue #5989](https://github.com/SemiAnalysisAI/InferenceX/issues/5989#issuecomment-8112194001) on 2026-12-27 |
 | NVIDIA NIM documentation and other pages | single cited results |
