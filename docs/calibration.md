@@ -118,7 +118,8 @@ The current accuracy is printed by `make calibrate` and shown on the page under 
   old one instead of adding to it. Series without `date` were collected before December 2026.
 
 Sources: every series links its own, their terms are listed in [Licenses of the measurements](data-licenses.md).
-The InferenceX API is excluded in the site's `robots.txt`, so nothing here fetches it on a schedule.
+InferenceX results are updated by hand, a few requests at a time, through its [documented public API](https://inferencex.semianalysis.com/api). The site's `robots.txt`
+keeps crawlers out of `/api/`, so nothing here fetches it on a schedule.
 
 ## 7. Adding a measurement
 

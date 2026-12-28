@@ -727,6 +727,8 @@ function sources() {
     ...['Google Vertex AI', 'Mistral AI Studio', 'IONOS AI Model Hub', 'STACKIT AI Model Serving', 'DeepInfra', 'Fireworks AI', 'Groq', 'Cerebras', 'OpenRouter'].map(p => [`${p}, ceny za 1M tokenů (${autoApi(p)})`, p === 'OpenRouter' ? 'https://openrouter.ai/models' : HW.api.find(a => a.provider === p)?.src || '#metodika']),
     [`Ceny cloudů se závazkem na 1 a 3 roky: AWS Savings Plans bez platby předem, rezervace Azure, committed use discounts Google Cloud, OVHcloud a DigitalOcean (jen 1 rok); přepočteno na měsíc (${auto('aws')})`, 'https://aws.amazon.com/savingsplans/compute-pricing/'],
     ['Specifikace NVIDIA (datasheety, whitepaper Blackwell) a Google TPU', 'https://www.nvidia.com/en-us/data-center/h100/'],
+    ['InferenceX, SemiAnalysis: měření rychlosti na serverových GPU (Apache 2.0, délky přepočtené na skutečné)', 'https://inferencex.semianalysis.com/'],
+    ['Ostatní měření rychlosti: autoři a licence, každá série má v tabulce ověření odkaz na zdroj', 'https://github.com/romansklenar/ai-calculator/blob/main/docs/data-licenses.md'],
     ['Terminal-Bench-Local Core-19, Donato Capitella: kvalita kvantizovaných modelů (Apache 2.0)', TEST_URL],
     ['Epoch AI: Epoch Capabilities Index (CC-BY 4.0)', 'https://epoch.ai/benchmarks'],
     ['LMArena: leaderboard dataset (CC-BY 4.0)', 'https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset'],

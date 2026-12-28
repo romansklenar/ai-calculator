@@ -9,7 +9,7 @@ The MIT license of this repository covers its code. The published measurements i
 | [kyuz0/strixhalo-homelab](https://github.com/kyuz0/strixhalo-homelab) | one cited series; the repository has no license of its own |
 | Spheron gpu-benchmarks, Radiance rtx-pro-6000-4gpu-llm-serving-benchmark, khadim-hussain llama-bench-consumer-gpus | CC BY 4.0 |
 | radeonrun (Strix Halo, Radeon AI PRO R9700), dual-radeon-vllm | MIT |
-| [InferenceX](https://inferencex.semianalysis.com/) (SemiAnalysis) | its app declares the data Apache 2.0 with attribution; confirmation requested in [issue #5989](https://github.com/SemiAnalysisAI/InferenceX/issues/5989) |
+| [InferenceX](https://inferencex.semianalysis.com/) (SemiAnalysis) | [Apache 2.0](licenses/Apache-2.0.txt); reuse with credits confirmed by the project in [issue #5989](https://github.com/SemiAnalysisAI/InferenceX/issues/5989#issuecomment-8112194001) on 2026-12-27 |
 | NVIDIA NIM documentation and other pages | single cited results |
 
 Results of quantized models in `data/quality.json` come from [terminal-bench-mini](https://github.com/kyuz0/terminal-bench-mini) by Donato Capitella,
