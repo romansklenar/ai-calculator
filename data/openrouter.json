@@ -291,13 +291,12 @@
   "deepseek-ai/DeepSeek-V4.1-Flash": [
    {
     "region": "",
-    "pin": 0.10866,
-    "pcache": 0.00844,
-    "pout": 0.633,
-    "quant": "FP8",
-    "ctx": 1040000,
-    "out": 943718,
-    "via": "InferenceNet",
+    "pin": 0.09495,
+    "pcache": 0.0019,
+    "pout": 0.3798,
+    "ctx": 1000000,
+    "out": 393216,
+    "via": "Alibaba",
     "slug": "deepseek/deepseek-v4.1-flash"
    }
   ],

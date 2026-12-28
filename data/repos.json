@@ -621,10 +621,6 @@
 "awq": {
 "repo": "cyankiwi/Qwen3-4B-Instruct-2507-AWQ-4bit",
 "size": 3443975440
-},
-"nvfp4": {
-"repo": "mlx-community/Qwen3-4B-Instruct-2507-nvfp4",
-"size": 2262993534
 }
 },
 "Qwen/Qwen3-4B": {
@@ -877,10 +873,6 @@
 "mlx8": {
 "repo": "mlx-community/Qwen3.5-0.8B-8bit",
 "size": 1001176958
-},
-"nvfp4": {
-"repo": "mlx-community/Qwen3.5-0.8B-nvfp4",
-"size": 625205078
 }
 },
 "Qwen/Qwen3.5-122B-A10B": {
@@ -977,10 +969,6 @@
 "awq": {
 "repo": "cyankiwi/Qwen3.5-2B-AWQ-4bit",
 "size": 2501398105
-},
-"nvfp4": {
-"repo": "mlx-community/Qwen3.5-2B-nvfp4",
-"size": 1722247527
 }
 },
 "Qwen/Qwen3.5-35B-A3B": {
@@ -1077,10 +1065,6 @@
 "awq": {
 "repo": "cyankiwi/Qwen3.5-4B-AWQ-4bit",
 "size": 4040572919
-},
-"nvfp4": {
-"repo": "mlx-community/Qwen3.5-4B-nvfp4",
-"size": 3034267941
 }
 },
 "Qwen/Qwen3.5-9B": {
@@ -1939,10 +1923,6 @@
 "awq": {
 "repo": "openbmb/MiniCPM-V-4.7-35B-A3B-AWQ",
 "size": 22634635491
-},
-"nvfp4": {
-"repo": "mlx-community/MiniCPM-V-4.7-35B-A3B-nvfp4",
-"size": 23528495387
 }
 },
 "openbmb/MiniCPM5-15B-A2.5B": {
@@ -2121,10 +2101,6 @@
 "awq": {
 "repo": "cyankiwi/GLM-4.5-Air-AWQ-4bit",
 "size": 63405668369
-},
-"nvfp4": {
-"repo": "mlx-community/GLM-4.5-Air-nvfp4",
-"size": 60140082377
 }
 },
 "zai-org/GLM-4.7-Flash": {
