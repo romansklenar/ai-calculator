@@ -12,11 +12,13 @@ const CURS = ['EUR', 'USD', 'GBP'];
 // The deployment to GitHub Pages adds ?v=<hash of all files> to the scripts in index.html; the data are asked for under the same version,
 // so that a file cached before the deployment never meets the new ones. Elsewhere (artifact, local preview) there is no version.
 const VERSION = document.currentScript?.src?.match(/\?v=\w+$/)?.[0] || '';
-// A page cached before the last deployment (up to 10 minutes) asks for the current one and reloads itself, once per version
+// A page cached before the last deployment (up to 10 minutes) asks for the current one and reloads itself. Never back to a version seen in this
+// tab: right after a deployment the servers may answer with the old and the new page in turns.
 if (VERSION) fetch(location.pathname + location.search, { cache: 'no-cache' }).then(r => r.ok ? r.text() : '').then(page => {
   const now = page.match(/app\.js(\?v=\w+)"/)?.[1];
-  if (!now || now === VERSION || sessionStorage.getItem('reloaded') === now) return;
-  sessionStorage.setItem('reloaded', now);
+  const seen = sessionStorage.getItem('reloaded') || '';
+  if (!now || now === VERSION || seen.includes(now)) return;
+  sessionStorage.setItem('reloaded', seen + VERSION + now);
   location.reload();
 }).catch(() => { });
 
@@ -251,10 +253,10 @@ const withinCaps = r => asShown(r.month) <= capOf('maxMonth') && (r.per1M == nul
 // One machine (or cluster) with its price
 function hwRow(h, m, q, s, mem, cs, capped) {
   const best = pickUnits(m, q, s, mem, h, unitsOf(h), u => !capped || !overBuy(cs, h, u)), { load, reading } = best.p.fit === 'no' ? { load: 0, reading: 0 } : busyShare(cs, best.p, s), c = monthly(cs, h, best.u, load, reading);
-  return { mem, ...best, ...c, load, reading, machines: machinesFor(cs, load), fmtOk: fmtSupported(q, h, m), per1M: best.p.fit === 'no' ? null : costPer1M(c.month, cs, load) };
+  return { mem, ...best, places: placesOf(m, q, s, h, best.u, best.p), ...c, load, reading, machines: machinesFor(cs, load), fmtOk: fmtSupported(q, h, m), per1M: best.p.fit === 'no' ? null : costPer1M(c.month, cs, load) };
 }
 // How the provider runs the model; what it does not state is said, not guessed
-const tokTxt = v => v >= 1e6 ? nf(v / 1048576) + 'M' : nf(v / 1024) + 'k';
+const tokTxt = v => { const k = v % 1000 ? 1024 : 1000, M = v / k ** 2; return M >= 1 ? nf(M, M % 1 ? 1 : 0) + 'M' : nf(v / k) + 'k'; }; // some write 128,000, others 131,072 for 128k
 const specTxt = a => `${a.spec?.quant || 'kvantizace neuvedena'} · ${a.spec?.ctx ? 'kontext ' + tokTxt(a.spec.ctx) : 'kontext neuveden'}${a.spec?.out ? `, odpověď až ${tokTxt(a.spec.out)}` : ''}`;
 // limits of the provider below the entered load; 5 % tolerance, some write 128k for 131,072 and others for 128,000
 const apiLimit = (a, s) => a.spec?.ctx < s.ctx * 0.95 ? `kontext jen ${tokTxt(a.spec.ctx)}` : a.spec?.out < s.out * 0.95 ? `odpověď jen ${tokTxt(a.spec.out)}` : '';
@@ -308,14 +310,15 @@ const ttftTxt = t => t == null || !isFinite(t) ? '–' : t < 1 ? nf(t * 1000, 0)
 const ttftRange = r => { const v = r.p.rangeTtft; if (!v) return ''; const ms = v[1] < 1, f = x => ms ? nf(x * 1000, 0) : nf(x, x < 10 ? 1 : 0); return `${f(v[0])}–${f(v[1])} ${ms ? 'ms' : 's'}`; };
 const ttftCell = (r, users) => ttftTxt(r.p.ttft) + (r.p.rangeTtft ? `<div class="sub" title="V tomto rozmezí skončilo 80 % publikovaných měření">${ttftRange(r)}</div>` : '') + (users > 1 ? `<div class="sub">nápor ${ttftTxt(r.p.ttftMax)}</div>` : '');
 const fitTxt = r => r.p.fit === 'ok' ? (r.u > 1 ? `cluster ${r.u} strojů` : tight(r) ? 'vejde se jen na doraz' : 'vejde se') : r.p.fit === 'queue' ? `naráz ${nf(r.p.active)} z ${nf(calc.s.users)} uživatelů` : r.p.fit === 'off' ? `offload ${nf(r.p.off * 100, 0)} % do RAM` : 'nevejde se';
-// Users served at once at the full context (more requests wait in a queue)
-const roomFor = r => r.p.room || 0;
-// A Mac whose memory is nearly full may stall (oMLX issue 5996: 69 -> 12 tok/s with about 93 % by this estimate)
-const tight = r => r.h.kind === 'apple' && runs(r) && (r.mem.need - 1.06 * (r.p.tableOnSsd || 0)) / usableBytes(r.h, r.u, $('wired').checked) > 0.9;
+// Memory really taken: only by the users served at once, without the table on the SSD
+const taken = r => r.mem.need - 1.06 * (r.p.tableOnSsd || 0) - (calc.s.users - r.p.active) * (r.mem.perSeq + r.mem.stateSeq);
+// A Mac whose memory is nearly full may stall (oMLX issue 5996: 69 -> 12 tok/s with about 93 % by this estimate). Raising the limit does not
+// add memory, so the warning goes by the default one.
+const tight = r => r.h.kind === 'apple' && runs(r) && taken(r) / usableBytes(r.h, r.u) > 0.9;
 function fitBadge(r) {
   if (r.api) return r.limit ? `<span class="b off">${r.limit}</span>` : '<span class="b ok">API</span>';
   if (!r.fmtOk) return '<span class="b no">formát nelze</span><div class="sub">zvolte jinou kvantizaci</div>';
-  const max = roomFor(r), room = !max ? '' : `<div class="sub">naráz max ${nf(max)} uživ.</div>`;
+  const room = !r.places ? '' : `<div class="sub">naráz max ${nf(r.places)} uživ.</div>`;
   return (r.p.fit === 'ok' ? (r.u > 1 ? `<span class="b cl">cluster ${r.u}×</span>` : '<span class="b ok">ano</span>') : r.p.fit === 'queue' ? '<span class="b off">s frontou</span>' : r.p.fit === 'off' ? `<span class="b off">offload ${nf(r.p.off * 100, 0)} %</span>` : '<span class="b no">ne</span>') + room + (r.p.tableOnSsd ? `<div class="sub" title="Tabulka n-gramů (${gb(r.p.tableOnSsd)}) se čte z disku, jinak by se model nevešel">část na SSD</div>` : '') + (tight(r) ? '<div class="sub s1" title="Model zabere přes 90 % paměti pro grafiku. Rychlost pak může několikanásobně klesnout, podrobnosti jsou po výběru stroje v sekci Software.">paměť na doraz</div>' : '');
 }
 
@@ -520,18 +523,15 @@ function draw() {
 // Where the selected machine has its limit: memory decides how many users fit at once (cause), the others wait (effect)
 function drawLimit(r) {
   const { m, q, s } = calc, box = $('limitBox');
-  box.hidden = r.api || !runs(r);
+  box.hidden = r.api || !runs(r) || !r.places;
   if (box.hidden) return;
   const at = users => { const x = { ...s, users }; return perf(m, q, x, memory(m, q, x), r.h, r.u); };
-  let limit = r.p.room;
-  const full = at(limit); // the machine may switch between copies and one split model as users are added
-  if (full.active < limit) limit = full.room;
-  const p = at(limit), n = p.copies || 1, each = memory(m, q, { ...s, users: Math.ceil(limit / n) }), slot = each.perSeq + each.stateSeq, slots = Math.floor(limit / n);
-  const W = each.W - (p.tableInRam || p.tableOnSsd || 0), has = usableBytes(r.h, r.u, s.wired) / n, extra = has - W - slots * slot, reserve = Math.min(extra, each.overhead), free = Math.max(0, extra - reserve);
+  const limit = r.places, p = at(limit), n = p.copies || 1, each = memory(m, q, { ...s, users: Math.ceil(limit / n) }), slot = each.perSeq + each.stateSeq, slots = Math.floor(limit / n);
+  const table = p.tableInRam || p.tableOnSsd || 0, W = each.W - table, has = usableBytes(r.h, r.u, s.wired) / n, extra = has - W - slots * slot, reserve = Math.min(extra, each.overhead - 0.06 * table), free = Math.max(0, extra - reserve);
   const people = (k, one, few, many) => `${nf(k)} ${k === 1 ? one : k < 5 ? few : many}`, forUsers = k => people(k, 'uživatele', 'uživatele', 'uživatelů');
   const where = p.copies ? 'Na jednu kartu' : r.u > 1 ? `Do ${r.u} strojů` : 'Do stroje', off = p.fit === 'off';
   const cause = off ? `Váhy se do paměti karty nevejdou celé, zbytek je v pomalejší RAM. Místo pak zbývá na KV cache pro ${forUsers(limit)} naráz.`
-    : `${where} (${gb(has)} použitelných) se vejdou váhy modelu a KV cache pro ${forUsers(slots)}, každý zabere ${gb(slot)}.${n > 1 ? ` Na ${n} kartách běží ${n} kopie modelu, naráz tedy obslouží ${forUsers(limit)}.` : ''}`;
+    : `${where} (${gb(has)} použitelných) se vejdou váhy modelu a KV cache pro ${forUsers(slots)}, každý zabere ${gb(slot)}.${n > 1 ? ` Na ${n} kartách běží ${n} kopie modelu, naráz tedy obslouží ${forUsers(limit)}.` : ''}${table ? ` Tabulka n-gramů je přitom ${p.tableOnSsd ? 'na SSD' : 'v systémové RAM'}.` : ''}`;
   const wait = s.users - r.p.active;
   const effect = wait > 0 ? `<b>Zadali jste ${nf(s.users)}, ve frontě tedy čeká ${nf(wait)}.</b> Když se zeptají všichni naráz, poslední začne dostávat odpověď asi za ${ttftTxt(r.p.ttftMax)}.`
     : `Zadali jste ${nf(s.users)}, ${limit > s.users ? `zbývá tedy místo ještě pro ${forUsers(limit - s.users)}` : 'stroj je tedy právě na limitu a každý další by čekal'}.`;
@@ -594,7 +594,7 @@ function renderSw() {
   if (r.api) {
     const a = r.api;
     req.push(...(a.notes || []).map(esc));
-    req.push(`Parametry nasazení: ${esc(specTxt(a))}${a.spec ? ` (<a href="${esc(a.spec.src)}">zdroj</a>)` : ''}.${a.spec?.quant ? '' : ' Kvantizaci poskytovatel nezveřejňuje, kvalita se proto může lišit od původních vah.'}`);
+    req.push(`Parametry nasazení: ${esc(specTxt(a))}${a.spec ? ` (<a href="${esc(a.spec.src)}">zdroj</a>${a.spec.also ? `, doplněno z <a href="${esc(a.spec.also)}">OpenRouteru</a>` : ''})` : ''}.${a.spec?.quant ? '' : ' Kvantizaci poskytovatel nezveřejňuje, kvalita se proto může lišit od původních vah.'}`);
     if (a.end) req.push(`Konec modelu poskytovatel oznamuje: ${esc(a.end.txt)} (<a href="${esc(a.end.src)}">zdroj</a>, stav k ${esc(csDate(a.end.read))}). Mějte vyzkoušený náhradní model.`);
     if (a.endpoint) cmds.push(['curl', `curl ${a.endpoint}/chat/completions \\\n  -H "Authorization: Bearer $API_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model": "…", "messages": [{"role": "user", "content": "Ahoj"}]}'`]);
     if (a.endpoint) cmds.push(['Python (OpenAI SDK)', `from openai import OpenAI\nclient = OpenAI(base_url="${a.endpoint}", api_key="…")\nr = client.chat.completions.create(model="…", messages=[{"role": "user", "content": "Ahoj"}])`]);
@@ -604,11 +604,11 @@ function renderSw() {
     req.push(`macOS 26 (Tahoe) nebo novější, čip ${esc(h.chip || 'Apple Silicon')}.`);
     req.push(`Runtime: <b>MLX</b> (<code>mlx-lm</code>${m.vision ? ', pro obraz <code>mlx-vlm</code>' : ''}) je na Macu nejrychlejší. Alternativy jsou <b>llama.cpp</b>, <b>LM Studio</b> a <b>Ollama</b> s GGUF.`);
     req.push(`Formát: ${bits ? `MLX ${bits}bit (mlx-community) nebo ` : full ? 'původní váhy v MLX nebo ' : ''}GGUF ${ggufQ}${bits || full ? '' : ' v llama.cpp (MLX tuto velikost nemá)'}. FP8, NVFP4 a AWQ na Macu nefungují.`);
-    if (mem.need - (r.p.tableOnSsd || 0) * 1.06 > usableBytes(h, r.u)) req.push(`Model potřebuje víc než výchozích ${nf(macShare(h.mem) * 100)} % paměti: <code>sudo sysctl iogpu.wired_limit_mb=${Math.round(h.mem * 0.9 * 1024)}</code> (platí do restartu).`);
+    if (taken(r) > usableBytes(h, r.u)) req.push(`Model potřebuje víc než výchozích ${nf(macShare(h.mem) * 100)} % paměti: <code>sudo sysctl iogpu.wired_limit_mb=${Math.round(h.mem * 0.9 * 1024)}</code> (platí do restartu). Skutečnou paměť to nepřidá, nechte proto dost místa systému. Na jednom Macu M5 Ultra s 256 GB po zvýšení limitu rychlost spadla ze 70–98 na 6–10 tok/s (<a href="https://github.com/jundot/omlx/issues/5996">měření</a>), po změně ji tedy ověřte.`);
     if (r.u > 1) req.push(`Cluster ${r.u} Maců: propojení Thunderbolt 5, distribuovaná inference přes <code>mlx.launch</code> / exo nebo llama.cpp RPC.`);
     req.push(disk);
-    if (r.p.tableOnSsd) req.push(`Tabulka n-gramových embeddingů (${gb(r.p.tableOnSsd)}) zůstane na SSD, do paměti by se model jinak nevešel. V oMLX zapněte v nastavení modelu <b>SSD N-gram Offload</b>. Odhad počítá se zpomalením o 5 %, měření ukazují 1 až 8 %. Varování oMLX před 2,5násobným zpomalením pochází ze starší verze a od té doby se čtení z disku zrychlilo. Pokud model odmítne načíst, povolte mu víc paměti v nastavení Memory Guard.`);
-    if (tight(r)) req.push('<b>Paměť je na doraz:</b> model s kontextem zabere přes 90 % paměti, kterou macOS dává grafice. Rychlost pak může několikanásobně klesnout. Na Macu M2 Max s 32 GB se Qwen4 35B v oMLX propadl z 69 na 12 tok/s, jakmile měl prompt přes tisíc tokenů (<a href="https://github.com/jundot/omlx/issues/5996">měření</a>). Pomůže nižší kvantizace (třeba Q3), kratší kontext, zavřít ostatní aplikace, nebo Mac s větší pamětí. Zvýšení limitu paměti pro grafiku v tomhle případě nepomůže.');
+    if (r.p.tableOnSsd) req.push(`Tabulka n-gramových embeddingů (${gb(r.p.tableOnSsd)}) zůstane na SSD, do paměti by se model jinak nevešel. V oMLX zapněte v nastavení modelu <b>SSD N-gram Offload</b>. Odhad počítá se zpomalením o 5 %, měření ukazují 1 až 8 %. Varování oMLX před 2,5násobným zpomalením pochází ze starší verze a od té doby se čtení z disku zrychlilo. ${tight(r) ? '' : ' Pokud model odmítne načíst, povolte mu víc paměti v nastavení Memory Guard.'}`);
+    if (tight(r)) req.push('<b>Paměť je na doraz:</b> model s kontextem zabere přes 90 % paměti, kterou macOS dává grafice. Rychlost pak může několikanásobně klesnout. Na Macu M2 Max s 32 GB se Qwen4 35B v oMLX propadl z 69 na 12 tok/s, jakmile měl prompt přes tisíc tokenů (<a href="https://github.com/jundot/omlx/issues/5996">měření</a>). Pomůže nižší kvantizace (třeba Q3), kratší kontext, zavřít ostatní aplikace, nebo Mac s větší pamětí. Zvýšení limitu paměti pro grafiku proti zpomalení nepomůže.');
     req.push('<b>oMLX</b> je server postavený na MLX: obsluhuje víc uživatelů naráz, cache promptů odkládá na SSD a umí MTP i DFlash2. Stejný model v něm bývá znatelně rychlejší než v llama.cpp.');
     cmds.push(['oMLX (OpenAI API na portu 8000)', `brew install --cask omlx\nomlx serve --model-dir ~/models   # model ${mlx ? mlx : 've formátu MLX'} stáhnete v aplikaci`]);
     if (mlx || bits) cmds.push(mlx ? ['MLX server (OpenAI API na portu 8080)', `pip install -U mlx-lm${m.vision ? ' mlx-vlm' : ''}\nmlx_lm.server --model ${mlx} --port 8080`]
@@ -633,7 +633,7 @@ function renderSw() {
     req.push(h.rocm ? 'Linux (Ubuntu 22.04/24.04), AMD ROCm ' + (hwClass(h) === 'radeon' ? '≥ 7' : '≥ 6.4 (MI300X/MI325X) nebo ≥ 7 (MI350X)') + ', Docker s přístupem k /dev/kfd a /dev/dri.'
       : `Linux (Ubuntu 22.04/24.04), NVIDIA driver ${h.blackwell || h.fp4 ? '≥ 570 a CUDA ≥ 12.8 (Blackwell)' : '≥ 550 a CUDA ≥ 12.4'}, Docker s NVIDIA Container Toolkit.`);
     if (r.p.fit === 'off' && m.E) req.push('Odhad platí pro llama.cpp, které část vah počítá v pomalé RAM. Specializované enginy, například <a href="https://github.com/Niko1221/Strata">Strata</a>, drží na kartě nejčastěji používané experty a jejich autoři hlásí několikanásobně vyšší rychlost. Nezávisle ověřené to zatím nemáme, proto s tím odhad nepočítá.');
-    if (r.p.tableInRam) req.push(`Tabulka n-gramových embeddingů (${gb(r.p.tableInRam)}) zůstane v systémové RAM, na kartě by se model jinak nevešel. Rychlost to neovlivní, runtime to ale musí podporovat (vLLM a llama.cpp ano).`);
+    if (r.p.tableInRam) req.push(`Tabulka n-gramových embeddingů (${gb(r.p.tableInRam)}${r.p.copies ? ' pro každou kopii' : ''}) zůstane v systémové RAM, na kartě by se model jinak nevešel. Rychlost to neovlivní, runtime to ale musí podporovat (vLLM a llama.cpp ano).`);
     if (r.p.fit === 'off') {
       req.push(m.E ? `Model se nevejde do VRAM: použijte <b>llama.cpp</b> a odložte ${nf(r.p.off * 100, 0)} % vah (MoE expertů) do systémové RAM přes <code>--n-cpu-moe ${nCpuMoe}</code>. Rychlost pak určuje propustnost RAM.` : `Model se nevejde do VRAM: <b>llama.cpp</b> s částečným offloadem vrstev (<code>-ngl ${nf(ngl)}</code> z ${nf(m.L)}). U dense modelu je to výrazně pomalé.`);
       req.push(`Systémová RAM: min. ${gb(mem.W * r.p.off + 16e9)}.`);
@@ -660,7 +660,7 @@ function renderSw() {
     }
     cmds.push([q.gguf ? 'llama.cpp' : `llama.cpp (alternativa s GGUF ${ggufQ})`, llama()]);
   }
-  if (s.spec && !r.api) req.push(`${s.spec === 'mtp' ? `Spekulativní dekódování MTP: ověřte, že soubory modelu obsahují MTP vrstvy, a zapněte ho (${r.p.engine === 'vllm' ? 'vLLM <code>--speculative-config</code>' : h.kind === 'apple' ? 'v nastavení modelu v oMLX, v llama.cpp <code>--spec-type draft-mtp</code>' : 'llama.cpp <code>--spec-type draft-mtp</code>'}).` : 'Spekulativní dekódování DFlash2: k modelu musí existovat pomocný model DFlash2 (na Hugging Face hledejte název modelu a „DFlash2“) a runtime ho musí podporovat (SGLang, vLLM, na Macu oMLX). '+ (m.E ? ' U MoE modelů bývá pro víc než asi 8 uživatelů naráz výhodnější MTP.' : '')}${r.p.fit === 'off' ? ' Při offloadu do RAM se zisk nepočítá.' : ''}`);
+  if (s.spec && !r.api) req.push(`${s.spec === 'mtp' ? `Spekulativní dekódování MTP: ověřte, že soubory modelu obsahují MTP vrstvy, a zapněte ho (${r.p.engine === 'vllm' ? 'vLLM <code>--speculative-config</code>' : h.kind === 'apple' ? 'v nastavení modelu v oMLX, v llama.cpp <code>--spec-type draft-mtp</code>' : 'llama.cpp <code>--spec-type draft-mtp</code>'}).` : 'Spekulativní dekódování DFlash2: k modelu musí existovat pomocný model DFlash2 (na Hugging Face hledejte název modelu a „DFlash2“) a runtime ho musí podporovat (SGLang, vLLM, na Macu oMLX).' + (m.E ? ' U MoE modelů vychází zhruba od 3 uživatelů naráz stejně nebo o něco lépe MTP.' : '')}${r.p.fit === 'off' ? ' Při offloadu do RAM se zisk nepočítá.' : ''}`);
   if (s.cached && !r.api && h.kind !== 'tpu') req.push('Cache promptu: šetří jen tehdy, když se nový text přidává na konec a historie všech souběžných konverzací se vejde do paměti. Jinak se prompt počítá celý znovu.' +
     (r.p.engine === 'vllm' ? (m.lin ? ' U hybridního modelu přidejte ve vLLM <code>--prefix-match-unit 64 --enable-mamba-shared-prefix-checkpoint</code>.' : '') : h.kind === 'apple' ? '' : ' V llama.cpp pro delší konverzace zvyšte <code>--cache-ram</code> (výchozí strop je 8 GiB).'));
   const note = model.entry.meta?.note;
@@ -1042,7 +1042,7 @@ function renderModels() {
       ...defs.map(b => { const v = bval(e, b.key), note = b.key === 'eci' ? eciNote(e.bn) : ''; return v == null ? '–' : `<span class="bs"${note ? ` title="${esc(note)}"` : ''}>${nf(v, b.dec ?? 1)}${b.unit ? `<small> ${esc(b.unit)}</small>` : ''}${b.key === 'eci' && e.bn?.eciApprox ? '<small> ≈</small>' : ''}</span>`; }),
       testCell(testNear(e.id, myBits(e))),
       `${bn(m.total)}${m.E ? `<div class="sub">aktivní ${bn(m.active)}</div>` : ''}`,
-      m.maxCtx >= 1048576 ? nf(m.maxCtx / 1048576, 0) + 'M' : nf(Math.round(m.maxCtx / 1024)) + 'k',
+      tokTxt(m.maxCtx),
       `<span class="cap2">${caps.map(c => `<span class="tag">${c}</span>`).join('') || '<span class="sub">text</span>'}</span>`,
       ...(h ? [] : [gb(need), gb(need8), gb(need16)]),
       esc(csDate(e.meta?.created))
@@ -1108,7 +1108,7 @@ function drawCompare() {
   const R = [
     ['Vejde se?', null, 0, fitBadge],
     ['Kvantizace', null, 0, r => r.api ? esc(r.api.spec?.quant || 'neuvedena') : `${esc(r.q.name)}<div class="sub">${nf(r.mem.W * 8 / r.m.total, 1)} bitu na parametr</div>`],
-    ['Paměť', null, 0, r => r.api ? '–' : `${gb(r.mem.need)}<div class="sub">z ${gb(usableBytes(r.h, r.u, $('wired').checked))} použitelných${r.p.tableInRam ? `, ${gb(r.p.tableInRam)} v RAM` : r.p.tableOnSsd ? `, ${gb(r.p.tableOnSsd)} na SSD` : ''}</div>`],
+    ['Paměť', null, 0, r => r.api ? '–' : `${gb(r.mem.need)}<div class="sub">z ${gb(usableBytes(r.h, r.u, $('wired').checked))} použitelných${r.p.tableInRam ? `, ${gb(r.p.tableInRam * (r.p.copies || 1))} v RAM` : r.p.tableOnSsd ? `, ${gb(r.p.tableOnSsd)} na SSD` : ''}</div>`],
     ['Rychlost pro 1 uživatele', run(r => r.p.tps1), 1, r => usable(r) ? `${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)} tok/s${meter(r.p.tps1)}${rangeSub(r)}` : '–'],
     ['Propustnost celkem', run(r => r.p.tpsAgg), 1, r => usable(r) ? `${nf(r.p.tpsAgg, 0)} tok/s${s.users > 1 ? `<div class="sub">${perUserTxt(r)} na uživ.</div>` : ''}` : '–'],
     ['Čekání na 1. token', run(r => r.p.ttft), -1, r => usable(r) ? ttftCell(r, s.users) : '–'],

@@ -31,6 +31,7 @@ step(N) = weights read / (bandwidth · eff)
 - **Active users** are limited by memory: `(usable memory − weights − reserve) / KV cache per user`. The rest waits in a queue.
 - **Several GPUs:** a model that fits on one GPU may run as an independent copy on each. The layout with the higher total speed is used, also when the copies
   hold fewer users at once than one model split across the GPUs. Copies with several users per GPU are calculated from one GPU, no published measurement covers them.
+  An n-gram table leaves a GPU for the system RAM when its memory is short; with copies only if the RAM holds one table for each of them.
 
 ## 2. Classes: which coefficients apply
 
@@ -121,7 +122,8 @@ Splash, 6-8 % of the time spent on reading). The warning of oMLX about 2.5× slo
 ([PR 3299](https://github.com/jundot/omlx/pull/3299)), before three speed-ups of the reading.
 
 A Mac whose memory is nearly full may slow down 4-10×, whether the table is on the SSD or not: the memory of the GPU can no longer stay resident
-([M2 Max 32 GB](https://github.com/jundot/omlx/issues/5996), 69 → 12 tok/s). The estimate does not include this, the page warns above 90 % of the usable memory.
+([M2 Max 32 GB](https://github.com/jundot/omlx/issues/5996), 69 → 12 tok/s). The estimate does not include this, the page warns above 90 % of the
+memory that macOS gives the GPU by default, also when the limit is raised.
 Nobody has measured the table in memory and on the SSD on one Mac that is short of memory. Experts streamed from the SSD (oMLX on 16-24 GB) are about
 3× slower and not calculated.
 

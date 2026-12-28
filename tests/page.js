@@ -30,9 +30,12 @@ class Element {
   setAttribute() { } removeAttribute() { } append() { } focus() { } blur() { } select() { } scrollIntoView() { }
 }
 
+// Models and machines come from fixtures/page.json, so that the weekly refresh of the data cannot fail a test of the code; real = the data of the site
+const FIXTURE = fs.readFileSync(path.join(__dirname, 'fixtures', 'page.json'), 'utf8'), fixture = name => JSON.parse(FIXTURE)[name];
 // version = the ?v= that the deployment adds to the scripts, stored = localStorage of an earlier visit
 // live = the version in the page that the server has now; reloaded = the version this page already reloaded itself for
-async function open({ search = '', stored = {}, version = '', files = {}, live = version, reloaded = null } = {}) {
+async function open({ search = '', stored = {}, version = '', files = {}, live = version, reloaded = null, real = false } = {}) {
+  if (!real) files = { ...JSON.parse(FIXTURE), ...files };
   const els = {}, fetched = [], reloads = [], session = new Map(reloaded ? [['reloaded', reloaded]] : []), storage = new Map(Object.entries(stored).map(([k, v]) => ['aihw:' + k, JSON.stringify(v)])), global = {};
   for (const [, tag, a, inner] of html.matchAll(/<(select|table)\b([^>]*\bid="[^>]*)>([\s\S]*?)<\/\1>/g)) els[attrs(a).id] = new Element(tag, attrs(a), inner);
   for (const [, tag, a] of html.matchAll(/<(\w+)\b([^>]*\bid="[^>]*)>/g)) els[attrs(a).id] ??= new Element(tag, attrs(a));
@@ -70,4 +73,4 @@ async function open({ search = '', stored = {}, version = '', files = {}, live =
     click(id, target = els[id]) { els[id].dispatchEvent({ type: 'click', target }); }
   };
 }
-module.exports = { open, plain };
+module.exports = { open, plain, fixture };
