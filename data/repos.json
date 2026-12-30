@@ -1028,7 +1028,7 @@
 },
 "awq": {
 "repo": "QuantTrio/Qwen3.5-397B-A17B-AWQ",
-"size": null
+"size": 244381822052
 },
 "nvfp4": {
 "repo": "nvidia/Qwen3.5-397B-A17B-NVFP4-V2",
@@ -2677,6 +2677,43 @@
 "mlx4": {
 "repo": "mlx-community/Inkling-2-Mini-4bit",
 "size": 17308486976
+}
+},
+"Qwen/Qwen2.5-Coder-7B": {
+"mlx4": {
+"repo": "mlx-community/Qwen2.5-Coder-7B-4bit",
+"size": 4284346255
+},
+"mlx8": {
+"repo": "mlx-community/Qwen2.5-Coder-7B-8bit",
+"size": 8092050461
+},
+"fp8": {
+"repo": "RedHatAI/Qwen2.5-Coder-7B-FP8-dynamic",
+"size": 8708833385
+}
+},
+"openbmb/MiniCPM-V-4.7-1B": {
+"gguf": {
+"repo": "openbmb/MiniCPM-V-4.7-1B-gguf",
+"sizes": {
+"Q8_0": 1081517920,
+"Q6_K": 837947232,
+"Q5_K_M": 752461152,
+"Q4_K_M": 672003680
+}
+},
+"mlx4": {
+"repo": "mlx-community/MiniCPM-V-4.7-1B-4bit",
+"size": 2665920710
+},
+"mlx8": {
+"repo": "mlx-community/MiniCPM-V-4.7-1B-8bit",
+"size": 2820061492
+},
+"awq": {
+"repo": "openbmb/MiniCPM-V-4.7-1B-AWQ",
+"size": 2373261968
 }
 }
 }

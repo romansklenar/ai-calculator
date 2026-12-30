@@ -223,5 +223,43 @@
    "total": 19,
    "date": "2026-12-22"
   }
+ ],
+ "thinkingmachines/Inkling-2-Mini": [
+  {
+   "bits": 8,
+   "quant": "UD-Q8_K_XL",
+   "engine": "llama.cpp",
+   "pass1": 17,
+   "pass": 18,
+   "total": 19,
+   "date": "2026-11-24"
+  },
+  {
+   "bits": 4,
+   "quant": "UD-Q4_K_XL",
+   "engine": "Loom",
+   "pass1": 16,
+   "pass": 18,
+   "total": 19,
+   "date": "2026-11-24"
+  },
+  {
+   "bits": 4,
+   "quant": "UD-Q4_K_XL",
+   "engine": "llama.cpp",
+   "pass1": 16,
+   "pass": 17,
+   "total": 19,
+   "date": "2026-11-25"
+  },
+  {
+   "bits": 4,
+   "quant": "UD-Q4_K_XL",
+   "engine": "Gufo",
+   "pass1": 16,
+   "pass": 18,
+   "total": 19,
+   "date": "2026-11-26"
+  }
  ]
 }

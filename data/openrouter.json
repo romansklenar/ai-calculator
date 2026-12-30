@@ -1,5 +1,5 @@
 {
- "date": "2026-12-28",
+ "date": "2026-12-30",
  "models": {
   "MiniMaxAI/MiniMax-M2.7": [
    {
@@ -28,11 +28,12 @@
   "MiniMaxAI/MiniMax-M3.1-Flash": [
    {
     "region": "",
-    "pin": 0.15825,
-    "pcache": 0.01582,
-    "pout": 0.633,
+    "pin": 0.07912,
+    "pcache": 0.00791,
+    "pout": 0.3165,
     "ctx": 1048576,
-    "via": "Fireworks",
+    "out": 524288,
+    "via": "Minimax",
     "slug": "minimax/minimax-m3.1-flash"
    }
   ],
@@ -157,11 +158,12 @@
   "Qwen/Qwen3.5-27B": [
    {
     "region": "",
-    "pin": 0.20572,
-    "pout": 1.6458,
+    "pin": 0.23737,
+    "pcache": 0.05934,
+    "pout": 1.9834,
+    "quant": "FP8",
     "ctx": 262144,
-    "out": 65536,
-    "via": "Alibaba",
+    "via": "Chutes",
     "slug": "qwen/qwen3.5-27b"
    }
   ],
@@ -280,11 +282,13 @@
   "deepseek-ai/DeepSeek-V4-Pro": [
    {
     "region": "",
-    "pin": 1.3715,
-    "pcache": 0.1055,
-    "pout": 2.743,
+    "pin": 0.9495,
+    "pcache": 0.0844,
+    "pout": 1.7935,
+    "quant": "FP8",
     "ctx": 1048576,
-    "via": "Inworld",
+    "out": 393216,
+    "via": "SiliconFlow",
     "slug": "deepseek/deepseek-v4-pro"
    }
   ],
@@ -303,12 +307,12 @@
   "deepseek-ai/DeepSeek-V4.1-Flash-1214": [
    {
     "region": "",
-    "pin": 0.05792,
-    "pcache": 0.00116,
-    "pout": 0.23168,
-    "quant": "FP8",
+    "pin": 0.03798,
+    "pcache": 0.00528,
+    "pout": 0.3165,
     "ctx": 1048576,
-    "via": "Pareto Inference",
+    "out": 262144,
+    "via": "DekaLLM",
     "slug": "deepseek/deepseek-v4.1-flash-1214"
    },
    {
@@ -325,21 +329,22 @@
   "google/gemma-4-26B-A4B-it": [
    {
     "region": "",
-    "pin": 0.0633,
-    "pcache": 0.02215,
-    "pout": 0.2321,
+    "pin": 0.04853,
+    "pcache": 0.02426,
+    "pout": 0.17619,
+    "quant": "BF16",
     "ctx": 262144,
-    "out": 128000,
-    "via": "Makora",
+    "out": 32768,
+    "via": "PrimeIntellect",
     "slug": "google/gemma-4-26b-a4b-it"
    }
   ],
   "google/gemma-4-31B-it": [
    {
     "region": "",
-    "pin": 0.08967,
-    "pcache": 0.04431,
-    "pout": 0.14981,
+    "pin": 0.09178,
+    "pcache": 0.04642,
+    "pout": 0.15403,
     "quant": "FP8",
     "ctx": 262144,
     "out": 16384,
@@ -568,9 +573,9 @@
   "moonshotai/Kimi-K3.1-Pro": [
    {
     "region": "",
-    "pin": 0.89253,
-    "pcache": 0.10339,
-    "pout": 5.44063,
+    "pin": 1.10353,
+    "pcache": 0.13609,
+    "pout": 7.14024,
     "quant": "FP8",
     "ctx": 1048576,
     "via": "Morph",
@@ -637,6 +642,31 @@
     "ctx": 131072,
     "via": "Amazon Bedrock",
     "slug": "openai/gpt-oss-20b"
+   }
+  ],
+  "tencent/Hy4.1-flash": [
+   {
+    "region": "",
+    "pin": 0.07385,
+    "pcache": 0.00316,
+    "pout": 0.29645,
+    "quant": "FP8",
+    "ctx": 1048576,
+    "via": "SiliconFlow",
+    "slug": "tencent/hy4.1-flash"
+   }
+  ],
+  "thinkingmachines/Inkling-2-Mini": [
+   {
+    "region": "",
+    "pin": 0.02611,
+    "pcache": 0.01241,
+    "pout": 0.10444,
+    "quant": "NVFP4",
+    "ctx": 1048576,
+    "out": 65536,
+    "via": "Darkbloom",
+    "slug": "thinkingmachines/inkling-2-mini"
    }
   ],
   "zai-org/GLM-4.5-Air": [
@@ -743,12 +773,22 @@
   "zai-org/GLM-5.4": [
    {
     "region": "",
-    "pin": 1.055,
-    "pcache": 0.2321,
-    "pout": 3.6925,
+    "pin": 1.1394,
+    "pcache": 0.1899,
+    "pout": 3.587,
     "quant": "FP8",
     "ctx": 1048576,
-    "via": "Ornn",
+    "via": "Pearl Research",
+    "slug": "z-ai/glm-5.4"
+   },
+   {
+    "region": "EU",
+    "pin": 1.6632,
+    "pcache": 0.30886,
+    "pout": 5.2272,
+    "quant": "NVFP4",
+    "ctx": 1048576,
+    "via": "Doubleword",
     "slug": "z-ai/glm-5.4"
    }
   ]
@@ -1123,6 +1163,19 @@
    "Groq": {
     "ctx": 131072,
     "out": 65536
+   }
+  },
+  "tencent/Hy4.1-flash": {
+   "DeepInfra": {
+    "quant": "FP4",
+    "ctx": 1048576,
+    "out": 131072
+   }
+  },
+  "thinkingmachines/Inkling-2-Mini": {
+   "DeepInfra": {
+    "quant": "FP4",
+    "ctx": 1048576
    }
   },
   "zai-org/GLM-5": {

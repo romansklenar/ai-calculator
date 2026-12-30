@@ -424,5 +424,13 @@
 "thinkingmachines/Inkling-2-Mini": {
 "tools": true,
 "thinking": true
+},
+"Qwen/Qwen2.5-Coder-7B": {
+"tools": true,
+"thinking": false
+},
+"openbmb/MiniCPM-V-4.7-1B": {
+"tools": true,
+"thinking": true
 }
 }
