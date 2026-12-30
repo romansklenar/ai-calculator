@@ -388,6 +388,63 @@ test('cluster size: the smallest one that holds everybody, within the limit', ()
   assert.equal(E.pickUnits(m, q, s, mem, h, 4, u => u < 2).u, 1, 'the budget stops the cluster');
 });
 
+test('linked Macs: only Thunderbolt 5 and MLX formats split every layer', () => {
+  const at = (id, q, h, u, ctx = 8320) => { const m = E.modelFromEntry(entry(id)), s = scen({ ctx, prompt: 8192, fill: 1 }), big = { ...h, mem: 4096 }; return E.perf(m, Q(q), s, E.memory(m, Q(q), s), big, u); };
+  const ultra = { kind: 'apple', chip: 'Apple M5 Ultra', mem: 512, bw: 1200, tf: 128 }, dense = 'unsloth/Llama-3.3-70B-Instruct', moe = 'Qwen/Qwen3-30B-A3B';
+  const gain = (id, q, h, u) => at(id, q, h, u).tps1 / at(id, q, h, 1).tps1;
+  // Apple, MLX on M5 Ultra: dense models 1.69x and 1.78x on two machines, 2.58x and 3.03x on four
+  near(gain(dense, 'bf16', ultra, 2), 1.73, 0.08, 'dense, 2 machines');
+  near(gain(dense, 'bf16', ultra, 4), 2.8, 0.12, 'dense, 4 machines');
+  assert.ok(gain(moe, 'q4', ultra, 4) > 1 && gain(moe, 'q4', ultra, 4) < gain(dense, 'q4', ultra, 4), 'MoE models gain less');
+  assert.ok(gain(dense, 'q6', ultra, 2) < 1, 'GGUF sizes run on llama.cpp, which only passes the layers on');
+  assert.ok(gain(dense, 'q4', ultra, 3) < 1, '64 attention heads cannot be divided by three');
+  const kv = nKV => E.macTensor({ nH: 96, nKV }, Q('q4'), ultra, 3);
+  assert.deepEqual([8, 6, 1].map(kv), [false, true, true], 'KV heads must be divided or repeated too');
+  assert.ok(gain(dense, 'q4', { ...ultra, chip: 'Apple M6' }, 2) < 1, 'Thunderbolt 4 has no RDMA');
+  const rdma = chip => E.hasRdma({ kind: 'apple', chip });
+  assert.deepEqual(['Apple M6', 'Apple M4', 'Apple M3 Max', 'Apple M4 Pro', 'Apple M5 Max', 'Apple M3 Ultra', 'Apple M2 Ultra'].map(rdma), [false, false, false, true, true, true, false]);
+});
+
+test('Inkling 2: looped layers with a KV cache of every pass', () => {
+  // config of Inkling 2 Mini: 24 layers, four of them global; layers 6-17 run three times = 48 passes, 8 of them global, 40 with a window of 1,024 tokens
+  const local = [0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22];
+  const cfg = { text_config: { model_type: 'inkling2_loop_text', model_max_length: 1048576, hidden_size: 2304, num_hidden_layers: 24, vocab_size: 201024, num_attention_heads: 24, num_key_value_heads: 8, head_dim: 128,
+    local_layer_ids: local, sliding_window_size: 1024, n_routed_experts: 128, num_experts_per_tok: 8, n_shared_experts: 0, intermediate_size: 1152, loop_config: { core_start: 6, core_end: 18, num_passes: 3 } } };
+  const c = E.trimConfig(cfg), m = E.normalize(c, { total: 26.4e9, totalFileSize: 19.5e9 }, 'x/y');
+  assert.deepEqual([m.L, m.loop, m.full, m.slide, m.win, m.maxCtx], [24, 24, 8, 40, 1024, 1048576]);
+  assert.deepEqual(E.trimConfig(c), c, 'trimming twice changes nothing');
+  assert.equal(E.memory(m, Q('q4'), scen({ ctx: 10000 })).kvTotal, 2 * 8 * 128 * 2 * (8 * 10000 + 40 * 1024));
+  near(m.active * 48 / 24 / 1e9, 5.4, 0.12, 'effective active parameters of the model card');
+  assert.deepEqual(problems({ id: 'x/y', c, st: { total: 26.4e9, totalFileSize: 19.5e9 } }), []);
+  const odd = o => E.memory(E.normalize({ ...c, ...o }, { total: 26.4e9 }, 'x/y'), Q('q4'), scen({ ctx: 10000 })).kvTotal;
+  assert.ok(odd({ loop_cycles: 1e6 }) < 64 * odd({}), 'absurd number of passes');
+  assert.ok(odd({ loop_start: -3 }) >= odd({ loop_cycles: 1 }), 'block outside the model');
+  assert.equal(E.normalize(E.trimConfig({ ...cfg.text_config, loop_config: undefined }), { total: 26.4e9 }, 'x/y').loop, 0, 'without the loop');
+  near(E.normalize(c, null, 'x/y').total, E.normalize({ ...c, loop_cycles: 1 }, null, 'x/y').total, 1e-9, 'repeated passes add no weights');
+});
+
+test('dense layers listed one by one and the lookup table are not counted as active experts', () => {
+  // Flint 1.1: 49 layers, the first two dense, about 2.5B active parameters (model card)
+  const c = { hidden_size: 2048, num_hidden_layers: 49, num_attention_heads: 32, num_key_value_heads: 4, head_dim: 128, intermediate_size: 6144, moe_intermediate_size: 512, num_experts: 256, num_experts_per_tok: 6, shared_expert_intermediate_size: 1024, vocab_size: 150144, mlp_only_layers: [0, 1] };
+  near(E.normalize(E.trimConfig(c), { total: 39.785e9 }, 'x/y').active / 1e9, 2.5, 0.05, 'Flint 1.1');
+  const act = o => E.normalize(E.trimConfig({ ...c, ...o }), { total: 39.785e9 }, 'x/y');
+  assert.equal(act({ first_k_dense_replace: 2 }).active, act({}).active, 'the same layers named twice');
+  assert.ok(act({ mlp_only_layers: Array.from({ length: 200 }, (_, i) => i) }).active <= 39.785e9, 'more layers than the model has');
+  // Qwen4 35B under another name: 56.8B parameters, 20.5B of them in the n-gram table, 3-4B active
+  const q4 = { hidden_size: 2048, num_hidden_layers: 40, num_attention_heads: 16, num_key_value_heads: 2, head_dim: 256, num_experts: 256, num_experts_per_tok: 8, moe_intermediate_size: 512, shared_expert_intermediate_size: 512, mtp_num_hidden_layers: 1, vocab_size: 248320, ngram_vocab_size_base: 10000000, ple_embed_dim: 2048 };
+  const t = E.normalize(E.trimConfig(q4), { total: 56.8e9 }, 'me/finetune');
+  assert.ok(t.ngram === 20.48e9 && t.active > 2.5e9 && t.active < 4.5e9, `active ${t.active / 1e9}B`);
+});
+
+test('sparse attention: vLLM reads the selected tokens only', () => {
+  const c = { hidden_size: 2048, num_hidden_layers: 40, num_attention_heads: 16, num_key_value_heads: 2, head_dim: 256, vocab_size: 1000, max_position_embeddings: 1048576 }, sparse = { ...c, indexer_budget: 2048, indexer_head_dim: 128, indexer_kv_heads: 1, indexer_compress_ratio: 4 };
+  const gpu = { kind: 'gpu', vendor: 'nvidia', n: 1, mem: 288, bw: 8000, tf: 5000, fp8: true }, mac = { kind: 'apple', mem: 512, bw: 1200, tf: 128 };
+  const at = (cfg, q, h, ctx) => { const m = E.normalize(E.trimConfig(cfg), { total: 30e9 }, 'x/y'), s = scen({ ctx, fill: 1 }); return E.perf(m, Q(q), s, E.memory(m, Q(q), s), h); };
+  assert.ok(at(sparse, 'fp8', gpu, 200000).tps1 > at(c, 'fp8', gpu, 200000).tps1);
+  assert.equal(at(sparse, 'fp8', gpu, 2000).tps1, at(c, 'fp8', gpu, 2000).tps1, 'short context');
+  assert.equal(at(sparse, 'q4', mac, 200000).tps1, at(c, 'q4', mac, 200000).tps1, 'llama.cpp and MLX as before');
+});
+
 test('prices belong to known items and API rows have unique ids', () => {
   const base = require('../data/hardware.base.json'), prices = require('../data/prices.json');
   const ids = [...base.hw.map(h => h.id), ...base.api.map(a => `api-${a.provider}-${a.name}`)];
@@ -445,6 +502,7 @@ test('places on several GPUs: nobody waits up to the limit, the next one does', 
     const n = E.placesOf(m, q, s, h, 1, p);
     assert.equal(at(n).active, n, [id, ctx, mem, link, id2].join());
     assert.ok(at(n + 1).active <= n, [id, ctx, mem, link, id2].join());
+    for (let u = 2, step = Math.max(1, Math.floor(n / 60)); u < n; u += step) assert.equal(at(u).active, u, `${[id, ctx, mem, link, id2]}: ${u} of ${n} users`);
     if (n !== p.room) moved++;
   }
   assert.ok(moved > 0, 'the layout changes with the number of users at least once');

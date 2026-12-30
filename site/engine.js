@@ -1,10 +1,10 @@
 // Calculator core: normalizes HF config.json and estimates memory and speed.
-const KEEP = ['model_type','architectures','num_hidden_layers','n_layer','num_layers','hidden_size','d_model','num_attention_heads','num_key_value_heads','head_dim','qk_head_dim','global_head_dim','num_global_key_value_heads','kv_lora_rank','qk_rope_head_dim','qk_nope_head_dim','v_head_dim','sliding_window','use_sliding_window','layer_types','linear_attn_config','hybrid_override_pattern','num_kv_shared_layers','num_experts','n_routed_experts','num_local_experts','num_experts_per_tok','num_experts_per_token','top_k_experts','moe_topk','n_shared_experts','num_shared_experts','shared_expert_intermediate_size','moe_intermediate_size','intermediate_size','routed_expert_hidden_size','moe_latent_size','moe_shared_expert_intermediate_size','mlp_hidden_act','moe_layer_freq','mlp_layer_types','first_k_dense_replace','num_nextn_predict_layers','mtp_num_hidden_layers','max_position_embeddings','vocab_size','torch_dtype','dtype','quantization_config','compress_ratios','index_topk','index_head_dim','linear_num_value_heads','linear_num_key_heads','linear_key_head_dim','linear_value_head_dim','linear_conv_kernel_dim','mamba_num_heads','mamba_head_dim','ssm_state_size','enable_moe_block','full_attention_interval','sliding_window_pattern','attention_chunk_size','no_rope_layers','kv_source_layers','q_lora_rank','ngram_vocab_size_base','ple_embed_dim','loop_cycles','loop_layers','loop_swa_window','transformers_version','vision_config','audio_config'];
+const KEEP = ['model_type','architectures','num_hidden_layers','n_layer','num_layers','hidden_size','d_model','num_attention_heads','num_key_value_heads','head_dim','qk_head_dim','global_head_dim','num_global_key_value_heads','kv_lora_rank','qk_rope_head_dim','qk_nope_head_dim','v_head_dim','sliding_window','use_sliding_window','layer_types','linear_attn_config','hybrid_override_pattern','num_kv_shared_layers','num_experts','n_routed_experts','num_local_experts','num_experts_per_tok','num_experts_per_token','top_k_experts','moe_topk','n_shared_experts','num_shared_experts','shared_expert_intermediate_size','moe_intermediate_size','intermediate_size','routed_expert_hidden_size','moe_latent_size','moe_shared_expert_intermediate_size','mlp_hidden_act','moe_layer_freq','mlp_layer_types','first_k_dense_replace','num_nextn_predict_layers','mtp_num_hidden_layers','max_position_embeddings','vocab_size','torch_dtype','dtype','quantization_config','compress_ratios','index_topk','index_head_dim','linear_num_value_heads','linear_num_key_heads','linear_key_head_dim','linear_value_head_dim','linear_conv_kernel_dim','mamba_num_heads','mamba_head_dim','ssm_state_size','enable_moe_block','full_attention_interval','sliding_window_pattern','attention_chunk_size','no_rope_layers','kv_source_layers','q_lora_rank','ngram_vocab_size_base','ple_embed_dim','loop_cycles','loop_layers','loop_swa_window','loop_start','mlp_only_layers','indexer_budget','indexer_head_dim','indexer_kv_heads','indexer_compress_ratio','transformers_version','vision_config','audio_config'];
 
 const num = x => (typeof x === 'number' && isFinite(x) ? x : null);
 const STR = new Set(['mlp_hidden_act', 'model_type', 'torch_dtype', 'dtype', 'transformers_version', 'hybrid_override_pattern']);
 const BOOL = new Set(['use_sliding_window', 'enable_moe_block']);
-const ARR = new Set(['architectures', 'layer_types', 'mlp_layer_types', 'moe_layer_freq', 'compress_ratios', 'no_rope_layers', 'kv_source_layers']);
+const ARR = new Set(['architectures', 'layer_types', 'mlp_layer_types', 'moe_layer_freq', 'compress_ratios', 'no_rope_layers', 'kv_source_layers', 'mlp_only_layers']);
 const str = v => typeof v === 'string' ? v.slice(0, 200) : null;
 
 // Mistral native params.json (repos without config.json) -> HF config keys; values are sanitized by trimConfig afterwards.
@@ -28,10 +28,22 @@ function fromMistralParams(p) {
   };
 }
 
+// Inkling 2 (thinkingmachines): own names for the sliding layers and for the block of layers that runs several times -> the keys used below
+function fromInkling(t) {
+  const L = num(t.num_hidden_layers) || 0, loop = t.loop_config && typeof t.loop_config === 'object' ? t.loop_config : {}, local = new Set(t.local_layer_ids);
+  const looped = num(loop.num_passes) > 1 && num(loop.core_end) > num(loop.core_start) && loop.core_start >= 0 && loop.core_end <= L;
+  return {
+    ...t, max_position_embeddings: t.max_position_embeddings ?? t.model_max_length, sliding_window: t.sliding_window_size,
+    layer_types: Array.from({ length: Math.min(L, 1000) }, (_, i) => local.has(i) ? 'sliding_attention' : 'full_attention'),
+    ...(looped ? { loop_start: loop.core_start, loop_layers: loop.core_end - loop.core_start, loop_cycles: loop.num_passes } : {})
+  };
+}
+
 // Picks and type-sanitizes config fields: the config may come from anyone (pasted config.json, HF repository).
 function trimConfig(cfg) {
   if (cfg && cfg.dim && cfg.n_layers && !cfg.hidden_size && !cfg.text_config) cfg = fromMistralParams(cfg);
-  const T = cfg.text_config || cfg.llm_config || cfg.language_config || cfg.thinker_config?.text_config || cfg;
+  let T = cfg.text_config || cfg.llm_config || cfg.language_config || cfg.thinker_config?.text_config || cfg;
+  if (Array.isArray(T.local_layer_ids)) T = fromInkling(T);
   const out = {};
   for (const k of KEEP) {
     let v = T[k] ?? cfg[k];
@@ -69,7 +81,8 @@ function normalize(c, st, id, ov) {
     if (Array.isArray(c.moe_layer_freq)) moeL = c.moe_layer_freq.filter(Boolean).length;
     else if (Array.isArray(c.mlp_layer_types)) moeL = c.mlp_layer_types.filter(x => x === 'sparse').length;
     else if (typeof c.hybrid_override_pattern === 'string') moeL = [...c.hybrid_override_pattern].filter(x => x === 'E').length;
-    else moeL = L - (c.first_k_dense_replace || 0);
+    else moeL = L - (c.first_k_dense_replace || 0) - new Set((Array.isArray(c.mlp_only_layers) ? c.mlp_only_layers : []).filter(i => Number.isInteger(i) && i >= (c.first_k_dense_replace || 0) && i < L)).size;
+    moeL = Math.max(0, moeL);
     moeL += mtp;
   }
 
@@ -106,10 +119,21 @@ function normalize(c, st, id, ov) {
   // of the first pass and keep only a short window of their own (loop_swa_window; without it a full cache is assumed).
   const loop = num(c.loop_cycles) > 1 ? Math.min(L, Math.max(0, num(c.loop_layers) || 0)) * (Math.min(c.loop_cycles, 64) - 1) : 0; // extra layer passes
   const loopWin = num(c.loop_swa_window) || 0;
-  if (loop) notes.push(`Smyčková architektura: ${c.loop_layers} vrstev se pro každý token počítá ${c.loop_cycles}×, celkem ${L + loop} průchodů místo ${L}. Paměť na váhy se tím nemění, generování i zpracování promptu je pomalejší.`);
+  // Inkling 2 Mini (loop_start is known): every pass keeps a KV cache of its own, of the same kind as the layer has, so the passes count as further layers
+  let loopKv = loop;
+  const attnL = full + slide; // layers with weights of their own
+  if (loop && c.loop_start >= 0 && c.loop_start + c.loop_layers <= L && Array.isArray(c.layer_types)) {
+    const extra = c.layer_types.slice(c.loop_start, c.loop_start + c.loop_layers), wide = extra.filter(x => /full/.test(x)).length, again = Math.min(c.loop_cycles, 64) - 1;
+    full += wide * again; slide += (extra.length - wide) * again; loopKv = 0;
+  }
+  if (loop) notes.push(`Smyčková architektura: ${c.loop_layers} vrstev se pro každý token počítá ${c.loop_cycles}×, celkem ${L + loop} průchodů místo ${L}. Paměť na váhy se tím nemění${loopKv ? '' : ', každý průchod má ale vlastní KV cache'}, generování i zpracování promptu je pomalejší.`);
 
   // KV cache: elements per token per layer
   const mla = num(c.kv_lora_rank) > 0, dsa = num(c.index_topk) > 0;
+  // Sparse attention: a small indexer scans the whole context, the full attention then reads only the selected tokens
+  const topk = num(c.index_topk) || num(c.indexer_budget) || 0;
+  const pos = (v, d) => num(v) > 0 ? v : d;
+  const idx = dsa ? pos(c.index_head_dim, 128) / 2 : topk > 0 ? pos(c.indexer_kv_heads, 1) * pos(c.indexer_head_dim, 128) / Math.max(1, pos(c.indexer_compress_ratio, 1)) : 0; // indexer elements per token
   let kvFull, kvSlide;
   if (mla) {
     kvFull = c.kv_lora_rank + (c.qk_rope_head_dim || 0) + (c.index_topk ? (c.index_head_dim || 128) / 2 : 0);
@@ -154,23 +178,24 @@ function normalize(c, st, id, ov) {
   const ma = name.match(/[-_]A(\d+(?:\.\d+)?)B(?![a-z])/i) || name.match(/(\d+(?:\.\d+)?)B-\d+E\b/i);
   if (ma) { active = parseFloat(ma[1]) * 1e9; activeSrc = 'název'; }
   if (ov?.active) { active = ov.active * 1e9; activeSrc = ov.src || 'model card'; }
-  if (!total) { total = estimateTotal({ L, h, nH, nKV, hd, E, shared, mi, eh, mats, moeL: moeL - mtp, full, slide, lin, linKind, c }); notes.push('Počet parametrů odhadnut z configu'); }
+  if (!total) { total = estimateTotal({ L, h, nH, nKV, hd, E, shared, mi, eh, mats, moeL: moeL - mtp, full: attnL, slide: 0, lin, linKind, c }); notes.push('Počet parametrů odhadnut z configu'); }
+  // n-gram embedding table: a few rows are looked up per token, so runtimes can keep it in host memory
+  let ngram = ov?.ngram ? ov.ngram * 1e9 : (num(c.ngram_vocab_size_base) || 0) * (num(c.ple_embed_dim) || 0);
+  if (!(ngram > 0 && ngram < total)) ngram = 0;
   if (active == null) {
     // active = all − inactive routed experts − MTP layers (unused during generation) − input embeddings (only 1 row is read)
     const expert = mats * eh * mi, emb = (c.vocab_size || 0) * h;
-    active = E && k && mi ? Math.max(total * 0.02, total - (moeL - mtp) * (E - k) * expert - mtp * (E + shared) * expert - emb) : total;
+    active = E && k && mi ? Math.max(total * 0.02, total - ngram - (moeL - mtp) * (E - k) * expert - mtp * (E + shared) * expert - emb) : total - ngram;
   }
   if (num(c.ngram_vocab_size_base)) notes.push('Soubory obsahují i velkou tabulku n-gramových embeddingů a MTP vrstvy, proto má model víc parametrů, než uvádí název. Tabulka může na PC s kartou zůstat v systémové RAM bez ztráty rychlosti.');
-  // n-gram embedding table: a few rows are looked up per token, so runtimes can keep it in host memory
-  const ngram = ov?.ngram ? ov.ngram * 1e9 : (num(c.ngram_vocab_size_base) || 0) * (num(c.ple_embed_dim) || 0);
   // some models use fewer layers to read the prompt than to generate
   const activeIn = ov?.activeIn ? ov.activeIn * 1e9 : active;
   const maxCtx = g('max_position_embeddings') || 32768;
   const dtype = c.quantization_config?.quant_method ? c.quantization_config.quant_method.toUpperCase() : (c.torch_dtype || c.dtype || 'bfloat16');
 
   return {
-    id, L, h, nH, nKV, hd, E, k, shared, mi, moeL, full, slide, lin, linKind, win, loop, loopWin, mla, dsa, kvFull, kvSlide, compress,
-    linState, total, active, activeIn, activeSrc, ngram: ngram < total ? ngram : 0, fileSize, maxCtx, dtype, notes,
+    id, L, h, nH, nKV, hd, E, k, shared, mi, moeL, full, slide, lin, linKind, win, loop, loopWin, loopKv, mla, dsa, topk: compress || !(topk > 0) ? 0 : topk, idx: Math.min(idx, kvFull), kvFull, kvSlide, compress,
+    linState, total, active, activeIn, activeSrc, ngram, fileSize, maxCtx, dtype, notes,
     vision: !!c.vision_config, audio: !!c.audio_config, tv: c.transformers_version || null, type: c.model_type || '?'
   };
 }
@@ -241,11 +266,11 @@ function memory(m, q, s) {
   const ctx = Math.min(s.ctx, m.maxCtx);
   let perSeq;
   if (m.compress) perSeq = m.full * m.kvFull * kvB * (ctx * m.compress.inv + Math.min(ctx, m.compress.win));
-  else perSeq = (m.full * m.kvFull * ctx + m.slide * m.kvSlide * Math.min(ctx, m.win || ctx) + m.loop * m.kvSlide * Math.min(ctx, m.loopWin || ctx)) * kvB;
+  else perSeq = (m.full * m.kvFull * ctx + m.slide * m.kvSlide * Math.min(ctx, m.win || ctx) + m.loopKv * m.kvSlide * Math.min(ctx, m.loopWin || ctx)) * kvB;
   const kvTotal = perSeq * s.users;
   const stateSeq = m.linState, state = stateSeq * s.users;
   const overhead = 1.0e9 + 0.06 * W;
-  const kvPerTok = (m.full * m.kvFull + (m.win ? 0 : m.slide * m.kvSlide) + (m.loopWin ? 0 : m.loop * m.kvSlide)) * kvB;
+  const kvPerTok = (m.full * m.kvFull + (m.win ? 0 : m.slide * m.kvSlide) + (m.loopWin ? 0 : m.loopKv * m.kvSlide)) * kvB;
   return { W, bpw, kvTotal, perSeq, state, stateSeq, overhead, need: W + kvTotal + state + overhead, ctx, kvPerTok };
 }
 
@@ -271,8 +296,9 @@ const isRadeon = hw => hw.vendor === 'amd' && !hw.unified && hw.bw / (hw.n || 1)
 const hwClass = hw => hw.kind === 'apple' ? 'apple' : hw.kind === 'tpu' || hw.kind === 'npu' ? 'tpu' : hw.unified ? (hw.vendor === 'amd' ? 'unifiedAmd' : 'unified') : isRadeon(hw) ? 'radeon' : 'gpu';
 
 // Attention FLOPs for one new token when `depth` tokens are already in context (sliding layers see only their window)
-const attnFlops = (m, depth) => 4 * m.nH * m.hd * (m.compress ? m.full * Math.min(depth, depth * m.compress.inv + m.compress.win)
-  : m.full * depth + m.slide * Math.min(depth, m.win || depth) + m.loop * (depth + (m.loopWin ? Math.min(depth, m.loopWin) : 0)));
+// sparse = the layer reads only the tokens chosen by the indexer
+const attnFlops = (m, depth, sparse = false) => 4 * m.nH * m.hd * (m.compress ? m.full * Math.min(depth, depth * m.compress.inv + m.compress.win)
+  : m.full * (sparse && m.topk ? Math.min(depth, m.topk) : depth) + m.slide * Math.min(depth, m.win || depth) + m.loopKv * ((sparse && m.topk ? Math.min(depth, m.topk) : depth) + (m.loopWin ? Math.min(depth, m.loopWin) : 0)));
 
 // Memory available to the model in bytes. Vendors state VRAM and unified memory in GiB; ecc = share left by inline ECC (L4, L40S, A10).
 const GIB = 2 ** 30;
@@ -300,9 +326,18 @@ const specOf = method => SPEC[method] || SPEC.mtp;
 const specBoost = (m, N, method) => { const c = specOf(method)[m.E > 0 && m.k > 0 ? 'moe' : 'dense']; return 1 + c.gain / (1 + (N - 1) / c.users); };
 
 // Linked machines. NVIDIA GB10 with vLLM or SGLang splits every layer (measured 1.5-1.8x on 2 units, about 3x on 4);
-// elsewhere the layers are divided among the machines, which adds memory but no speed.
-const TP_UNITS = 0.75; // speed grows with units^0.75
-const clusterSpeed = (q, hw, units) => units < 2 ? 1 : hw.unified && hw.vendor === 'nvidia' && q.vllm ? units ** TP_UNITS : CAL.ppEff;
+// Macs with Thunderbolt 5 (M4 Pro and Max, M3 Ultra and newer ones of these classes) do the same in MLX, with direct access to the memory of the others
+// (RDMA, macOS 26.2). Measured on M5 Ultra: 1.7-1.8x on 2 and 2.6-3x on 4 for dense models, 1.25x and 1.5x for MoE (docs/calibration.md).
+// Elsewhere the layers are divided among the machines, which adds memory but no speed: Macs with Thunderbolt 4, llama.cpp, or three Macs
+// when the heads cannot be divided by three.
+const TP_UNITS = 0.75; // bandwidth and compute grow with units^0.75
+const TP_MAC = { dense: 0.8, moe: 0.5 };
+const hasRdma = hw => hw.kind === 'apple' && /\bM(3 Ultra|([4-9]|\d\d) (Pro|Max|Ultra))\b/.test(hw.chip || hw.name || '');
+const inMlx = q => q.id === 'native' || q.id === 'bf16' || q.id === 'q8' || q.id === 'q4'; // the other sizes exist only as GGUF
+// Do linked Macs compute every layer together? mlx-lm divides the attention heads and the KV heads among the machines (or repeats few KV heads)
+const macTensor = (m, q, hw, units) => units > 1 && hasRdma(hw) && inMlx(q) && m.nH % units === 0 && (m.mla || m.nKV % units === 0 || units % m.nKV === 0);
+const clusterSpeed = (m, q, hw, units) => units < 2 ? 1 : hw.unified && hw.vendor === 'nvidia' && q.vllm ? units ** TP_UNITS
+  : macTensor(m, q, hw, units) ? units ** TP_MAC[m.E > 0 && m.k > 0 ? 'moe' : 'dense'] : CAL.ppEff;
 
 // The n-gram table is only looked up, so it may stay outside the memory of the model when that is short: in system RAM next to a GPU,
 // on the SSD of a Mac (oMLX; 4-8 % slower generation, prompts unchanged, measured on M5 Pro and M4 Max).
@@ -335,9 +370,13 @@ function perf(m, q, s, mem, hw, units = 1) {
   if (copy.fit === 'no') return whole;
   const rest = extra && few ? card(few) : null, sum = k => (extra || n) * copy[k] + (rest ? (n - extra) * rest[k] : 0);
   const tpsAgg = sum('tpsAgg');
+  // Copies with a queue must beat the split model with all its places taken, not only with the present users: otherwise a few more users
+  // would switch back to the split model and the number of places would jump.
+  let rival = whole.tpsAgg;
+  if (whole.fit === 'ok' && copy.fit === 'queue' && isFinite(whole.room)) { const all = { ...s, users: whole.room }; rival = perfTable(m, q, all, memory(m, q, all), hw).tpsAgg; }
   // The higher total speed decides, also when some users have to wait for a free place: the queue then moves faster than everybody would
   // together on the split model. Equally fast (llama.cpp with one user): the copies are better, they can also take further requests.
-  if ((whole.fit === 'ok' || whole.fit === 'queue') && tpsAgg < whole.tpsAgg * (1 - 1e-9)) return whole;
+  if ((whole.fit === 'ok' || whole.fit === 'queue') && tpsAgg < rival * (1 - 1e-9)) return whole;
   return { ...copy, tpsAgg, tpsGen: sum('tpsGen'), active: sum('active'), copies: n, tpsWhole: whole.fit === 'ok' ? whole.tpsAgg : 0, tpsFull: copy.tpsGen * n, room: copy.room * n, rangeAgg: copy.rangeAgg?.map(x => x * tpsAgg / copy.tpsAgg) };
 }
 // Everybody can be served at once, if need be by one model split across the GPUs instead of the faster copies with a queue
@@ -369,16 +408,20 @@ function perfSplit(m, q, s, mem, hw, units = 1) {
   const moe = m.E > 0 && m.k > 0, split = engine === 'vllm' || hw.kind === 'tpu' || hw.kind === 'npu';
   // vLLM splits every layer across the GPUs (tensor parallel); llama.cpp puts whole layers on them, so they work one after another
   const amd = engine !== 'vllm' || hw.vendor !== 'amd' ? 1 : isRadeon(hw) ? V.radeon : hw.bw / n >= 7000 ? V.amdNew : moe ? V.amdMoe : 1;
-  const bw = hw.bw * 1e9 * amd / (split ? 1 : n) * clusterSpeed(q, hw, units);
-  const tf = (hw.tf || 10) * 1e12 * amd * (split ? V.tpC ** Math.log2(n) : 1 / n) * Math.max(1, clusterSpeed(q, hw, units));
+  const bw = hw.bw * 1e9 * amd / (split ? 1 : n) * clusterSpeed(m, q, hw, units);
+  const tf = (hw.tf || 10) * 1e12 * amd * (split ? V.tpC ** Math.log2(n) : 1 / n) * Math.max(1, clusterSpeed(m, q, hw, units));
   const cbw = (hw.cpubw || 60) * 1e9 * CAL.cpuEff;
   const activeB = m.active * mem.bpw, kr = moe ? m.k / m.E : 0;
   const inactiveB = moe ? Math.max(0, mem.W - activeB - m.ngram * mem.bpw) : 0; // inactive experts (bytes)
   const L = (m.L || 32) + m.loop, passes = L / (m.L || 32), pcie = hw.link === 'pcie', sync = split && n > 1;
   const fixed = (L * (c.lay + (sync ? (pcie ? V.pcie : V.nv) : 0)) + (moe ? (m.moeL + m.loop) * c.moeLay : 0) + m.lin * c.linLay + (m.mla || m.compress ? L * c.mlaLay : 0) + (m.dsa ? L * (c.dsaLay || 0) : 0)) / 1000;
   const depth = mem.ctx * s.fill;
-  const reread = m.loopWin ? m.loop * m.kvFull * s.kvBytes * depth : 0; // repeated passes read the cache of the first one again
-  const perUser = (mem.perSeq * s.fill + reread + m.linState) / (bw * c.kvEff) + attnFlops(m, depth) / (tf * c.attD) + 2 * m.active * passes / (tf * c.tok)
+  // Sparse attention reads the selected tokens and the small keys of the indexer, not the whole cache. Only vLLM and SGLang are known to profit:
+  // MLX does with Qwen4, llama.cpp gets slower with longer context even more than without it (docs/calibration.md).
+  const sparse = engine === 'vllm' && m.topk > 0 && depth > m.topk;
+  const unread = sparse ? m.full * s.kvBytes * ((m.kvFull - (m.dsa ? m.idx : 0)) * (depth - m.topk) - (m.dsa ? 0 : m.idx * depth)) : 0;
+  const reread = m.loopWin ? m.loopKv * m.kvFull * s.kvBytes * (sparse ? Math.min(depth, m.topk) : depth) : 0; // repeated passes read the cache of the first one again
+  const perUser = (mem.perSeq * s.fill - unread + reread + m.linState) / (bw * c.kvEff) + attnFlops(m, depth, sparse) / (tf * c.attD) + 2 * m.active * passes / (tf * c.tok)
     + (sync ? L * (pcie ? V.pcieN : V.nvN) / 1000 : 0);
   const step = N => {
     const touched = moe ? Math.max(0, 1 - (1 - kr) ** (N ** CAL.beta) - kr) / (1 - kr || 1) : 0;
@@ -388,7 +431,7 @@ function perfSplit(m, q, s, mem, hw, units = 1) {
   const prompt = Math.min(s.prompt, m.maxCtx);
   const tfP = tf * (split && n > 1 ? (V.tpP ?? 1) ** Math.log2(n) : 1); // prompts gain less from more GPUs than generation
   const mid = prompt * (1 + (s.cached || 0)) / 2;
-  const perToken = 2 * m.activeIn * passes / (tfP * c.fl * (moe ? c.moeF : 1)) + attnFlops(m, mid) * (m.activeIn / m.active) * (m.mla || m.compress ? c.mlaE ?? 1 : 1) / (tfP * c.attE); // the uncached rest is at the end of the prompt
+  const perToken = 2 * m.activeIn * passes / (tfP * c.fl * (moe ? c.moeF : 1)) + attnFlops(m, mid, engine === 'vllm') * (m.activeIn / m.active) * (m.mla || m.compress ? c.mlaE ?? 1 : 1) / (tfP * c.attE); // the uncached rest is at the end of the prompt
   const prefill = prompt * (1 - (s.cached || 0)) * perToken + (fit === 'off' ? mem.W * off * passes / cbw : 0);
   const boost = n => s.spec && fit !== 'off' ? specBoost(m, n, s.spec) : 1; // with weights in RAM the gain is not predictable
   const gen = step(N) / boost(N), tpsAgg = N / (gen + (s.out ? N * prefill / s.out : 0));
@@ -495,4 +538,4 @@ function cheaperSpans(a, b) {
   return spans;
 }
 
-if (typeof module !== 'undefined') module.exports = { fmtSupported, kvScen, pickUnits, quantChoices, bestQuant, trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, macShare, attnFlops, maxUsers, holdsAll, placesOf, engineOf, specBoost, CAL, setCal, hwClass, netKc, busyShare, monthly, apiPrice, costPer1M, machinesFor, costAt, cheaperSpans };
+if (typeof module !== 'undefined') module.exports = { fmtSupported, kvScen, pickUnits, quantChoices, bestQuant, trimConfig, normalize, modelFromEntry, isUsableModel, quantSizes, memory, perf, QUANTS, weightBytes, usableBytes, macShare, attnFlops, maxUsers, holdsAll, placesOf, engineOf, specBoost, macTensor, hasRdma, CAL, setCal, hwClass, netKc, busyShare, monthly, apiPrice, costPer1M, machinesFor, costAt, cheaperSpans };

@@ -72,7 +72,7 @@ The same GPU behaves differently under different software, so every class has it
 
 The rows from `nv` to `tpP` are fitted only in `vllm`. Constants that are not fitted: `beta` 0.95 (independence of users in
 expert selection), `ppEff` 0.8 (cluster of machines that pass layers on), `TP_UNITS` 0.75 (linked GB10 machines with vLLM formats: speed
-grows with units^0.75), `SPEC` (speculative decoding) and `cpuEff` 0.55 (RAM bandwidth when offloading).
+grows with units^0.75), `TP_MAC` 0.8 / 0.5 (linked Macs, below), `SPEC` (speculative decoding) and `cpuEff` 0.55 (RAM bandwidth when offloading).
 
 ## 4. Fitting
 
@@ -115,6 +115,29 @@ Muse Glimmer 1.5 is gone at 8 users, while the first DFlash on Muse Glimmer stil
 estimate without drafts), so the fading of MTP is used. Drafters are measured mostly on
 code, reasoning and mixed prompts; free prose gains less.
 
+A third source since then, [Muse Glimmer 1.5 on M5 Pro](https://huggingface.co/datasets/pratikgx/muse-glimmer-15-30b-m5-pro-mac-mini-bench) in llama.cpp, shows how
+little it may be: 1.3× at 512 tokens, 0.8× from 4,000 (filler text, 10-20 % of drafts accepted). [Qwen3.8 27B in TensorFold](https://huggingface.co/datasets/pratikgx/qwen3.8-27b-tensorfold-1.3.5-m5-pro-mac-mini-bench)
+on the same Mac gives 2.5-3.5× in chat prompts, so the constant stays; the page tells the reader to measure on their own data.
+
+**Linked Macs** (`TP_MAC`): with Thunderbolt 5 and RDMA (macOS 26.2, M4 Pro / Max, M3 Ultra and newer) MLX splits every layer. Bandwidth and compute grow
+with units^0.8 for dense and units^0.5 for MoE models, chosen so that the whole estimate matches the measurements on M5 Ultra (speed-up of generation):
+
+| Model | 2 Macs | 4 Macs | Source |
+|---|---|---|---|
+| Qwen3.8 27B, BF16 | 1.69 | 2.58 | [Apple](https://machinelearning.apple.com/research/mlx-distributed-inference) |
+| Mistral Medium 3.5 128B, FP8 | 1.78 | 3.03 | Apple |
+| GLM-5.3, 4-bit, 73K prompt | 1.27 | 1.50 | [Heretik](https://heretik.io/best-local-llm-512gb-m5-ultra-part-1/) |
+| DeepSeek V4.1 Flash | 1.25 | – | Heretik (one machine in another engine) |
+
+There is no measurement of other chips or of three Macs. mlx-lm divides both the attention heads and the KV heads among the machines (few KV heads are
+repeated), so three Macs work only for some models. Everything else, GGUF sizes and Macs with Thunderbolt 4 (M6), passes layers on (`ppEff`).
+
+**Sparse attention** (DSA, Qwen Sparse Attention: a small indexer picks 2,048 tokens): in the `vllm` class generation and prompts read only the selected tokens.
+In a comparison on all data this lowered the error of these models above 16,000 tokens from 0.55 to 0.21 (generation, 3 points only) and from 0.34 to 0.17 (prompts, 9 points; mean absolute log
+error). On Macs it made things worse (0.39 to 0.54), because it depends on the engine: Qwen4 in MLX profits (M5 Pro at 128K: 53 tok/s, estimate without it 35), Qwen3.8 Flash Next in
+llama.cpp slows down even more than a full attention would. Macs are therefore estimated without it and the page says so. The repeated
+passes of GLM-5.4 are assumed to read the selected tokens too (not measured).
+
 The n-gram table of some models may stay on the SSD of a Mac (`SSD_TABLE` 0.95): generation 4-8 % slower in two tests with the table in memory and on
 the SSD on the same machine ([M5 Pro](https://vogella.com/blog/using-and-optimizing-qwen4-35b-a3b/), [M4 Max](https://huggingface.co/tc3oliver/Qwen4-35B-A3B-oQ3.5h-hc8-mtp)),
 prompts unchanged. Other tests of the table alone give 1-8 %, among them one on a Mac with 32 GB ([M2 Pro](https://github.com/incoai/splash/issues/958),
@@ -146,7 +169,7 @@ keeps crawlers out of `/api/`, so nothing here fetches it on a schedule.
 
 ## 7. Adding a measurement
 
-`data/benchmarks.json`, one object per series; `out` = answer length, only when the speed is wall clock including the prompt; `runs` are `[context tokens, users, total generation tok/s, prompt tok/s or null]`.
+`data/benchmarks.json`, one object per series; `out` = answer length, only when the speed is wall clock including the prompt; `weight` below 1 for a series measured under doubtful conditions (the M5 Max runs on battery have 0.5); `runs` are `[context tokens, users, total generation tok/s, prompt tok/s or null]`.
 `hw` is an id from `data/hardware.base.json`; for other machines use `"spec": {"name", "kind", "bw", "tf"}` instead.
 
 Do not enter one run twice (a test checks `data/serving.json` where the time to the first token is given), and prefer a stable release to a nightly build of the same configuration.

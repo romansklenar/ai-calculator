@@ -10,7 +10,7 @@ module.exports = function problems(e) {
   const B = x => (x / 1e9).toFixed(1) + 'B';
   if (!(m.total > 1e8)) out.push(`parameter count ${B(m.total)}`);
   if (!(m.active > 0 && m.active <= m.total)) out.push(`active parameters ${B(m.active)} of ${B(m.total)}`);
-  const layers = m.full + m.slide + m.lin;
+  const layers = m.full + m.slide + m.lin - (m.loop - m.loopKv); // passes with a cache of their own count as layers
   if (!(layers > 0 && layers <= m.L)) out.push(`layer types ${m.full}+${m.slide}+${m.lin} do not add up to ${m.L}`);
   const mem = E.memory(m, Q('q4'), S);
   if (!(mem.kvTotal + m.linState > 0)) out.push('no KV cache');

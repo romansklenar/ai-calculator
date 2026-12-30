@@ -1,6 +1,7 @@
 // Calibrates the performance model against published measurements:
 //   data/benchmarks.json  llama.cpp / MLX, runs [context tokens, users, total generation tok/s, prompt tok/s or null];
 //                         out = answer length when the speed is wall clock, i.e. includes prompt processing;
+//                         weight = less than 1 for a series measured under doubtful conditions (a laptop on battery);
 //                         chunk = the prompt speed belongs to that many new tokens after the given context
 //   data/serving.json     vLLM / SGLang / TensorRT-LLM, runs [users, total output tok/s, time to first token (s)];
 //                         steady = every request has its own prompt, so throughput includes prompt processing
@@ -27,7 +28,7 @@ for (const b of B) {
   const hw = { n: 1, ...h, mem: Infinity, ...(b.tf ? { tf: b.tf } : {}) }; // tf: the measured card is a faster edition
   for (const [ctx, users, tps, pp] of b.runs) {
     const s = { ctx: Math.max(1, ctx) + (b.out || 0) / 2, users, kvBytes: 2, prompt: Math.max(1, ctx), wired: true, fill: 1, engine: 'llama', ...(b.out ? { out: b.out } : {}) }, q = Q(b.q);
-    cases.push({ b, m, q, s, hw, cls: E.hwClass(hw), mem: E.memory(m, q, s), tps, pp, chunk: b.chunk, w: 1 / b.runs.length, group: b.hw || b.spec.name });
+    cases.push({ b, m, q, s, hw, cls: E.hwClass(hw), mem: E.memory(m, q, s), tps, pp, chunk: b.chunk, w: (b.weight || 1) / b.runs.length, group: b.hw || b.spec.name });
   }
 }
 const setup = b => [b.model, b.gpu, b.n, b.q, b.engine, b.isl, b.osl].join('|'), setupRuns = {}; // some sources list one setup as several series; together they weigh as one
