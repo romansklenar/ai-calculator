@@ -129,7 +129,7 @@ with units^0.8 for dense and units^0.5 for MoE models, chosen so that the whole 
 | GLM-5.3, 4-bit, 73K prompt | 1.27 | 1.50 | [Heretik](https://heretik.io/best-local-llm-512gb-m5-ultra-part-1/) |
 | DeepSeek V4.1 Flash | 1.25 | – | Heretik (one machine in another engine) |
 
-There is no measurement of other chips or of three Macs. mlx-lm divides both the attention heads and the KV heads among the machines (few KV heads are
+There is no measurement of other chips or of three Macs: they get the same gain, are marked as a guess and their interval reaches down to the speed without it. mlx-lm divides both the attention heads and the KV heads among the machines (few KV heads are
 repeated), so three Macs work only for some models. Everything else, GGUF sizes and Macs with Thunderbolt 4 (M6), passes layers on (`ppEff`).
 
 **Sparse attention** (DSA, Qwen Sparse Attention: a small indexer picks 2,048 tokens): in the `vllm` class generation and prompts read only the selected tokens.

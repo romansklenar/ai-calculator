@@ -336,8 +336,10 @@ const hasRdma = hw => hw.kind === 'apple' && /\bM(3 Ultra|([4-9]|\d\d) (Pro|Max|
 const inMlx = q => q.id === 'native' || q.id === 'bf16' || q.id === 'q8' || q.id === 'q4'; // the other sizes exist only as GGUF
 // Do linked Macs compute every layer together? mlx-lm divides the attention heads and the KV heads among the machines (or repeats few KV heads)
 const macTensor = (m, q, hw, units) => units > 1 && hasRdma(hw) && inMlx(q) && m.nH % units === 0 && (m.mla || m.nKV % units === 0 || units % m.nKV === 0);
+// Measured only on two and four M5 Ultra; for other chips and for three Macs the same gain is assumed
+const tensorGuess = (m, q, hw, units) => macTensor(m, q, hw, units) && !(/\bM5 Ultra\b/.test(hw.chip || hw.name || '') && units !== 3);
 const clusterSpeed = (m, q, hw, units) => units < 2 ? 1 : hw.unified && hw.vendor === 'nvidia' && q.vllm ? units ** TP_UNITS
-  : macTensor(m, q, hw, units) ? units ** TP_MAC[m.E > 0 && m.k > 0 ? 'moe' : 'dense'] : CAL.ppEff;
+  : macTensor(m, q, hw, units) && !hw.passOn ? units ** TP_MAC[m.E > 0 && m.k > 0 ? 'moe' : 'dense'] : CAL.ppEff;
 
 // The n-gram table is only looked up, so it may stay outside the memory of the model when that is short: in system RAM next to a GPU,
 // on the SSD of a Mac (oMLX; 4-8 % slower generation, prompts unchanged, measured on M5 Pro and M4 Max).
@@ -356,11 +358,17 @@ function perfTable(m, q, s, mem, hw, units = 1) {
 // out = answer length (when given, throughput includes processing the prompts of the other users), cached = share of the prompt in cache (0-1), spec = speculative decoding ('mtp', 'dflash2' or false).
 // units > 1 = cluster of identical machines: memory adds up, speed follows clusterSpeed().
 // Returns fit (ok | queue = only `active` users fit at once | off = weights partly in RAM | no), tps1 (one user alone), tpsAgg (all users in steady load), ttft (single request), prompt (its length, cut to the context of the model), ttftMax (all users at once, the last one),
+// guess = the gain from linked Macs is assumed, not measured, and the intervals include the speed without it,
 // room (users that fit at once in this layout), copies, and tableInRam / tableOnSsd (bytes of the n-gram table outside; of every copy, each has its own).
 // Chooses between one instance over all GPUs and independent copies.
 function perf(m, q, s, mem, hw, units = 1) {
   const whole = perfTable(m, q, s, mem, hw, units), n = hw.n || 1;
   // A model that fits on one GPU is better served by an independent copy on each of them (users divided among the copies)
+  if (whole.fit !== 'no' && tensorGuess(m, q, hw, units)) {
+    // the interval reaches down to the speed without the assumed gain (machines that only pass the layers on)
+    const low = perfTable(m, q, s, mem, { ...hw, passOn: true }, units), down = (a, b) => a && b && [Math.min(a[0], b[0]), a[1]];
+    return { ...whole, guess: true, range1: down(whole.range1, low.range1), rangeAgg: down(whole.rangeAgg, low.rangeAgg), rangeTtft: whole.rangeTtft && low.rangeTtft && [whole.rangeTtft[0], Math.max(whole.rangeTtft[1], low.rangeTtft[1])] };
+  }
   if (n < 2 || units > 1 || hw.kind !== 'gpu' || s.engine) return whole;
   // every copy has its share of the system RAM: enough for its own n-gram table, weights do not move there
   const one = { ...hw, n: 1, mem: hw.mem / n, bw: hw.bw / n, tf: hw.tf / n, ram: (hw.ram || 0) / n, offload: false };

@@ -105,6 +105,17 @@ test('a Mac with little memory keeps the n-gram table on the SSD and says so', a
   assert.match(plain(page.$('cmds').innerHTML), /omlx serve/);
 });
 
+test('linked Macs without a measurement are marked in the table', async () => {
+  const hardware = fixture('hardware.json'), mac = hardware.hw.find(h => h.name === 'Mac mini M5 Pro 64 GB'), row = async chip => {
+    const files = { 'hardware.json': { ...hardware, hw: [...hardware.hw, { ...mac, id: 'mac-test', name: 'Mac test', chip, mem: 32, ram: 32 }] } };
+    return rowOf(await open({ files, search: '?model=Qwen/Qwen4-35B-A3B&hw=mac-test&quant=q8&users=1&ctx=8192' }), 'hwt', 'data-id="mac-test"');
+  };
+  const pro = await row('Apple M5 Pro');
+  assert.match(pro, /cluster \d×/);
+  assert.match(pro, /odhad bez měření/);
+  assert.doesNotMatch(await row('Apple M6'), /odhad bez měření/);
+});
+
 test('the warning of a full Mac goes by the users really served and by the default limit', async () => {
   const id = 'apple-test', at = async (gb, search) => {
     const hardware = fixture('hardware.json'), mac = hardware.hw.find(h => h.kind === 'apple');

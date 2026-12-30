@@ -303,13 +303,15 @@ const fast = r => usable(r) && r.p.tps1 >= tpsMin();
 const meter = t => `<span class="mt ${speedCls(t)}" title="${nf(t, 0)} z požadovaných ${nf(tpsMin(), 0)} tok/s"><i style="width:${Math.min(100, t / tpsMin() / 1.5 * 100).toFixed(1)}%"></i><b></b></span>`;
 // interval in which 80 % of published measurements of similar machines fell
 const rangeTxt = r => r ? `${nf(r[0], r[0] < 10 ? 1 : 0)}–${nf(r[1], r[1] < 10 ? 1 : 0)}` : '';
+const GUESS = 'Zrychlení propojených Maců je změřené jen na dvou a čtyřech M5 Ultra. Tady se předpokládá stejné, rozmezí proto sahá dolů až k rychlosti bez něj.';
+const guessSub = r => r.p.guess ? `<div class="sub s1" title="${GUESS}">odhad bez měření</div>` : '';
 const rangeSub = r => `<div class="sub">${r.p.range1 ? rangeTxt(r.p.range1) : r.p.fit === 'off' ? 'hrubý odhad' : 'neověřeno'}</div>`;
 const perUserTxt = r => { const v = r.p.tpsAgg / r.p.active; return nf(v, v < 10 ? 1 : 0); }; // users in a queue get nothing meanwhile
 const ttftTxt = t => t == null || !isFinite(t) ? '–' : t < 1 ? nf(t * 1000, 0) + ' ms' : nf(t, 1) + ' s';
 // the same interval for the wait; one unit for both ends
 const ttftRange = r => { const v = r.p.rangeTtft; if (!v) return ''; const ms = v[1] < 1, f = x => ms ? nf(x * 1000, 0) : nf(x, x < 10 ? 1 : 0); return `${f(v[0])}–${f(v[1])} ${ms ? 'ms' : 's'}`; };
-const ttftCell = (r, users) => ttftTxt(r.p.ttft) + (r.p.rangeTtft ? `<div class="sub" title="V tomto rozmezí skončilo 80 % publikovaných měření">${ttftRange(r)}</div>` : '') + (users > 1 ? `<div class="sub">nápor ${ttftTxt(r.p.ttftMax)}</div>` : '');
-const fitTxt = r => r.p.fit === 'ok' ? (r.u > 1 ? `cluster ${r.u} strojů` : tight(r) ? 'vejde se jen na doraz' : 'vejde se') : r.p.fit === 'queue' ? `naráz ${nf(r.p.active)} z ${nf(calc.s.users)} uživatelů` : r.p.fit === 'off' ? `offload ${nf(r.p.off * 100, 0)} % do RAM` : 'nevejde se';
+const ttftCell = (r, users) => ttftTxt(r.p.ttft) + (r.p.rangeTtft ? `<div class="sub" title="${r.p.guess ? GUESS : 'V tomto rozmezí skončilo 80 % publikovaných měření'}">${ttftRange(r)}</div>` : '') + (users > 1 ? `<div class="sub">nápor ${ttftTxt(r.p.ttftMax)}</div>` : '');
+const fitTxt = r => r.p.fit === 'ok' ? (r.u > 1 ? `cluster ${r.u} strojů${r.p.guess ? ', odhad bez měření' : ''}` : tight(r) ? 'vejde se jen na doraz' : 'vejde se') : r.p.fit === 'queue' ? `naráz ${nf(r.p.active)} z ${nf(calc.s.users)} uživatelů` : r.p.fit === 'off' ? `offload ${nf(r.p.off * 100, 0)} % do RAM` : 'nevejde se';
 // Memory really taken: only by the users served at once, without the table on the SSD
 const taken = r => r.mem.need - 1.06 * (r.p.tableOnSsd || 0) - (calc.s.users - r.p.active) * (r.mem.perSeq + r.mem.stateSeq);
 // A Mac whose memory is nearly full may stall (oMLX issue 5996: 69 -> 12 tok/s with about 93 % by this estimate). Raising the limit does not
@@ -319,7 +321,7 @@ function fitBadge(r) {
   if (r.api) return r.limit ? `<span class="b off">${r.limit}</span>` : '<span class="b ok">API</span>';
   if (!r.fmtOk) return '<span class="b no">formát nelze</span><div class="sub">zvolte jinou kvantizaci</div>';
   const room = !r.places ? '' : `<div class="sub">naráz max ${nf(r.places)} uživ.</div>`;
-  return (r.p.fit === 'ok' ? (r.u > 1 ? `<span class="b cl">cluster ${r.u}×</span>` : '<span class="b ok">ano</span>') : r.p.fit === 'queue' ? '<span class="b off">s frontou</span>' : r.p.fit === 'off' ? `<span class="b off">offload ${nf(r.p.off * 100, 0)} %</span>` : '<span class="b no">ne</span>') + room + (r.p.tableOnSsd ? `<div class="sub" title="Tabulka n-gramů (${gb(r.p.tableOnSsd)}) se čte z disku, jinak by se model nevešel">část na SSD</div>` : '') + (tight(r) ? '<div class="sub s1" title="Model zabere přes 90 % paměti pro grafiku. Rychlost pak může několikanásobně klesnout, podrobnosti jsou po výběru stroje v sekci Software.">paměť na doraz</div>' : '');
+  return (r.p.fit === 'ok' ? (r.u > 1 ? `<span class="b cl">cluster ${r.u}×</span>` : '<span class="b ok">ano</span>') : r.p.fit === 'queue' ? '<span class="b off">s frontou</span>' : r.p.fit === 'off' ? `<span class="b off">offload ${nf(r.p.off * 100, 0)} %</span>` : '<span class="b no">ne</span>') + guessSub(r) + room + (r.p.tableOnSsd ? `<div class="sub" title="Tabulka n-gramů (${gb(r.p.tableOnSsd)}) se čte z disku, jinak by se model nevešel">část na SSD</div>` : '') + (tight(r) ? '<div class="sub s1" title="Model zabere přes 90 % paměti pro grafiku. Rychlost pak může několikanásobně klesnout, podrobnosti jsou po výběru stroje v sekci Software.">paměť na doraz</div>' : '');
 }
 
 // Table sorting
@@ -1016,7 +1018,7 @@ function modelRows() {
 }
 // ECI tooltip: model name in Epoch, 90% confidence interval and whether it is a different checkpoint
 const eciNote = n => n?.eciName ? `${n.eciName}${n.eciApprox ? ' (jiný checkpoint)' : ''}${n.eciLo ? `, 90% interval ${nf(n.eciLo, 1)}–${nf(n.eciHi, 1)}` : ''}` : '';
-const ownFit = r => r.p.fit === 'ok' ? (r.u > 1 ? `<span class="b cl">cluster ${r.u}×</span>` : '<span class="b ok">vejde se</span>') : r.p.fit === 'queue' ? `<span class="b off">naráz ${nf(r.p.active)} z ${nf(scen().users)}</span>` : `<span class="b off">offload ${nf(r.p.off * 100, 0)} %</span>`;
+const ownFit = r => (r.p.fit === 'ok' ? (r.u > 1 ? `<span class="b cl">cluster ${r.u}×</span>` : '<span class="b ok">vejde se</span>') : r.p.fit === 'queue' ? `<span class="b off">naráz ${nf(r.p.active)} z ${nf(scen().users)}</span>` : `<span class="b off">offload ${nf(r.p.off * 100, 0)} %</span>`) + guessSub(r);
 function renderModels() {
   const h = myHw(), all = modelRows();
   const max = h?.maxUnits || 1;
@@ -1117,7 +1119,7 @@ function drawCompare() {
     ['Vejde se?', null, 0, fitBadge],
     ['Kvantizace', null, 0, r => r.api ? esc(r.api.spec?.quant || 'neuvedena') : `${esc(r.q.name)}<div class="sub">${nf(r.mem.W * 8 / r.m.total, 1)} bitu na parametr</div>`],
     ['Paměť', null, 0, r => r.api ? '–' : `${gb(r.mem.need)}<div class="sub">z ${gb(usableBytes(r.h, r.u, $('wired').checked))} použitelných${r.p.tableInRam ? `, ${gb(r.p.tableInRam * (r.p.copies || 1))} v RAM` : r.p.tableOnSsd ? `, ${gb(r.p.tableOnSsd)} na SSD` : ''}</div>`],
-    ['Rychlost pro 1 uživatele', run(r => r.p.tps1), 1, r => usable(r) ? `${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)} tok/s${meter(r.p.tps1)}${rangeSub(r)}` : '–'],
+    ['Rychlost pro 1 uživatele', run(r => r.p.tps1), 1, r => usable(r) ? `${nf(r.p.tps1, r.p.tps1 < 10 ? 1 : 0)} tok/s${meter(r.p.tps1)}${rangeSub(r)}${guessSub(r)}` : '–'],
     ['Propustnost celkem', run(r => r.p.tpsAgg), 1, r => usable(r) ? `${nf(r.p.tpsAgg, 0)} tok/s${s.users > 1 ? `<div class="sub">${perUserTxt(r)} na uživ.</div>` : ''}` : '–'],
     ['Čekání na 1. token', run(r => r.p.ttft), -1, r => usable(r) ? ttftCell(r, s.users) : '–'],
     ['Pořízení / sazba', null, 0, r => r.buy ? kc(r.buy) : r.h.rent ? kc(rentRate(cs, r.h, r.u).v) + rentRate(cs, r.h, r.u).unit : '–'],

@@ -405,6 +405,15 @@ test('linked Macs: only Thunderbolt 5 and MLX formats split every layer', () => 
   assert.deepEqual(['Apple M6', 'Apple M4', 'Apple M3 Max', 'Apple M4 Pro', 'Apple M5 Max', 'Apple M3 Ultra', 'Apple M2 Ultra'].map(rdma), [false, false, false, true, true, true, false]);
 });
 
+test('the gain of linked Macs that nobody measured is marked and its interval includes the speed without it', () => {
+  const m = E.modelFromEntry(entry('unsloth/Llama-3.3-70B-Instruct')), s = scen({ ctx: 8192 }), h = chip => ({ kind: 'apple', chip, mem: 128, bw: 614, tf: 64 });
+  const at = (chip, q, u) => E.perf(m, Q(q), s, E.memory(m, Q(q), s), h(chip), u), max = at('Apple M5 Max', 'q4', 2), ultra = at('Apple M5 Ultra', 'q4', 2), slow = at('Apple M6', 'q4', 2);
+  assert.deepEqual([max.guess, ultra.guess, slow.guess, at('Apple M5 Max', 'q4', 1).guess, at('Apple M5 Max', 'q6', 2).guess].map(Boolean), [true, false, false, false, false]);
+  assert.equal(max.tps1, ultra.tps1);
+  assert.deepEqual([max.range1[0], max.range1[1], max.rangeTtft[0], max.rangeTtft[1]], [slow.range1[0], ultra.range1[1], ultra.rangeTtft[0], slow.rangeTtft[1]]);
+  assert.equal(max.rangeAgg[0], slow.rangeAgg[0]);
+});
+
 test('Inkling 2: looped layers with a KV cache of every pass', () => {
   // config of Inkling 2 Mini: 24 layers, four of them global; layers 6-17 run three times = 48 passes, 8 of them global, 40 with a window of 1,024 tokens
   const local = [0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22];
