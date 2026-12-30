@@ -13,6 +13,7 @@ const OV = {
   // causal encoder-decoder: 8B active per prompt token, 16B per generated one; 196B sit in a lookup table (Engram), see the model card
   'deepseek-ai/DeepSeek-V4.1-Flash': { active: 16, activeIn: 8, ngram: 196 },
   'deepseek-ai/DeepSeek-V4.1-Flash-1214': { active: 16, activeIn: 8, ngram: 196 },
+  'tencent/Hy4.1-flash': { active: 11.3, ngram: 63.4 }, // text only; the lookup table is Engram again
   'Qwen/Qwen3.8-Flash-Next': { active: 6 },
   'zai-org/GLM-4.5-Air': { active: 12 },
   'MiniMaxAI/MiniMax-M3': { active: 23 },

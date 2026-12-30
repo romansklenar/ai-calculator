@@ -38,5 +38,17 @@
   "text": "ThinkingCap je dotrénovaný Qwen3.8-27B: paměť i tok/s má stejné, ale na stejný úkol podle výrobce spotřebuje v průměru o 37 % méně tokenů na přemýšlení. Úspěšnost klesla v průměru o 0,9 procentního bodu, nejvíc u matematiky (AIME o 3,9). Nezávislé ověření zatím není. Pro srovnání s původním modelem úměrně zkraťte pole Délka odpovědi (tokeny). V katalogu je volně přístupná verze NVFP4, původní váhy BF16 vyžadují registraci na Hugging Face.",
   "url": "https://bottlecapai.com/post/thinkingcap-qwen3-8-27b/",
   "base": "Qwen/Qwen3.8-27B"
+ },
+ "thinkingmachines/Inkling-2-Mini": {
+  "text": "Inkling 2 Mini opakuje prostředních 12 vrstev třikrát, na jeden token proto počítá víc, než napovídá počet aktivních parametrů. Podpora v lokálních enginech je nová a rychlost se liší několikanásobně: na Macu M5 Pro naměřil stejný autor 11 až 30 tok/s v llama.cpp a 35 až 44 tok/s v oMLX.",
+  "url": "https://huggingface.co/datasets/pratikgx/inkling-2-mini-mlx-vs-gguf-m5-pro-mac-mini-bench"
+ },
+ "RecursiveSI/flint-v1.1": {
+  "text": "Flint 1.1 je model pro programovací agenty. Pro GPU autoři dodávají vlastní SGLang ve složce sglang, na Macu potřebuje mlx-lm novější než 0.32.2.",
+  "url": "https://huggingface.co/RecursiveSI/flint-v1.1"
+ },
+ "tencent/Hy4.1-flash": {
+  "text": "Hy4.1 Flash má vlastní licenci Tencentu s dalšími podmínkami pro velké poskytovatele modelů jako služby, před nasazením si ji přečtěte. Pro vLLM je připravený image vllm/vllm-openai:hy41-flash, pro SGLang lmsysorg/sglang:hy4.1-flash. Hlavní větev llama.cpp ho k 30. 12. 2026 ještě neuměla.",
+  "url": "https://huggingface.co/tencent/Hy4.1-flash"
  }
 }

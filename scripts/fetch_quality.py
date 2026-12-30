@@ -14,7 +14,7 @@ MODELS = {
     'DeepSeek-V4.1-Flash-1214': 'deepseek-ai/DeepSeek-V4.1-Flash-1214',
     'GLM-5.3-Flash': 'zai-org/GLM-5.3-Flash',
     'GLM 5.3 Flash': 'zai-org/GLM-5.3-Flash',
-    'Inkling-2-Mini': None,
+    'Inkling-2-Mini': 'thinkingmachines/Inkling-2-Mini',
     'MiMo-V2.6-Flash-RL': None,
     'Muse-Glimmer-30B': 'meta-models/Muse-Glimmer-30B',
     'NemoChonk-Flash-422B-A24B-Preview': 'mistralai/NemoChonk-Flash-422B-A24B-Preview',

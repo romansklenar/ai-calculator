@@ -2621,5 +2621,62 @@
 "size": 21563788202
 }
 },
-"bottlecapai/ThinkingCap-Qwen3.8-27B-NVFP4": {}
+"bottlecapai/ThinkingCap-Qwen3.8-27B-NVFP4": {},
+"RecursiveSI/flint-v1.1": {
+"gguf": {
+"repo": "unsloth/flint-v1.1-GGUF",
+"sizes": {
+"Q8_0": 42350360320,
+"Q6_K": 36369282816,
+"Q5_K_M": 29968774912,
+"Q4_K_M": 25105479424,
+"Q3_K_M": 18544260864,
+"Q2_K": 13611491072
+},
+"tags": {
+"Q6_K": "UD-Q6_K_XL",
+"Q5_K_M": "UD-Q5_K_XL",
+"Q4_K_M": "UD-Q4_K_XL",
+"Q3_K_M": "UD-Q3_K_XL",
+"Q2_K": "UD-Q2_K_XL"
+}
+},
+"nvfp4": {
+"repo": "RecursiveSI/flint-v1.1-nvfp4",
+"size": 22880417099
+}
+},
+"tencent/Hy4.1-flash": {
+"gguf": {
+"repo": "bartowski/Hy4.1-flash-GGUF",
+"sizes": {
+"Q8_0": 232819431584,
+"Q6_K": 204467808544,
+"Q5_K_M": 158932292288,
+"Q4_K_M": 136305479232,
+"Q3_K_M": 108515361952,
+"Q2_K": 95787709632
+}
+}
+},
+"thinkingmachines/Inkling-2-Mini": {
+"gguf": {
+"repo": "unsloth/Inkling-2-Mini-GGUF",
+"sizes": {
+"Q8_0": 503889952,
+"Q4_K_M": 16610544608,
+"Q3_K_M": 13631779296,
+"Q2_K": 9138716608
+},
+"tags": {
+"Q4_K_M": "UD-Q4_K_M",
+"Q3_K_M": "UD-Q3_K_XL",
+"Q2_K": "UD-Q2_K_XL"
+}
+},
+"mlx4": {
+"repo": "mlx-community/Inkling-2-Mini-4bit",
+"size": 17308486976
+}
+}
 }

@@ -412,5 +412,17 @@
 "bottlecapai/ThinkingCap-Qwen3.8-27B-NVFP4": {
 "tools": true,
 "thinking": true
+},
+"RecursiveSI/flint-v1.1": {
+"tools": true,
+"thinking": true
+},
+"tencent/Hy4.1-flash": {
+"tools": true,
+"thinking": true
+},
+"thinkingmachines/Inkling-2-Mini": {
+"tools": true,
+"thinking": true
 }
 }
